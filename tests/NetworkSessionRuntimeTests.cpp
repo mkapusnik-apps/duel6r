@@ -664,6 +664,24 @@ D6R_TEST_CASE("NET-DIR optional name decoding preserves endpoint eligibility and
     auto invalidCore = core;
     invalidCore.replace(invalidCore.find("26660"), 5, "0");
     D6R_REQUIRE(!decode("player-hosted", R"(,"sessionName":"QQ")", invalidCore).available);
+
+    auto other = core;
+    other.replace(other.find(std::string(32, 'a')), 32, std::string(32, 'b'));
+    other.replace(other.find("192.0.2.1"), 9, "192.0.2.2");
+    const auto twoRows = [&](const std::string &key, const std::string &value) {
+        return Client::decodeDirectoryPage("{\"contract\":\"mixed-v2\",\"listings\":[" + core
+            + "\"player-hosted\",\"" + key + "\":" + value + "}," + other
+            + R"("player-hosted","sessionName":"QQ"}],"nextCursor":null})", {}, true);
+    };
+    const std::string deepObject = "{\"outer\":" + std::string(512, '[') + R"({"key":"\""},1e+2,[true,null,{}])"
+        + std::string(512, ']') + ",\"last\":false}";
+    const auto ignored = twoRows("sessionName", deepObject);
+    D6R_REQUIRE(ignored.available && ignored.listings.size() == 2 && !ignored.listings[0].sessionName);
+    D6R_REQUIRE(ignored.listings[0].joinable() && ignored.listings[1].joinable());
+    D6R_REQUIRE_EQ(std::string("192.0.2.2"), ignored.listings[1].endpoint.host);
+    D6R_REQUIRE(ignored.listings[1].sessionName == "A");
+    D6R_REQUIRE(!twoRows("sessionName", deepObject.substr(0, deepObject.size() - 1) + ",}").available);
+    D6R_REQUIRE(!twoRows("coreExtra", deepObject).available);
 }
 
 D6R_TEST_CASE("NET-DIR browser retains roster order for connected waiting and dead slots only") {
@@ -2048,6 +2066,15 @@ D6R_TEST_CASE("NET-10 named results wrap full text and preserve identity through
     D6R_REQUIRE(!f.text(first) && !menu.browserFocusEnabled(1));
     f.deliver({true, {}, {}});
     D6R_REQUIRE(!f.text(first) && !f.text(label));
+
+    // At 47 columns the continuation is all BOM characters. On SDL_ttf
+    // builds that report no surface, the other details still render.
+    std::string noGlyphSuffix;
+    for (int i = 0; i < 10; ++i) noGlyphSuffix += u8"\ufeff";
+    f.row.sessionName = std::string(33, 'k') + noGlyphSuffix;
+    f.selected();
+    D6R_REQUIRE(menu.selectedBrowserListing()->sessionName == f.row.sessionName);
+    D6R_REQUIRE(f.text("Session name: " + std::string(33, 'k')) && f.text("Endpoint: 192.168.1.24:26660"));
 }
 
 D6R_TEST_CASE("NET-10 failure hides cached rows and details rejects every browser join and recovers identity only") {
@@ -2712,9 +2739,19 @@ D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves inde
     menu.keyEvent(KeyPressEvent(SDLK_TAB, SysEvent::ButtonState::PRESSED, KMOD_SHIFT));
     D6R_REQUIRE(menu.editingSessionName());
     f.draw();
-    D6R_REQUIRE(f.frame(222, 524, 590, 24, 2));
+    D6R_REQUIRE(f.frame(222, 524, 590, 22, 2));
+    // Centerline plus half the painted width must stay below the title strip (y=548).
+    const auto painted = std::find_if(f.recorder.frames.begin(), f.recorder.frames.end(), [](const auto &frame) {
+        return frame.position.x == 222 && frame.position.y == 524 && frame.width == 2;
+    });
+    D6R_REQUIRE(painted != f.recorder.frames.end());
+    D6R_REQUIRE(painted->position.y + painted->size.y + painted->width / 2 < 548);
+    menu.textInputEvent(TextInputEvent(u8"\ufeff"));
     f.key(SDLK_TAB); D6R_REQUIRE_EQ(0, menu.focus);
+    f.draw(); // Unfocused BOM-only text may have no renderable surface.
+    D6R_REQUIRE(f.text(menu.port + " <") && menu.sessionName == u8"\ufeff");
     f.click(300, 536); D6R_REQUIRE(menu.editingSessionName());
+    f.key(SDLK_BACKSPACE); D6R_REQUIRE(menu.sessionName.empty());
     const auto paste = [&](const std::string &text) {
         D6R_REQUIRE_EQ(0, SDL_SetClipboardText(text.c_str()));
         menu.keyEvent(KeyPressEvent(SDLK_v, SysEvent::ButtonState::PRESSED, KMOD_CTRL));

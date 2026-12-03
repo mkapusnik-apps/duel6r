@@ -256,6 +256,42 @@ namespace Duel6::Client {
                 }
                 return body.substr(start, pos - start);
             }
+            void scalar(bool optional) {
+                switch (peek()) {
+                    case '"': string(optional); return;
+                    case 't': literal("true"); return;
+                    case 'f': literal("false"); return;
+                    case 'n': literal("null"); return;
+                    default: number(); return;
+                }
+            }
+            void skipSessionNameValue() {
+                // A wrong-type name is ignored. Still consume exactly one valid
+                // JSON value; the page byte bound caps this nonrecursive stack.
+                std::vector<char> ends;
+                const auto readKey = [&] {
+                    string(true); whitespace(); require(':'); whitespace();
+                };
+                for (;;) {
+                    const char end = take('{') ? '}' : take('[') ? ']' : '\0';
+                    if (end != '\0') {
+                        whitespace();
+                        if (!take(end)) {
+                            ends.push_back(end);
+                            if (end == '}') readKey();
+                            continue;
+                        }
+                    } else scalar(true);
+                    while (!ends.empty()) {
+                        whitespace();
+                        if (!take(ends.back())) break;
+                        ends.pop_back();
+                    }
+                    if (ends.empty()) return;
+                    require(','); whitespace();
+                    if (ends.back() == '}') readKey();
+                }
+            }
             template<typename Item>
             void items(char end, Item item) {
                 whitespace();
@@ -296,9 +332,9 @@ namespace Duel6::Client {
                 });
                 return valid ? array + ']' : "0";
             }
-            std::string sessionName(unsigned depth) {
+            std::string sessionName() {
                 if (peek() != '"') {
-                    value(depth, Scope::OptionalValue);
+                    skipSessionNameValue();
                     return "0";
                 }
                 std::string wire;
@@ -322,7 +358,7 @@ namespace Duel6::Client {
                             if (scope == Scope::Listing && (member == "connectedPlayers" || member == "sessionName")) {
                                 isolated.append(body.substr(keptFrom, start - keptFrom));
                                 isolated += '"' + member + "\":";
-                                isolated += member == "connectedPlayers" ? roster(depth) : sessionName(depth);
+                                isolated += member == "connectedPlayers" ? roster(depth) : sessionName();
                                 keptFrom = pos;
                             } else {
                                 value(depth, scope == Scope::Page && key == "\"listings\"" ? Scope::Listings
@@ -339,11 +375,7 @@ namespace Duel6::Client {
                             : optional ? Scope::OptionalValue : Scope::Core); });
                         return;
                     }
-                    case '"': string(optional); return;
-                    case 't': literal("true"); return;
-                    case 'f': literal("false"); return;
-                    case 'n': literal("null"); return;
-                    default: number(); return;
+                    default: scalar(optional); return;
                 }
             }
         public:
