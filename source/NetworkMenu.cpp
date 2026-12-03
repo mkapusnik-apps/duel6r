@@ -3355,7 +3355,10 @@ namespace Duel6 {
             if (host) {
                 const bool selected = editingSessionName() && !hostAddressSelectorOpen;
                 drawText(50, SessionNameBottom + 2, "Session name");
-                drawField(EndpointLeft, SessionNameBottom, EndpointWidth, SessionNameHeight, selected);
+                drawField(EndpointLeft, SessionNameBottom, EndpointWidth, SessionNameHeight);
+                // The top edge of the usual outer stroke would enter the title strip.
+                if (selected) renderer.frame(Vector(EndpointLeft - 2, SessionNameBottom - 2),
+                    Vector(EndpointWidth + 4, SessionNameHeight + 2), 2.0f, Color::BLACK);
                 drawText(EndpointLeft + 4, SessionNameBottom + 2, sessionName + (selected ? "_" : ""));
             } else if (boundSelection()) drawText(50, 524, boundDedicated()
                 ? "Dedicated service • Selected from browser" : "Player-hosted session • Selected from browser");

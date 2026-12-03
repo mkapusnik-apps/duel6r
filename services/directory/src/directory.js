@@ -195,17 +195,21 @@ export class Directory {
       delete replacement.roster;
       delete replacement.rosterNames;
       delete replacement.rosterRevision;
-      // Older writers may leave unknown document siblings behind. Like a
-      // roster, a name is disclosed only when written for the current revision.
-      delete replacement.sessionName;
-      delete replacement.sessionNameRevision;
       if (names !== undefined) {
         replacement.rosterNames = names;
         replacement.rosterRevision = replacement.revision;
       }
-      if (sessionName !== undefined) {
-        replacement.sessionName = sessionName;
+      // Negotiation can supply the first valid name after registration. Once
+      // accepted it belongs to this lease, even when a renewal omits it or an
+      // older writer advanced the revision without republishing it.
+      const currentName = original.hosting === 'player-hosted' ? validateSessionName(data.sessionName) : undefined;
+      const acceptedName = currentName ?? sessionName;
+      if (acceptedName !== undefined) {
+        replacement.sessionName = acceptedName;
         replacement.sessionNameRevision = replacement.revision;
+      } else {
+        delete replacement.sessionName;
+        delete replacement.sessionNameRevision;
       }
       tx.set(ref, replacement);
       return { ...publicListing(id, replacement),

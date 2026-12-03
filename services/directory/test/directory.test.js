@@ -177,35 +177,43 @@ test('optional session name follows the same owned player-hosted lease and never
   const literal = ' "\\é' + 'x'.repeat(58) + ' ';
   assert.equal(Buffer.byteLength(literal), 64);
   const input = listing({ sessionName: encode(literal) });
-  const created = await directory.register(input);
+  const created = await directory.register(listing());
   assert.equal(created.sessionNameSupported, true);
   const read = async (id, mixed = true) => (await directory.list(undefined, mixed)).listings.find(row => row.id === id);
-  assert.equal((await read(created.id, false)).sessionName, undefined);
-  assert.equal(Buffer.from((await read(created.id)).sessionName, 'base64url').toString('utf8'), literal);
+  assert.equal((await read(created.id)).sessionName, undefined);
   const dedicatedRow = await directory.register(dedicated({ sessionName: encode('Reserved for player hosts') }), true);
   assert.equal((await read(dedicatedRow.id)).sessionName, undefined);
   await assert.rejects(directory.mutate(created.id, '0'.repeat(64), 1, input), status(401));
   await assert.rejects(directory.mutate(created.id, created.ownerToken, 1, { ...input, port: 0 }), status(400));
-  const firstRound = await directory.mutate(created.id, created.ownerToken, 1, { ...input, phase: 'first-round' });
+  const named = await directory.mutate(created.id, created.ownerToken, 1, input);
+  assert.equal((await read(created.id, false)).sessionName, undefined);
+  assert.equal(Buffer.from((await read(created.id)).sessionName, 'base64url').toString('utf8'), literal);
+  const rename = listing({ sessionName: encode('Another valid name') });
+  const firstRound = await directory.mutate(created.id, created.ownerToken, named.revision,
+    { ...rename, phase: 'first-round' });
+  assert.equal((await read(created.id)).sessionName, input.sessionName);
+  assert.equal((await read(created.id)).phase, 'first-round');
   const returned = await directory.mutate(created.id, created.ownerToken, firstRound.revision, input);
   assert.equal(returned.id, created.id);
   assert.equal((await read(created.id)).sessionName, input.sessionName);
   let revision = returned.revision;
   for (const value of [encode(' \u00a0\u3000'), encode('x'.repeat(65)), encode('\u202e'), encode('\0'), 'wK8', {},
-    undefined]) {
+    undefined, rename.sessionName]) {
     await directory.mutate(created.id, created.ownerToken, revision++, { ...input, sessionName: value });
     const row = await read(created.id);
-    assert.equal(row.sessionName, undefined);
+    assert.equal(row.sessionName, input.sessionName);
     assert.equal(row.sessionId, created.sessionId);
     assert.equal(row.admission, 'open');
   }
-  await directory.mutate(created.id, created.ownerToken, revision++, input);
   // An older writer can keep unknown fields while advancing the lease revision.
-  await db.collection(collection).doc(created.id).update({ revision: ++revision });
+  await db.collection(collection).doc(created.id).update({ revision });
   assert.equal((await read(created.id)).sessionName, undefined);
-  const renewed = await directory.mutate(created.id, created.ownerToken, revision, input);
+  const renewed = await directory.mutate(created.id, created.ownerToken, revision, rename);
+  assert.equal((await read(created.id)).sessionName, input.sessionName);
   clock = renewed.expiresAt;
   assert.equal(await read(created.id), undefined);
+  const fresh = await directory.register({ ...rename, sessionId: 'b'.repeat(32) });
+  assert.equal((await read(fresh.id)).sessionName, rename.sessionName);
 });
 
 test('retired invite lease rows are excluded without reinterpretation or database mutation', async () => {
