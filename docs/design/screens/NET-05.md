@@ -39,7 +39,11 @@ The local score core remains the reference even though network-only outcome, pha
 
 **Network-only footer:** Anchor the status bar 16 client px from the bottom and sides of the client. Retain its 4 px inner padding, wrapping, three-row limit and [player-hosted directory status rule](#player-hosted-directory-status). Place the existing action/waiting row 16 px above the status bar: retain right-aligned 34 px action buttons, their existing horizontal gaps and order, and waiting feedback to their left without overlap. Keep outcome and phase text at least 16 px above that row and separate from the score panel.
 
-NET-05-S, active live ranking/progress and the network final-round delay retain their existing layouts.
+NET-05-S and active live ranking/progress retain their existing layouts.
+
+## Final-round delay
+
+Keep the existing score dialog, outcome and phase positions, ranking, round count, and network status in both [final-round delay phases](../../screens/network-match.md#final-round-delay). Do not use either the NET-05-R split strip or the NET-06 completed panel. Keep the remaining right-aligned session action in its existing bounds with its normal focus treatment; leave no disabled Advance button or placeholder.
 
 ## First-round arrival
 
