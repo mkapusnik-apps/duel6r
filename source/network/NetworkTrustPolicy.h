@@ -95,6 +95,9 @@ namespace Duel6::Network::Trust {
     bool validCollectionSize(std::size_t count);
     bool validManifestEntryCount(std::size_t count);
     bool validParticipantName(std::string_view value);
+    inline constexpr std::size_t MaxSessionNameBytes = 64;
+    bool validSessionName(std::string_view value);
+    bool validPublicSessionName(std::string_view value);
     bool validLogicalPath(std::string_view value);
 
     enum class AdmissionOutcome {

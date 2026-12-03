@@ -73,7 +73,7 @@ namespace Duel6::Client {
                        const std::string &resourcePath,
                        const Network::HostComposition::Setup &setup,
                         std::vector<NetworkLocalPlayer> players,
-                        std::vector<std::string> additionalListenHosts = {});
+                        std::vector<std::string> additionalListenHosts = {}, std::string sessionName = {});
         bool join(const Network::Endpoint &endpoint, const std::string &resourcePath,
                   std::vector<NetworkLocalPlayer> players,
                   std::shared_ptr<const Network::SessionPassword> password = {},

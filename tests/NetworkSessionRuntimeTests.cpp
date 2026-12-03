@@ -638,6 +638,34 @@ D6R_TEST_CASE("NET-DIR mixed decoder keeps a bounded literal roster independent 
     D6R_REQUIRE(!mixed(boundedPage + ' ').available);
 }
 
+D6R_TEST_CASE("NET-DIR optional name decoding preserves endpoint eligibility and ignores dedicated names") {
+    const std::string core = "{\"id\":\"" + std::string(32, 'a') + "\",\"sessionId\":\"" + Client::directorySessionId(42)
+        + "\",\"address\":\"192.0.2.1\",\"port\":26660,\"mode\":\"deathmatch\",\"phase\":\"lobby\","
+          "\"players\":1,\"capacity\":15,\"passwordRequired\":false,\"protection\":\"none\","
+          "\"admission\":\"open\",\"revision\":1,\"expiresAt\":2000000000000,\"hosting\":";
+    const auto decode = [&](const std::string &kind, const std::string &extra, const std::string &row) {
+        return Client::decodeDirectoryPage("{\"contract\":\"mixed-v2\",\"listings\":[" + row + '"' + kind + '"' + extra
+                                          + "}],\"nextCursor\":null}", {}, true);
+    };
+    const auto named = decode("player-hosted", R"(,"sessionName":"ICJcw6kg","connectedPlayers":["QQ"])", core);
+    D6R_REQUIRE(named.available && named.listings.front().sessionName && named.listings.front().joinable());
+    D6R_REQUIRE_EQ(std::string(u8" \"\\é "), *named.listings.front().sessionName);
+    D6R_REQUIRE(named.listings.front().connectedPlayers == std::vector<std::string>{"A"});
+    for (const std::string extra: {"", R"(,"sessionName":"wqDjgIA")", R"(,"sessionName":"4oCu")",
+                                  R"(,"sessionName":"wK8")", R"(,"sessionName":"YR")",
+                                  R"(,"sessionName":{"wrong":"\"","nested":[null,1E+200]})"}) {
+        const auto page = decode("player-hosted", extra, core);
+        D6R_REQUIRE(page.available && page.listings.front().joinable() && !page.listings.front().sessionName);
+        D6R_REQUIRE_EQ(std::string("192.0.2.1"), page.listings.front().endpoint.host);
+        D6R_REQUIRE_EQ(26660u, page.listings.front().endpoint.port);
+    }
+    const auto dedicated = decode("dedicated", R"(,"sessionName":"QQ")", core);
+    D6R_REQUIRE(dedicated.available && dedicated.listings.front().joinable() && !dedicated.listings.front().sessionName);
+    auto invalidCore = core;
+    invalidCore.replace(invalidCore.find("26660"), 5, "0");
+    D6R_REQUIRE(!decode("player-hosted", R"(,"sessionName":"QQ")", invalidCore).available);
+}
+
 D6R_TEST_CASE("NET-DIR browser retains roster order for connected waiting and dead slots only") {
     using namespace Network::Replication;
     CanonicalState state;
@@ -1976,6 +2004,52 @@ D6R_TEST_CASE("NET-10 lowered paging has complete scaled targets and preserves b
     }
 }
 
+D6R_TEST_CASE("NET-10 named results wrap full text and preserve identity through refresh and fallback") {
+    BrowserPresentationFixture f;
+    auto &menu = f.menu;
+    f.row.sessionName = std::string(25, 'k') + u8"é" + std::string(37, 'x');
+    auto duplicate = f.row;
+    duplicate.id = std::string(32, 'c'); duplicate.sessionId = Client::directorySessionId(89);
+    duplicate.endpoint = {"192.168.1.25", 27660};
+    auto unnamed = f.row;
+    unnamed.id = std::string(32, 'd'); unnamed.sessionId = Client::directorySessionId(91);
+    unnamed.endpoint = {"192.168.1.26", 28660}; unnamed.sessionName.reset();
+    menu.setBrowserSelection(f.row);
+    f.deliver({true, {f.row, duplicate, unnamed}, {}});
+    const auto detail = "Session name: " + *f.row.sessionName;
+    const auto first = detail.substr(0, 48); // 47 code points, including é.
+    const auto last = detail.substr(48);
+    const auto label = "> " + f.row.sessionName->substr(0, 28) + "…";
+    D6R_REQUIRE(f.text(first) && f.text(last) && f.text(label));
+    D6R_REQUIRE(reviewTextQuad(f, label).vertices[2].x <= 286);
+    D6R_REQUIRE(f.text("  192.168.1.26:28660") && f.text("Endpoint: 192.168.1.24:26660"));
+    D6R_REQUIRE(f.text("Session: " + f.row.sessionId) && menu.browserFocusEnabled(1));
+    std::promise<Client::DirectoryPage> pending;
+    menu.browser.pending = pending.get_future();
+    f.draw();
+    D6R_REQUIRE(f.text(first) && f.text("Unconfirmed") && !menu.browserFocusEnabled(1));
+    pending.set_value({true, {duplicate, f.row, unnamed}, {}});
+    menu.update(0);
+    D6R_REQUIRE_EQ(f.row.id, menu.selectedListing);
+    f.draw(); D6R_REQUIRE(f.text("Endpoint: 192.168.1.24:26660"));
+    menu.browser.received -= std::chrono::seconds(31);
+    f.draw(); D6R_REQUIRE(f.text(first) && f.text("Unconfirmed") && !menu.browserFocusEnabled(1));
+    f.deliver({}); D6R_REQUIRE(!f.text(first) && !f.text(label) && !menu.browserFocusEnabled(1));
+    auto fallback = f.row; fallback.sessionName.reset();
+    f.deliver({true, {duplicate, fallback}, {}});
+    D6R_REQUIRE(f.text("> 192.168.1.24:26660") && !f.text(first));
+    menu.joinSelected();
+    D6R_REQUIRE(menu.browserSelection && menu.browserSelection->id == f.row.id);
+    D6R_REQUIRE_EQ(f.row.sessionId, menu.browserSelection->sessionId);
+    D6R_REQUIRE_EQ(f.row.endpoint.host, menu.address);
+    D6R_REQUIRE_EQ(std::to_string(f.row.endpoint.port), menu.port);
+    menu.setupScreen = NetworkMenu::SetupScreen::Browser;
+    f.deliver({true, {duplicate}, {}});
+    D6R_REQUIRE(!f.text(first) && !menu.browserFocusEnabled(1));
+    f.deliver({true, {}, {}});
+    D6R_REQUIRE(!f.text(first) && !f.text(label));
+}
+
 D6R_TEST_CASE("NET-10 failure hides cached rows and details rejects every browser join and recovers identity only") {
     BrowserPresentationFixture f;
     auto &menu = f.menu;
@@ -2565,13 +2639,9 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
     ReviewMenuFixture f;
     auto &menu = f.menu;
     menu.setupScreen = NetworkMenu::SetupScreen::Host; menu.focus = 0;
-#ifdef D6_MACOS_PLATFORM
-    constexpr auto scope = "LAN-first";
-#else
-    constexpr auto scope = "LAN-first • Linux/Windows x86-64";
-#endif
+    menu.sessionName = "Rooftop Duels";
     f.draw(); requireHostRosterCount(f, 1);
-    D6R_REQUIRE(f.text(scope));
+    D6R_REQUIRE(f.text("Rooftop Duels"));
     f.key(SDLK_TAB); D6R_REQUIRE_EQ(1, menu.focus);
     f.key(SDLK_RETURN);
     D6R_REQUIRE(menu.hostAddressSelectorOpen && menu.listening.all);
@@ -2591,10 +2661,12 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
         });
         D6R_REQUIRE(popup != f.recorder.quads.end());
         D6R_REQUIRE(&title < &*popup);
-        const auto &scopeQuad = reviewTextQuad(f, scope);
-        D6R_REQUIRE(&scopeQuad < &*popup && scopeQuad.vertices[0].y > popup->vertices[2].y);
+        const auto &nameQuad = reviewTextQuad(f, "Rooftop Duels");
+        D6R_REQUIRE(&nameQuad < &*popup && nameQuad.vertices[0].y > popup->vertices[2].y);
     };
     requireOverlay(); D6R_REQUIRE(f.text("Listen on all (0.0.0.0)"));
+    f.click(300, 536); menu.textInputEvent(TextInputEvent("ignored"));
+    D6R_REQUIRE_EQ(std::string("Rooftop Duels"), menu.sessionName);
     D6R_REQUIRE(f.text("Uses 0.0.0.0. The operating system controls coverage."));
     f.click(300, 338); D6R_REQUIRE(menu.listening.all && menu.listening.selected.empty());
     f.key(SDLK_TAB); D6R_REQUIRE_EQ(menu.hostAddresses.size() + 1, menu.hostAddressHighlight);
@@ -2626,6 +2698,72 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
     D6R_REQUIRE(f.text("Individual addresses could not be listed."));
     f.click(744, 226); D6R_REQUIRE(!menu.hostAddressSelectorOpen && menu.focus == 1);
     f.draw(); requireHostRosterCount(f, 1);
+}
+
+D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves independent draft lifecycle") {
+    using Journey = Client::NetworkJourney;
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    f.key(SDLK_RETURN);
+    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
+    f.draw();
+    D6R_REQUIRE(f.text("Session name") && f.text(menu.port + " <"));
+    D6R_REQUIRE(!f.text("LAN-first") && !f.text("LAN-first • Linux/Windows x86-64"));
+    menu.keyEvent(KeyPressEvent(SDLK_TAB, SysEvent::ButtonState::PRESSED, KMOD_SHIFT));
+    D6R_REQUIRE(menu.editingSessionName());
+    f.draw();
+    D6R_REQUIRE(f.frame(222, 524, 590, 24, 2));
+    f.key(SDLK_TAB); D6R_REQUIRE_EQ(0, menu.focus);
+    f.click(300, 536); D6R_REQUIRE(menu.editingSessionName());
+    const auto paste = [&](const std::string &text) {
+        D6R_REQUIRE_EQ(0, SDL_SetClipboardText(text.c_str()));
+        menu.keyEvent(KeyPressEvent(SDLK_v, SysEvent::ButtonState::PRESSED, KMOD_CTRL));
+        D6R_REQUIRE_EQ(0, SDL_SetClipboardText(""));
+    };
+    const std::string name = " " + std::string(60, 'x') + u8"é ";
+    std::string reason;
+    paste(name);
+    D6R_REQUIRE_EQ(name, menu.sessionName);
+    f.draw();
+    const auto &value = reviewTextQuad(f, name + "_");
+    D6R_REQUIRE(value.vertices[0].x >= 224 && value.vertices[2].x <= 810);
+    f.key(SDLK_BACKSPACE); f.key(SDLK_BACKSPACE);
+    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    paste(u8"é XX");
+    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    D6R_REQUIRE(menu.setupValid(reason));
+    paste("text\n");
+    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    menu.textInputEvent(TextInputEvent(u8"\u202e"));
+    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    f.draw();
+    D6R_REQUIRE(f.text("Session name is too long or contains unsupported characters."));
+    const auto port = menu.port;
+    menu.port.clear();
+    D6R_REQUIRE(!menu.setupValid(reason));
+    f.draw(); D6R_REQUIRE(f.text(reason) && f.text("Session name is too long or contains unsupported characters."));
+    menu.port = port;
+    paste(u8"é ");
+    D6R_REQUIRE_EQ(name, menu.sessionName);
+    D6R_REQUIRE(!menu.sessionNameRejected);
+    menu.runtime.current.host = true; menu.runtime.current.journey = Journey::Starting;
+    menu.focus = 0;
+    menu.textInputEvent(TextInputEvent("ignored"));
+    f.key(SDLK_ESCAPE);
+    D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Cancelling);
+    f.click(300, 536); menu.textInputEvent(TextInputEvent("ignored"));
+    Client::HostServiceSnapshot stopped{};
+    stopped.state = Client::HostServiceState::NoService;
+    menu.runtime.observeHostLifecycle(stopped);
+    D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Inactive && menu.sessionName == name);
+    menu.runtime.current.host = true; menu.runtime.current.journey = Journey::Failure;
+    menu.focus = 0; f.key(SDLK_RETURN); // Edit setup after non-retriable failure.
+    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0 && menu.sessionName == name);
+    f.key(SDLK_ESCAPE);
+    D6R_REQUIRE(menu.sessionName.empty());
+    f.key(SDLK_RETURN);
+    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.sessionName.empty());
+    D6R_REQUIRE(Network::Trust::validSessionName(u8" \u00a0\u3000") && !Network::Trust::validPublicSessionName(u8" \u00a0\u3000"));
 }
 
 D6R_TEST_CASE("PA-NET-02-01 popup checked enabled frames remain reversed while disabled coverage stays flat") {

@@ -97,7 +97,14 @@ namespace Duel6::Network::Trust {
             return result;
         }
 
-        bool validUtf8(std::string_view value) {
+        bool unicodeWhitespace(std::uint32_t point) {
+            // Unicode White_Space. The UTF-8 policy below still rejects controls and line separators.
+            return (point >= 0x09 && point <= 0x0d) || point == 0x20 || point == 0x85
+                || point == 0xa0 || point == 0x1680 || (point >= 0x2000 && point <= 0x200a)
+                || point == 0x2028 || point == 0x2029 || point == 0x202f || point == 0x205f || point == 0x3000;
+        }
+
+        bool validUtf8(std::string_view value, bool *hasNonWhitespace = nullptr) {
             for (std::size_t index = 0; index < value.size();) {
                 const auto lead = static_cast<unsigned char>(value[index]);
                 std::uint32_t point = 0;
@@ -118,8 +125,9 @@ namespace Duel6::Network::Trust {
                     || (point >= 0xd800 && point <= 0xdfff)) return false;
                 if (point < 0x20 || (point >= 0x7f && point <= 0x9f)
                     || point == 0x2028 || point == 0x2029
-                    || (point >= 0x202a && point <= 0x202e) || (point >= 0x2066 && point <= 0x2069)
-                    || point == 0x061c || point == 0x200e || point == 0x200f) return false;
+                     || (point >= 0x202a && point <= 0x202e) || (point >= 0x2066 && point <= 0x2069)
+                     || point == 0x061c || point == 0x200e || point == 0x200f) return false;
+                if (hasNonWhitespace && !unicodeWhitespace(point)) *hasNonWhitespace = true;
                 index += continuation + 1;
             }
             return true;
@@ -397,6 +405,15 @@ namespace Duel6::Network::Trust {
 
     bool validParticipantName(std::string_view value) {
         return !value.empty() && value.size() <= MaxParticipantNameBytes && validUtf8(value);
+    }
+
+    bool validSessionName(std::string_view value) {
+        return value.size() <= MaxSessionNameBytes && validUtf8(value);
+    }
+
+    bool validPublicSessionName(std::string_view value) {
+        bool hasNonWhitespace = false;
+        return value.size() <= MaxSessionNameBytes && validUtf8(value, &hasNonWhitespace) && hasNonWhitespace;
     }
 
     bool validLogicalPath(std::string_view value) {

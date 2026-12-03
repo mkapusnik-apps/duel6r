@@ -61,6 +61,8 @@ namespace Duel6 {
         std::string address = "127.0.0.1";
         std::string playerHostedAddress = "127.0.0.1";
         std::string playerHostedPort = std::to_string(Network::DefaultServerPort);
+        std::string sessionName;
+        bool sessionNameRejected = false;
         std::string password;
         std::string passwordFeedback;
         bool hostPasswordEditorOpen = false;
@@ -127,7 +129,11 @@ namespace Duel6 {
         bool localReadyEligible(std::string &reason) const;
         bool endpoint(Network::Endpoint &result) const;
         bool editingEndpoint(const Client::NetworkRuntimeSnapshot &snapshot) const;
+        static constexpr int HostSessionNameFocus = -1;
         static constexpr int PasswordFocus = 2, HostPasswordRemoveFocus = 3;
+        bool editingSessionName() const {
+            return setupScreen == SetupScreen::Host && focus == HostSessionNameFocus;
+        }
         bool editingPassword() const {
             return focus == PasswordFocus
                 && (setupScreen == SetupScreen::Join || (setupScreen == SetupScreen::Host && hostPasswordEditorOpen));
@@ -142,6 +148,7 @@ namespace Duel6 {
         int setupPanelBottom() const { return setupScreen == SetupScreen::Host ? 158 : 202; }
         int setupVisibleRows() const;
         void clearPassword();
+        void clearSessionName();
         void clearConfirmedPassword();
         void enterDirectSetup();
         void joinEndpoint(const Network::Endpoint &endpoint);
