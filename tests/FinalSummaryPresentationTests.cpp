@@ -63,7 +63,7 @@ namespace {
     }
 }
 
-D6R_TEST_CASE("Compact finals have one interim score strip and separate measured final cues at supported sizes") {
+D6R_TEST_CASE("Compact finals have one score heading and a distinct split round-status strip at supported sizes") {
     for (const auto size: {std::pair<int, int>{850, 700}, {1280, 720}, {1280, 900}, {1920, 1080}}) {
         const auto local = compose(ordinary(), size.first, size.second);
         const auto host = compose(ordinary(Scope::NetworkHost), size.first, size.second);
@@ -80,11 +80,31 @@ D6R_TEST_CASE("Compact finals have one interim score strip and separate measured
             D6R_REQUIRE_EQ(p->layout.panel.width + 10, p->layout.title.width);
             D6R_REQUIRE_EQ(36, p->layout.title.height);
             const auto &counter = findText(*p, "Rounds: 123 | 123");
-            D6R_REQUIRE_EQ(counter.bounds.width + 16, p->layout.counter.width);
-            D6R_REQUIRE_EQ(40, p->layout.counter.height);
-            D6R_REQUIRE_EQ(size.first / 2, p->layout.counter.x + p->layout.counter.width / 2);
-            D6R_REQUIRE_EQ(16, p->layout.notice.y - p->layout.counter.y - p->layout.counter.height);
-            D6R_REQUIRE_EQ(16, size.second - p->layout.notice.y - p->layout.notice.height);
+            const auto &completion = findText(*p, "End of Game");
+            const auto &strip = p->layout.roundStatus;
+            D6R_REQUIRE_EQ(p->layout.title.x, strip.x);
+            D6R_REQUIRE_EQ(p->layout.title.width, strip.width);
+            D6R_REQUIRE_EQ(36, strip.height);
+            D6R_REQUIRE_EQ(12, p->layout.panel.y + p->layout.panel.height - strip.y - strip.height);
+            D6R_REQUIRE(strip.y >= p->layout.body.y + p->layout.body.height + 12);
+            const int midpoint = strip.x + strip.width / 2;
+            for (const auto *label: {&counter, &completion}) {
+                const int left = label == &counter ? strip.x : midpoint;
+                const int right = label == &counter ? midpoint : strip.x + strip.width;
+                D6R_REQUIRE_EQ(32, label->size);
+                D6R_REQUIRE_EQ(Color::WHITE, label->color);
+                D6R_REQUIRE_EQ(strip.y + 2, label->bounds.y);
+                D6R_REQUIRE(std::abs(left + right - 2 * label->bounds.x - label->bounds.width) <= 1);
+                D6R_REQUIRE(label->bounds.x >= left + 8 && label->bounds.x + label->bounds.width <= right - 8);
+            }
+            D6R_REQUIRE_EQ(1, std::count_if(p->commands.begin(), p->commands.end(), [&](const auto &c) {
+                return c.kind == Command::Kind::Fill && c.color == Color::BLUE
+                        && c.bounds.x == strip.x && c.bounds.y == strip.y
+                        && c.bounds.width == strip.width && c.bounds.height == strip.height;
+            }));
+            D6R_REQUIRE(std::none_of(p->commands.begin(), p->commands.end(), [](const auto &c) {
+                return c.text.find("Next in ") == 0;
+            }));
             D6R_REQUIRE_EQ(Color(128, 0, 0, 200), p->commands.front().color);
             D6R_REQUIRE_EQ(32, findText(*p, "---SCORE---").size);
         }
@@ -93,7 +113,8 @@ D6R_TEST_CASE("Compact finals have one interim score strip and separate measured
         D6R_REQUIRE_EQ(0, local.layout.navigation.height);
         D6R_REQUIRE_EQ((size.second - local.layout.panel.height) / 2, local.layout.panel.y);
         D6R_REQUIRE_EQ(224, local.layout.panel.height); // Actual OVER-02:160 + two32px rows.
-        D6R_REQUIRE_EQ(16, host.layout.counter.y - host.layout.footer.y - host.layout.footer.height);
+        D6R_REQUIRE_EQ(16, size.second - host.layout.footer.y - host.layout.footer.height);
+        D6R_REQUIRE_EQ(16, size.second - guest.layout.footer.y - guest.layout.footer.height);
         D6R_REQUIRE_EQ(16, guest.layout.footer.y - guest.layout.status.y - guest.layout.status.height);
         D6R_REQUIRE(guest.layout.panel.y + guest.layout.panel.height + 16 <= guest.layout.status.y);
     }
@@ -135,6 +156,9 @@ D6R_TEST_CASE("Final role actions retain order permission focus geometry and dis
     D6R_REQUIRE_EQ(Action::EndSession, host.actions[1].state.action);
     const auto &first = host.actions[0].bounds;
     D6R_REQUIRE_EQ(Action::ReturnToLobby, *hitAction(host, first.x + 1, first.y + 1));
+    D6R_REQUIRE_EQ(844, first.y);
+    D6R_REQUIRE(!hitAction(host, first.x + 1, first.y - 112)); // Retired action row.
+    D6R_REQUIRE(!hitAction(host, host.layout.roundStatus.x + 1, host.layout.roundStatus.y + 1));
     const auto &disabled = host.actions[1].bounds;
     D6R_REQUIRE(!hitAction(host, disabled.x + 1, disabled.y + 1));
     D6R_REQUIRE(!hitAction(host, first.x + 1, first.y - 1));
@@ -155,7 +179,7 @@ D6R_TEST_CASE("Four team final nesting keeps fifteen profiles and exactly three 
     const auto model = teams();
     const auto plan = compose(model, 1280, 900);
     D6R_REQUIRE_EQ(std::size_t(19), plan.bounds.totalRows);
-    D6R_REQUIRE(plan.bounds.vertical > 0);
+    D6R_REQUIRE_EQ(0, plan.bounds.vertical);
     D6R_REQUIRE_EQ(32 + 19 * 32 + 3 * 8, plan.bounds.contentHeight);
     std::set<std::string> seen;
     for (int offset = 0; offset <= plan.bounds.vertical + 18; offset += 18) {
@@ -176,13 +200,18 @@ D6R_TEST_CASE("Four team final nesting keeps fifteen profiles and exactly three 
     D6R_REQUIRE(separators > 0 && separators <= 3);
     const auto minimum = compose(model, 1280, 720);
     D6R_REQUIRE(minimum.bounds.vertical > 0);
+    for (const int offset: minimum.bounds.verticalPositions) {
+        const auto page = compose(model, 1280, 720, {offset, 0});
+        sameRect(minimum.layout.roundStatus, page.layout.roundStatus);
+        D6R_REQUIRE(page.layout.body.y + page.layout.body.height + 12 <= page.layout.roundStatus.y);
+    }
     const auto bottom = compose(model, 1280, 720, {INT_MAX, INT_MAX});
     D6R_REQUIRE(hasText(bottom, "Profile 15"));
     D6R_REQUIRE(hasText(bottom, "K/D"));
     D6R_REQUIRE(hasText(bottom, "PTS"));
     D6R_REQUIRE(hasText(bottom, "---SCORE---"));
     sameRect(minimum.layout.footer, bottom.layout.footer);
-    sameRect(minimum.layout.notice, bottom.layout.notice);
+    sameRect(minimum.layout.roundStatus, bottom.layout.roundStatus);
 }
 
 D6R_TEST_CASE("Fourteen departed Predator winners remain complete in outcome detail after cumulative scores") {
@@ -419,7 +448,7 @@ D6R_TEST_CASE("Final mixed score and supporting tables retain independent sticky
                         D6R_REQUIRE_EQ(16, command.size);
                     if (command.text == "19") D6R_REQUIRE_EQ(32, command.size);
                 }
-                sameRect(first.layout.notice, plan.layout.notice);
+                sameRect(first.layout.roundStatus, plan.layout.roundStatus);
                 sameRect(first.layout.footer, plan.layout.footer);
                 D6R_REQUIRE_EQ(1, std::count_if(plan.commands.begin(), plan.commands.end(), [](const auto &c) {
                     return c.text == "---SCORE---";
@@ -455,6 +484,7 @@ D6R_TEST_CASE("Short network panel height follows primary rows not hidden outcom
 
 D6R_TEST_CASE("Fitting compact local table has actual interim width no navigation and no reserved network rows") {
     auto model = ordinary();
+    model.completedRounds = model.roundLimit = 1;
     model.cumulative.rows = {{{"Ada", "0", "0", "0", " 0.00", "1"}},
                              {{"Bea", "0", "0", "1", " 0.00", "-1"}},
                              {{"Cora", "0", "0", "1", " 0.00", "-1"}}};
@@ -471,6 +501,31 @@ D6R_TEST_CASE("Fitting compact local table has actual interim width no navigatio
     D6R_REQUIRE_EQ(plan.layout.panel.x + 21, findText(plan, "Ada").bounds.x);
     D6R_REQUIRE_EQ(plan.layout.panel.y + 96, findText(plan, "Ada").bounds.y);
     D6R_REQUIRE_EQ(32, findText(plan, "Bea").bounds.y - findText(plan, "Ada").bounds.y);
+    model.completedRounds = model.roundLimit = 9999;
+    const auto wider = compose(model, 1280, 900);
+    D6R_REQUIRE_EQ(630, wider.layout.panel.width);
+    D6R_REQUIRE_EQ(640, wider.layout.roundStatus.width);
+    sameRect(plan.layout.body, wider.layout.body);
+    D6R_REQUIRE_EQ(findText(plan, "PTS").bounds.x, findText(wider, "PTS").bounds.x);
+    D6R_REQUIRE_EQ(304, findText(wider, "Rounds: 9999 | 9999").bounds.width);
+    const auto typicalMinimum = compose(model, 850, 700);
+    model.completedRounds = model.roundLimit = 2147483647;
+    const auto limited = compose(model, 850, 700);
+    sameRect(typicalMinimum.layout.body, limited.layout.body);
+    sameRect(findText(typicalMinimum, "PTS").bounds, findText(limited, "PTS").bounds);
+    sameRect(findText(typicalMinimum, "Ada").bounds, findText(limited, "Ada").bounds);
+    D6R_REQUIRE_EQ(16, limited.layout.title.x);
+    D6R_REQUIRE_EQ(818, limited.layout.title.width);
+    D6R_REQUIRE_EQ(limited.layout.title.x, limited.layout.roundStatus.x);
+    D6R_REQUIRE_EQ(limited.layout.title.width, limited.layout.roundStatus.width);
+    D6R_REQUIRE_EQ(36, limited.layout.roundStatus.height);
+    D6R_REQUIRE_EQ(12, limited.layout.panel.y + limited.layout.panel.height -
+                       limited.layout.roundStatus.y - limited.layout.roundStatus.height);
+    D6R_REQUIRE_EQ(25, findText(limited, "Rounds: 2147483647 | 2147483647").size);
+    D6R_REQUIRE_EQ(32, findText(limited, "End of Game").size);
+    const auto roomy = compose(model, 1280, 900);
+    D6R_REQUIRE_EQ(1024, roomy.layout.roundStatus.width);
+    D6R_REQUIRE_EQ(32, findText(roomy, "Rounds: 2147483647 | 2147483647").size);
     D6R_REQUIRE_EQ(64, findText(plan, "A").bounds.x - findText(plan, "K").bounds.x - 16);
     // Captions are not stripped from real data by a text-based filter.
     model.cumulative.rows.front().cells[0] = "Match outcome";

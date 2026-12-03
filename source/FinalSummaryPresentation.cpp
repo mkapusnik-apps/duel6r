@@ -163,27 +163,25 @@ namespace Duel6::FinalSummaryPresentation {
     }
 
     Plan compose(const Model &model, int clientWidth, int clientHeight, Scroll requested) {
+        namespace G = ScoreSummaryGeometry;
         Plan plan;
         plan.scope = model.scope;
         auto &layout = plan.layout;
         layout.width = clientWidth; layout.height = clientHeight;
         const bool network = model.scope != Scope::Local;
-        const int noticeWidth = textWidth("End of Game", 32) + 32;
-        layout.notice = {(clientWidth - noticeWidth) / 2, clientHeight - 64, noticeWidth, 48};
         const std::string counter = "Rounds: " + std::to_string(model.completedRounds) + " | " + std::to_string(model.roundLimit);
-        const int counterWidth = textWidth(counter, 32) + 16;
-        layout.counter = {(clientWidth - counterWidth) / 2, layout.notice.y - 56, counterWidth, 40};
+        const std::string completion = "End of Game";
         const std::vector<Action> allowed = model.scope == Scope::NetworkHost
                 ? std::vector<Action>{Action::ReturnToLobby, Action::EndSession}
                 : model.scope == Scope::NetworkGuest ? std::vector<Action>{Action::Leave} : std::vector<Action>{};
         std::vector<std::string> status;
-        int clearBottom = layout.counter.y - 16;
+        int clearBottom = clientHeight - 16;
         if (network) {
             status = {"Completed / Session only", "Not saved to local statistics or Elo"};
             if (model.scope == Scope::NetworkGuest)
                 status.insert(status.begin(), "Waiting for host to return to lobby or end session");
             const int actionWidth = model.scope == Scope::NetworkHost ? 436 : 200;
-            layout.footer = {(clientWidth - actionWidth) / 2, layout.counter.y - 56, actionWidth, 40};
+            layout.footer = {(clientWidth - actionWidth) / 2, clientHeight - 16 - 40, actionWidth, 40};
             layout.status = {16, layout.footer.y - 16 - int(status.size()) * Pitch,
                              clientWidth - 32, int(status.size()) * Pitch};
             clearBottom = layout.status.y - 16;
@@ -209,7 +207,7 @@ namespace Duel6::FinalSummaryPresentation {
         }
         // Measure content before allocating its frame. Hidden network history
         // changes scroll bounds, never the primary score panel's desired height.
-        const int maximumWidth = std::max(1, clientWidth - 74);
+        const int maximumWidth = std::max(1, G::maximumStatusContentWidth(clientWidth));
         auto measured = measure(tables, maximumWidth, plan.bounds);
         const int viewportWidth = std::min(maximumWidth, measured.front().width);
         plan.bounds = {};
@@ -222,7 +220,11 @@ namespace Duel6::FinalSummaryPresentation {
         const bool navigation = plan.bounds.contentHeight > desiredViewport
                 || plan.bounds.contentWidth > viewportWidth || desiredViewport + 128 > maximumHeight;
         const int navHeight = navigation ? NavigationHeight : 0;
-        auto geometry = ScoreSummaryGeometry::centered(viewportWidth,
+        const int statusContentWidth = G::statusContentWidth(
+                std::max(textWidth(counter, G::StatusTextHeight), textWidth(completion, G::StatusTextHeight)));
+        const int panelContentWidth = std::max(viewportWidth,
+                network ? statusContentWidth : std::min(statusContentWidth, maximumWidth));
+        auto geometry = G::centered(panelContentWidth,
                 desiredViewport - 32 + navHeight, clientWidth, clientHeight);
         geometry.height = std::min(geometry.height, maximumHeight);
         geometry.top = std::min((clientHeight - geometry.height) / 2, clearBottom - geometry.height);
@@ -232,7 +234,9 @@ namespace Duel6::FinalSummaryPresentation {
                         panel.y + ScoreSummaryGeometry::StripTop,
                         panel.width + 2 * ScoreSummaryGeometry::StripOverhang,
                         ScoreSummaryGeometry::StripHeight};
-        layout.body = {panel.x + ScoreSummaryGeometry::SidePadding,
+        layout.roundStatus = {layout.title.x, panel.y + panel.height - G::StatusBottomInset - G::StripHeight,
+                              layout.title.width, G::StripHeight};
+        layout.body = {clientWidth / 2 - viewportWidth / 2,
                        panel.y + ScoreSummaryGeometry::ColumnsTop, viewportWidth,
                        std::max(0, panel.height - 128)};
         const int documentViewportHeight = std::max(0, layout.body.height - navHeight);
@@ -283,8 +287,6 @@ namespace Duel6::FinalSummaryPresentation {
         fill(plan, layout.title, Header);
         text(plan, panel.x + (panel.width - textWidth("---SCORE---", 32)) / 2,
              panel.y + ScoreSummaryGeometry::CaptionTop, "---SCORE---", 32);
-        fill(plan, layout.counter, Black);
-        text(plan, layout.counter.x + 8, layout.counter.y + 4, counter, 32);
         for (std::size_t i = 0; i < status.size(); ++i)
             text(plan, (clientWidth - textWidth(status[i])) / 2, layout.status.y + int(i) * Pitch, status[i]);
 
@@ -408,8 +410,16 @@ namespace Duel6::FinalSummaryPresentation {
             button(plan, rect, caption(action), found->enabled, found->focused, found->enabled && found->pressed);
             actionX += rect.width + 16;
         }
-        fill(plan, layout.notice, Header);
-        text(plan, layout.notice.x + 16, layout.notice.y + 8, "End of Game", 32);
+        const auto &strip = layout.roundStatus;
+        fill(plan, strip, Header);
+        const auto rounds = network
+                ? G::StatusLabel{G::statusLabelLeft(0, strip.width, textWidth(counter, G::StatusTextHeight), false),
+                                 G::StatusTextHeight}
+                : G::fitLocalRoundsLabel(strip.width, static_cast<int>(counter.size()));
+        text(plan, strip.x + rounds.leftInset, strip.y + G::statusTextInset(rounds.height), counter, rounds.height);
+        text(plan, G::statusLabelLeft(strip.x, strip.width, textWidth(completion, G::StatusTextHeight), true,
+                                     rounds.height < G::StatusTextHeight),
+             strip.y + G::statusTextInset(G::StatusTextHeight), completion, G::StatusTextHeight);
         return plan;
     }
 

@@ -131,9 +131,7 @@ The following values come from renderer and GUI source.
 - The Players panel must keep each player next to that player's control assignment.
 - Gameplay overlays must use flat translucent fills without drop shadows.
 - The score summary must use two translucent rectangular layers and a solid blue heading strip.
-- A non-final limited-round summary must show its round-progress label inside the score panel as a centered footer under [OVER-02's common counter layout](screens/overlay-round-over.md#layout-and-hierarchy).
-- The round-progress label must use the score-summary type and the score-summary heading-strip text color.
-- The non-final counter's flat, opaque backing must use the same `summary-header` color (`#0000FF`) as the `---SCORE---` strip and the measured bounds and clearances defined by OVER-02, with no duplicate label or reserved space at the client bottom.
+- Non-final limited-match summaries and final result screens must use the [round-status strip](#round-status-strip) below the score rows.
 - The score heading must remain aligned to the horizontal center of the score panel.
 - The score panel must remain separate from the existing network-only outcome, action and status regions under [NET-05-R](design/screens/NET-05.md#non-final-round-summary-parity).
 - A Team score overview must keep each team row directly adjacent to that team's nested player rows.
@@ -151,6 +149,14 @@ The following values come from renderer and GUI source.
 - New documentation must not specify rounded corners, shadows, or gradients that the implementation does not provide. Blur is reserved for the approved full-client menu background.
 
 For non-final network round results, [NET-05-R](design/screens/NET-05.md#non-final-round-summary-parity) applies the Local Play OVER-02 score-panel appearance and content instead of the earlier grey network panel and points-only ranking. This bounded exception to unified network panel styling does not change active-round score access, the final-round delay, final results, or network action styling.
+
+### Round-status strip
+
+- The footer must align with the `---SCORE---` strip: same horizontal bounds, 5 px overhang on each panel side, 36 px height, and flat, opaque `summary-header` blue (`#0000FF`). Its bottom edge must sit 12 client px above the bottom of the score panel, not the client.
+- Treat the footer as two equal halves on one continuous blue surface. Center each complete label horizontally in its own half and vertically in the strip. Use white 32 px score-summary text and keep at least 8 px clear on each side of each label within its half. Do not wrap, truncate, or resize either strip on countdown updates.
+- If an unusually long Local Play `Rounds` label would exceed its half at 32 px even with both strips at the maximum width allowed by 16 px client-edge clearance, use that width. Reduce only the overflowing label to the largest whole-pixel text height that fits its half with the same padding. Keep the 36 px strip height, equal halves, centering, fitting labels, and score-table text and rows unchanged. This exception applies to finite non-final and final Local Play results only.
+- Keep at least 12 client px between the footer and the score rows, scrolling viewport, or visible position feedback immediately above it. The footer must stay visible and stationary when the body scrolls in either direction. It is not a score row, focus stop, or pointer target. Do not leave a duplicate label or empty reservation at the client bottom.
+- [OVER-02](screens/overlay-round-over.md#layout-and-hierarchy) owns the finite non-final labels and countdown. [Shared final presentation](#shared-final-presentation) owns the final labels. The strip does not apply to unlimited summaries, live play, active Tab, the network final-round delay, or retained lobby results.
 
 ## Imagery and assets
 
@@ -330,7 +336,7 @@ NET-04 and NET-04-R use the bounded [host game-settings mapping](design/screens/
 
 ##### Shared final presentation
 
-This section owns completed finite matches in OVER-03 and NET-06, including Predator. The actual [OVER-02 round-end panel](screens/overlay-round-over.md#layout-and-hierarchy) is the appearance authority: a compact, content-sized centered scoreboard, not a table inside an additional large final window. Functional authority remains [SUMMARY-VIEW-001–007 and its acceptance criteria](screens/overlay-game-over.md#common-final-screen-contract), [NET-06](screens/network-summary.md), UI-GAME and SCO-022–023. The owning bindings and existing SVGs are [OVER-03](design/screens/OVER-03.md) and [NET-06](design/screens/NET-06.md). Between-round screens, active Tab and menus do not change. Retained lobby results use the same score-column selection and supporting-field access under NET-06 without adopting final-screen geometry.
+This section owns finite final results in OVER-03 and NET-06, including Predator. The [OVER-02 round-end panel](screens/overlay-round-over.md#layout-and-hierarchy) is the appearance reference: a compact, content-sized centered scoreboard, not a table inside an additional large final window. Functional authority remains [SUMMARY-VIEW-001–007 and its acceptance criteria](screens/overlay-game-over.md#common-final-screen-contract), [NET-06](screens/network-summary.md), UI-GAME and SCO-022–023. The owning bindings and SVGs are [OVER-03](design/screens/OVER-03.md) and [NET-06](design/screens/NET-06.md). This section does not apply to between-round screens, active Tab or menus. Retained lobby results use the same score-column selection and supporting-field access under NET-06 without adopting final-screen geometry.
 
 The score panel uses OVER-02's established padding, single heading strip, table rhythm, colors and separators over the retained final arena and dark-red curtain. Remove the large-window frame, top title bar and descriptive final-screen hierarchy. The minimum local additions to the scoreboard are the existing final counter and exact `End of Game` cue required by UI-GAME; neither adds a summary product or new action. Network result data, session-only communication and role actions remain available without restoring that chrome.
 
@@ -339,11 +345,11 @@ The score panel uses OVER-02's established padding, single heading strip, table 
 - **UX-FINAL-003** Final presentation must not replay round-entry effects or replace the retained arena with a menu background.
 - **UX-FINAL-004** The main presentation must start directly with the compact score panel, without a surrounding window, top title bar or diagnostic-style scope/outcome/ranking hierarchy.
 - **UX-FINAL-005** The panel must size to the score content using OVER-02's padding and strip-to-panel relationship, with at least 16 px clearance from the client edges, including the strip overhang.
-- **UX-FINAL-006** A fitting panel must be centered horizontally and vertically on the client. It may move upward only to clear the actual final footer; overflow must use a bounded viewport, not restore a fixed-height large window.
+- **UX-FINAL-006** A fitting panel must be centered horizontally and vertically on the client. It may move upward only to clear required network status and actions; overflow must use a bounded viewport, not restore a fixed-height large window.
 - **UX-FINAL-007** There must be exactly one centered `---SCORE---` strip and no separate `SCORE` title. Network detail traversal must not add another score strip per table.
-- **UX-FINAL-008** The strip caption, score-column headings, score rows and final counter must retain the established 32 px score-summary text.
-- **UX-FINAL-009** The counter must use measured opaque black backing with at least 8 px of horizontal inner space around its complete text.
-- **UX-FINAL-010** Only the content-sized OVER-02 score-panel surfaces and its `summary-header` strip must surround the table; no extra full-window `summary-outer`/`summary-inner` frame, menu canvas or white card is permitted.
+- **UX-FINAL-008** The score caption, column headings, and score rows must retain the established 32 px text. Final footer labels follow the [round-status strip](#round-status-strip) text rules.
+- **UX-FINAL-009** Center the complete `Rounds: <completed> | <limit>` label in the left half of the [round-status strip](#round-status-strip).
+- **UX-FINAL-010** Use only the content-sized OVER-02 score-panel surfaces, the `---SCORE---` heading, and the round-status strip around the table; no extra full-window `summary-outer`/`summary-inner` frame, menu canvas or white card is permitted.
 - **UX-FINAL-011** Required network supporting text must use standard 16 px text, not a new title tier.
 - **UX-FINAL-012** Network results must keep `Completed`, `Session only`, and `Not saved to local statistics or Elo` visible in a compact region outside the scrolling table.
 - **UX-FINAL-013** Local results must not show `Local Play`, `Match outcome`, `Last completed round`, `Cumulative ranking`, persistence disclaimers or replacement descriptive captions.
@@ -354,14 +360,14 @@ The score panel uses OVER-02's established padding, single heading strip, table 
 - **UX-FINAL-018** Cumulative score tables and equivalent network per-round player-statistics tables must use 32 px column headings, values and player/team rows with a 32 px row pitch. Outcome identities, settings, per-round descriptive detail and navigation feedback must retain standard 16 px text and their existing compact spacing.
 - **UX-FINAL-019** A final Team table must keep each team row adjacent to its nested player rows with an 8 px separator band containing a centered 2 px `team-group-separator` rule between teams only.
 - **UX-FINAL-020** The single score strip and current table's column headings must remain visible while its rows scroll; compact network detail may retain its own section heading, not another `---SCORE---`.
-- **UX-FINAL-021** Overflow must remain inside the score/result viewport without reducing text size or obscuring the final counter, required network communication/actions or completion notice.
+- **UX-FINAL-021** Result body overflow must remain inside its viewport without reducing body text size or obscuring the final counter, required network communication/actions or completion notice.
 - **UX-FINAL-022** Every required identity and value must remain accessible without splitting UTF-8 characters or substituting an ellipsis for the only complete value.
 - **UX-FINAL-023** The result viewport must show bounded position feedback and existing navigation affordances only for overflowing content/axes. A fitting local table must not reserve a navigation row or show disabled arrows.
-- **UX-FINAL-024** Only network results must allocate the existing 40 px role-action row, above the final counter, with compact required status/persistence/waiting copy above the actions.
+- **UX-FINAL-024** Only network results must allocate the existing 40 px role-action row outside the score panel, below the required status/persistence/waiting copy.
 - **UX-FINAL-025** Network actions must retain their grey raised buttons, captions, order and non-color focus keyline; moved pointer bounds must coincide with displayed controls.
 - **UX-FINAL-026** Local results must not reserve an empty network status/action row or add an exit button, instruction panel or confirmation.
-- **UX-FINAL-027** The exact notice `End of Game` must use centered white 32 px text on `summary-header`, with 16 px horizontal and 8 px vertical padding, and a bottom inset of 16 px.
-- **UX-FINAL-028** The score panel, network supporting region where applicable, final counter and completion notice must keep separate bounds with at least 16 px vertical gaps.
+- **UX-FINAL-027** Center exact `End of Game` in the right half of the [round-status strip](#round-status-strip). It must remain distinct from all score rows and must not coexist with a next-round countdown.
+- **UX-FINAL-028** The round-status strip must stay inside the score panel's vertical bounds and outside the scroll viewport and its feedback. Keep the score panel, network supporting text, and network actions at least 16 px apart vertically.
 - **UX-FINAL-029** The same compact rules must support two through 15 local players, permitted network solo results, departed identities and two through four Team groups. Extra history must not force a short primary scoreboard to maximum height.
 - **UX-FINAL-030** Network result/round detail must retain actual `No winner` values. Local caption removal must not create a new winner cue or alter the underlying outcome.
 - **UX-FINAL-031** Final scores must remain legible over the arena; no live ranking or event text may cross the panel, required supporting text, controls, counter or notice.
@@ -369,11 +375,11 @@ The score panel uses OVER-02's established padding, single heading strip, table 
 - **UX-FINAL-033** Network confirmations and reconnect or terminal panels must retain the actual compact result beneath them rather than restore the rejected large final window or retired menu shell.
 - **UX-FINAL-034** Local and network score tables must use the reference score-strip, row-surface, text-color and column treatment below. Supporting result tables must retain white text on the shared score surfaces. Rank must not determine a row's color or imply a winner.
 
-**Compact geometry.** Use client pixels, not menu scaling. For a local table that fits, reuse OVER-02's content measurement, 16 px horizontal/32 px vertical panel padding and 36 px strip extending 5 px beyond each panel side. Do not add the former 40 px title bar, 88 px section/header allocation, a `Player / team` caption absent from the interim table, or a minimum full-window width/height. Numeric headings, formatting and values retain the actual interim convention. Network primary width must follow its display names and Local Play score columns, not the additional fields retained in supporting detail.
+**Compact geometry.** Use client pixels, not menu scaling. Keep OVER-02's score-column measurement, 16 px side padding and existing heading-to-table spacing. Widen the panel and both strips only when needed to fit the complete footer labels; do not widen the score columns for the footer. Do not add the former 40 px title bar, 88 px section/header allocation, a `Player / team` caption absent from the interim table, or a minimum full-window width/height. Numeric headings, formatting and values retain the actual interim convention. Network supporting detail must not set the primary width.
 
-Clamp only oversized content to the space between the 16 px client margins and actual footer. Keep existing horizontal/vertical navigation, sticky column headings and bounded feedback within that viewport. A network panel's initial height follows its cumulative score rows, not the total height of settings/history below them; the same viewport exposes those details through existing navigation. A fitting primary table must not become a tall window merely because network history exists. There is no mobile reflow, new tab, expansion control or new result-navigation binding.
+Clamp oversized panels to the 16 px client margins and actual network status and actions, if present. Reserve the strip before allocating the body so only the body yields space. Retain the existing horizontal/vertical navigation, sticky column headings and bounded feedback above the strip. A network panel's initial height follows its cumulative score rows, not the total height of settings/history below them; the same viewport exposes those details through existing navigation. A fitting primary table must not become a tall window merely because network history exists. There is no mobile reflow, new tab, expansion control or new result-navigation binding.
 
-**Final footer.** Keep `End of Game` centered with its existing 48 px backing height and 16 px bottom inset. Place the final `Rounds: <completed> | <limit>` counter centered above it, with 40 px measured black backing, 8 px horizontal/4 px vertical padding and a 16 px gap. This is final progress, not the non-final bottom counter. For network only, place the existing 40 px action row 16 px above that counter, centered as a group; place actual required 16 px status/persistence/waiting lines above those actions with 16 px separation. Host keeps Return to lobby → End session; Guest keeps Leave and exact `Waiting for host to return to lobby or end session`. Local Play allocates neither those lines nor an empty action row. Fit or shift the score panel upward only as required to keep these regions clear.
+**Network-only final regions.** Center the existing action group 16 px above the client bottom. Keep the actual required 16 px status/persistence/waiting lines above that group with 16 px separation. Host keeps `Return to lobby` then `End session`; Guest keeps `Leave` and exact `Waiting for host to return to lobby or end session`. Local Play allocates neither those lines nor an empty action row.
 
 **Table content.** Preserve values, ranking and mode/team semantics. Keep white 32 px column headings, yellow player statistics and `|` separators, blue non-Team rows, named team-color rows with black text, subdued nested player surfaces and the established Team bands. Local identities keep their existing living/dead colors. Retained network identities remain neutral white; never infer life state from rank, winner membership, departure or a live roster.
 
@@ -612,7 +618,7 @@ Acceptance: an accepted intentional host End notice must produce the representat
 - Live ranking must remain available for every supported player count.
 - Event messages, player status, and score summaries must remain available in the shared arena view.
 - Round progress must remain available in the shared arena view except while a non-final limited-round summary panel is visible.
-- A non-final limited-round summary must show its existing `Rounds: <played>|<total>` counter in the common OVER-02 in-panel footer.
+- A non-final limited-round summary must show its existing `Rounds: <played>|<total>` counter and the next-round countdown in the [OVER-02 round-status strip](screens/overlay-round-over.md#layout-and-hierarchy).
 - The summary round-progress label must use the exact `Rounds: <played>|<total>` format.
 - The summary must not retain the old panel-top-right label or its dedicated row.
 - The summary round-progress label must include the round that has just ended in `<played>`.

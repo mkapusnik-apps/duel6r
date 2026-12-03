@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1080" viewBox="0 0 1280 1080" role="img" aria-labelledby="title desc">
   <title id="title">OVER-02 — Non-final Team round summary, round 3 of 5</title>
-  <desc id="desc">1280 by 900 client. A non-final four-team result follows round three of a resumed five-round match. SCORE remains the first content row. The existing Rounds: 3|5 counter is centered inside the score panel below all ranking rows, with clear space above and below its solid heading-color backing. Arena progress is hidden. Team groups retain eight-pixel separator bands with centered two-pixel rules. Production colors are described in the annotations, not drawn.</desc>
+  <desc id="desc">1280 by 900 client. A non-final four-team result follows round three of a resumed five-round match. SCORE remains the first content row. A matching footer strip sits inside the score panel below all ranking rows, with Rounds: 3|5 centered in its left half and Next in 2s centered in its right half. Arena progress is hidden. Team groups retain eight-pixel separator bands with centered two-pixel rules. Production colors are described in the annotations, not drawn.</desc>
   <rect width="1280" height="1080" fill="white"/>
   <g fill="none" stroke="black" stroke-width="2">
     <rect x="1" y="1" width="1278" height="898"/>
@@ -39,16 +39,17 @@
     <g fill="none" stroke="black" stroke-width="2">
       <path d="M288 366H992 M288 470H992 M288 574H992"/>
     </g>
-    <g id="round-counter" font-family="sans-serif" font-size="32">
-      <rect x="528" y="682" width="224" height="40" fill="black"/>
-      <text x="640" y="714" text-anchor="middle" fill="white">Rounds: 3|5</text>
+    <g id="round-status" font-family="sans-serif" font-size="32" fill="white" text-anchor="middle">
+      <rect x="267" y="686" width="746" height="36" fill="black"/>
+      <text x="453.5" y="712">Rounds: 3|5</text>
+      <text x="826.5" y="712">Next in 2s</text>
     </g>
   </g>
   <g font-family="sans-serif" font-size="18" fill="black">
     <text x="20" y="932">ANNOTATIONS — not UI. Arena is under the animated dark-red winner curtain; outlined score surfaces retain production translucency.</text>
-    <text x="20" y="960">Counter: centered below the ranking on the same solid blue as the score heading strip, with 12 px clear above and below.</text>
-    <text x="20" y="988">SCORE starts the panel. Team rows and separator bands are unchanged. No counter at the client bottom.</text>
+    <text x="20" y="960">Fixed footer matches the heading's width, height and solid blue. Center each label in its own half, below the score rows.</text>
+    <text x="20" y="988">SCORE starts the panel. Team rows and separator bands are unchanged. Do not duplicate either footer label.</text>
     <text x="20" y="1016">The 3|5 count includes two rounds before resume. Top arena progress stays hidden until the next round; no Continue prompt.</text>
-    <text x="20" y="1044">Unlimited summaries reserve no counter/footer. Active Tab and final summaries retain their separate owning contracts.</text>
+    <text x="20" y="1044">Unlimited summaries and active Tab have no footer. Final summaries show final progress and End of Game instead.</text>
   </g>
 </svg>

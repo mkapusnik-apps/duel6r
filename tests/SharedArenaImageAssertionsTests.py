@@ -322,6 +322,8 @@ class ScoreClosureTests(unittest.TestCase):
 
 
 class SharedFinalTests(unittest.TestCase):
+    predator_name_characters = len("Predator")
+
     @staticmethod
     def paint_text(frame, text, left, top, background, color="white"):
         width = len(text) * 16
@@ -335,13 +337,15 @@ class SharedFinalTests(unittest.TestCase):
             frame[offset:offset + width * 3] = raw[row * width * 3:(row + 1) * width * 3]
 
     def completed_frame(self, played=5, total=5):
-        frame = self.frame(3, 0)
+        frame = self.frame(3, 0, name_characters=self.predator_name_characters)
         text = f"Rounds: {played} | {total}"
-        left = (images.WIDTH - len(text) * 16 - 16) // 2
-        ScoreClosureTests.paint_box(frame, left, 780, len(text) * 16 + 16, 40, (0, 0, 0))
-        self.paint_text(frame, text, left + 8, 784, "black")
-        ScoreClosureTests.paint_box(frame, 536, 836, 208, 48, (0, 0, 255))
-        self.paint_text(frame, "End of Game", 552, 844, "blue")
+        notice = "End of Game"
+        g = images.compact_final_geometry(3, 0, name_characters=self.predator_name_characters)
+        strip = images.round_status_geometry(g["left"], g["width"], g["top"] + g["height"], text, notice)
+        left, top, right, bottom = strip
+        ScoreClosureTests.paint_box(frame, left, top, right - left, bottom - top, (0, 0, 255))
+        self.paint_text(frame, text, images.round_status_label_left(strip, text), top + 2, "blue")
+        self.paint_text(frame, notice, images.round_status_label_left(strip, notice, right_half=True), top + 2, "blue")
         return frame
 
     def test_completed_summary_requires_compact_score_and_exact_footer_count(self):
@@ -352,28 +356,32 @@ class SharedFinalTests(unittest.TestCase):
                 self.assertEqual(accepted, matched, diagnostic)
 
     def test_final_counter_supports_multi_digit_completion(self):
-        images.assert_final_round_counter(self.completed_frame(12, 12), "12/12", str(images.FONT), 12, 12)
+        images.assert_final_status_strip(self.completed_frame(12, 12), "12/12", str(images.FONT), 3, 0, 12, 12,
+                                         name_characters=self.predator_name_characters)
 
     def test_final_classifier_rejects_missing_notice_rows_and_nonfinal_shell(self):
-        geometry = images.compact_final_geometry(3, 0)
-        for missing, box in (("notice", (536, 836, 208, 48)),
+        geometry = images.compact_final_geometry(3, 0, name_characters=self.predator_name_characters)
+        strip = images.round_status_geometry(geometry["left"], geometry["width"],
+                                             geometry["top"] + geometry["height"], "Rounds: 5 | 5", "End of Game")
+        notice_left = images.round_status_label_left(strip, "End of Game", right_half=True)
+        for missing, box in (("notice", (notice_left, strip[1] + 2, 176, 32)),
                               ("row", (geometry["left"], geometry["first"], geometry["name_width"], 32)),
                               ("title", (geometry["left"] - 21, geometry["top"] + 28,
                                          geometry["width"] + 42, 36))):
             with self.subTest(missing=missing):
                 frame = self.completed_frame()
-                ScoreClosureTests.paint_box(frame, *box, (0, 0, 0))
+                ScoreClosureTests.paint_box(frame, *box, (0, 0, 255) if missing == "notice" else (0, 0, 0))
                 self.assertFalse(summaries.summary_state_evidence(frame, 5, 5, str(images.FONT))[0])
         self.assertFalse(summaries.summary_state_evidence(
             self.completed_frame(), 4, 5, str(images.FONT))[0])
 
-    def frame(self, players=15, teams=4, scroll=0):
+    def frame(self, players=15, teams=4, scroll=0, client_height=images.HEIGHT, name_characters=3):
         frame = bytearray(images.WIDTH * images.HEIGHT * 3)
         def fill(x, y, width, height, color):
             for row in range(y, y + height):
                 offset = (row * images.WIDTH + x) * 3
                 frame[offset:offset + width * 3] = bytes(color) * width
-        geometry = images.compact_final_geometry(players, teams)
+        geometry = images.compact_final_geometry(players, teams, client_height, name_characters)
         left, width, first, bottom = (geometry[k] for k in ("left", "width", "first", "bottom"))
         fill(left - 21, geometry["top"] + 28, width + 42, 36, (0, 0, 255))
         self.paint_text(frame, "---SCORE---", images.WIDTH // 2 - 88, geometry["top"] + 32, "blue")
@@ -403,13 +411,14 @@ class SharedFinalTests(unittest.TestCase):
     def test_reference_final_and_uneven_ranked_teams(self):
         for players, teams in ((2, 0), (15, 0), (6, 3), (15, 4)):
             images.assert_shared_final_body(self.frame(players, teams), "final", players, teams)
-        images.assert_shared_final_body(self.frame(15, 4, scroll=1), "bottom", 15, 4, scroll=1)
+        images.assert_shared_final_body(self.frame(15, 4, scroll=1, client_height=720), "bottom", 15, 4,
+                                        scroll=1, client_height=720)
 
     def test_compact_footprints_and_obsolete_large_title(self):
         short = images.compact_final_geometry(3, 0)
         self.assertEqual((408, 464, 322, 256), tuple(short[k] for k in ("left", "width", "top", "height")))
         full = images.compact_final_geometry(15, 4)
-        self.assertEqual((16, 748, 80), tuple(full[k] for k in ("top", "height", "scroll")))
+        self.assertEqual((54, 792, 0), tuple(full[k] for k in ("top", "height", "scroll")))
         frame = self.frame(3, 0)
         ScoreClosureTests.paint_box(frame, 50, 18, 1180, 40, (0, 0, 255))
         with self.assertRaisesRegex(AssertionError, "obsolete large"):

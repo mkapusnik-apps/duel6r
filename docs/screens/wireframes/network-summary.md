@@ -17,7 +17,7 @@ The [functional contract](../overlay-game-over.md#common-final-screen-contract),
 - An interrupted result enters `NET-04` directly and never appears here.
 - The result provides all completed match, round, player, and applicable team fields from issue #32.
 - Ranking uses labeled columns and textual rank, team, winner, No winner, and Departed values.
-- The content-sized panel keeps its single strip/current column headings visible above a bounded result viewport. Only actual overflow receives navigation feedback. Required status/persistence/waiting copy and role actions remain outside scrolling content.
+- The content-sized panel keeps `---SCORE---` and the current column headings visible above a bounded result viewport. Only actual overflow receives navigation feedback. The fixed in-panel footer below that feedback shows final `Rounds` on the left and `End of Game` on the right. Required status/persistence/waiting copy and role actions remain outside the panel.
 - Wide result tables provide an internal horizontal scroll control and keep their column headings visible.
 
 Current representative: [NET-06 / SS-020 compact final](../../design/screenshots/README.md#current-ss-020). The [compact-final matrix][compact-final-evidence] retains that identity without inheriting an old round-count recipe.

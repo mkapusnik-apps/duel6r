@@ -119,6 +119,7 @@ The explicit confirmation variant [NET-05-C](../design/wireframes/NET-05/NET-05-
 - A round outcome must start one six-second round-end phase.
 - The first second must show that arena updates continue.
 - The final five seconds must show a frozen round state and a countdown to automatic advancement.
+- In a non-final summary, use the authoritative remaining round-end time for [OVER-02's next-round countdown](overlay-round-over.md#states-controls-and-recovery) in both phases. Keep `World active • 1s` and `Round frozen` as distinct phase cues outside the score panel. Do not repeat the next-round countdown there. The final-round delay keeps its existing presentation.
 - A non-final round must advance automatically when the countdown ends.
 - The host may activate `Advance round` only after the round outcome exists.
 - A guest must not receive an `Advance round` action.
