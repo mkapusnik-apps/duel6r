@@ -111,7 +111,8 @@ namespace Duel6 {
 
         void beforeStart(Context *) override;
         void beforeClose(Context *) override;
-        void activate(SDL_Keycode keyboardSource = SDLK_UNKNOWN);
+        void activate(SDL_Keycode keyboardSource = SDLK_UNKNOWN,
+                      const Client::NetworkRuntimeSnapshot *inputSnapshot = nullptr);
         void showConfirmation(Confirmation value);
         void back();
         void moveFocus(int direction);

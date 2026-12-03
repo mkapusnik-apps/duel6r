@@ -288,8 +288,9 @@ namespace Duel6 {
         }
 
         bool tabScoreVisible(bool enabled, const Client::NetworkRuntimeSnapshot &snap) {
-            // The automatic non-final summary owns the surface and ranking input in both phases.
-            return enabled && (!snap.canonical || !NetworkRoundSummary::applies(*snap.canonical));
+            // Automatic round summaries own the surface and ranking input; keep
+            // the toggle itself unchanged so it can return with live play.
+            return enabled && (!snap.canonical || snap.canonical->phase != Network::Replication::Phase::RoundSummary);
         }
 
         struct MatchFocus {
@@ -1193,10 +1194,10 @@ namespace Duel6 {
             const Int32 left = (width - panelWidth) / 2, bottom = (height - panelHeight) / 2;
             const Int32 buttonWidth = std::min<Int32>(230, (panelWidth - 80) / 2);
             if (pointerInside(event.getX(), event.getY(), left + 36, bottom + 32, buttonWidth, 40)) {
-                focus = 0; activate();
+                focus = 0; activate(SDLK_UNKNOWN, &snap);
             } else if (pointerInside(event.getX(), event.getY(), left + panelWidth - 36 - buttonWidth,
                                      bottom + 32, buttonWidth, 40)) {
-                focus = 1; activate();
+                focus = 1; activate(SDLK_UNKNOWN, &snap);
             }
             return;
         }
@@ -1231,7 +1232,7 @@ namespace Duel6 {
                 focus = 0; runtime.advanceRound(); return;
             }
             if (pointerInside(event.getX(), event.getY(), width - 184, actionY, 168, 34)) {
-                focus = actions.session(); activate(); return;
+                focus = actions.session(); activate(SDLK_UNKNOWN, &snap); return;
             }
             return;
         }
@@ -1240,7 +1241,7 @@ namespace Duel6 {
             const int x = event.getX(), y = height - event.getY();
             if (const auto action = FinalSummaryPresentation::hitAction(plan, x, y)) {
                 focus = *action == FinalSummaryPresentation::Action::EndSession ? 1 : 0;
-                activate(); return;
+                activate(SDLK_UNKNOWN, &snap); return;
             }
             if (plan.layout.horizontalBack.contains(x, y)) moveFinalSummary(snap, 0, -8);
             else if (plan.layout.horizontalForward.contains(x, y)) moveFinalSummary(snap, 0, 8);
@@ -1642,9 +1643,26 @@ namespace Duel6 {
         focus = 0;
     }
 
-    void NetworkMenu::activate(SDL_Keycode keyboardSource) {
+    void NetworkMenu::activate(SDL_Keycode keyboardSource, const Client::NetworkRuntimeSnapshot *inputSnapshot) {
         reconcileRestoredLocalPlayers();
         auto snap = runtime.snapshot();
+        if (inputSnapshot) {
+            using Journey = Client::NetworkJourney;
+            const auto isMatchView = [](Journey journey) { return journey == Journey::Match || journey == Journey::Summary; };
+            if (isMatchView(inputSnapshot->journey) || isMatchView(snap.journey)) {
+                // Focus slots are contextual. Match End and completed Return
+                // to lobby can both be slot 0; never reinterpret an old hit or
+                // confirm edge against a newer action set.
+                if (inputSnapshot->journey != snap.journey || inputSnapshot->host != snap.host
+                    || (snap.journey == Journey::Summary && lastJourney == Journey::Match)) return;
+                const auto &before = inputSnapshot->canonical;
+                const auto &now = snap.canonical;
+                if (bool(before) != bool(now) || (before && now
+                    && (before->sessionId != now->sessionId || before->matchId != now->matchId
+                        || before->phase != now->phase || before->currentRoundNumber != now->currentRoundNumber
+                        || before->settings.roundLimit != now->settings.roundLimit))) return;
+            }
+        }
         clearConfirmedPassword();
         if (confirmation != Confirmation::None) {
             if (focus == 0) {
@@ -1941,7 +1959,7 @@ namespace Duel6 {
             const bool wasOpen = hostPasswordEditorOpen;
             const bool space = event.getCode() == SDLK_SPACE;
             consumeKey();
-            activate(space ? SDLK_SPACE : SDLK_UNKNOWN);
+            activate(space ? SDLK_SPACE : SDLK_UNKNOWN, &snap);
             if (!wasOpen && hostPasswordEditorOpen && space)
                 hostPasswordActivationTextPending = true;
         };
@@ -2251,7 +2269,7 @@ namespace Duel6 {
             if (uiBack && !controllerBack) {
                 back();
                 controllerConfirm = uiConfirm;
-            } else if (uiConfirm && !controllerConfirm) activate(keyboardConfirm);
+            } else if (uiConfirm && !controllerConfirm) activate(keyboardConfirm, &currentSnapshot);
             if (confirmation != priorConfirmation) {
                 controllerUp = uiUp; controllerDown = uiDown;
                 controllerLeft = uiLeft; controllerRight = uiRight;
