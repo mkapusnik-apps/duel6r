@@ -133,7 +133,7 @@ The following values come from renderer and GUI source.
 - The score summary must use two translucent rectangular layers and a solid blue heading strip.
 - A non-final limited-round summary must show its round-progress label inside the score panel as a centered footer under [OVER-02's common counter layout](screens/overlay-round-over.md#layout-and-hierarchy).
 - The round-progress label must use the score-summary type and the score-summary heading-strip text color.
-- The counter must use measured flat black backing and the clearances defined by OVER-02, with no duplicate label or reserved space at the client bottom.
+- The non-final counter's flat, opaque backing must use the same `summary-header` color (`#0000FF`) as the `---SCORE---` strip and the measured bounds and clearances defined by OVER-02, with no duplicate label or reserved space at the client bottom.
 - The score heading must remain aligned to the horizontal center of the score panel.
 - The score panel must remain separate from the existing network-only outcome, action and status regions under [NET-05-R](design/screens/NET-05.md#non-final-round-summary-parity).
 - A Team score overview must keep each team row directly adjacent to that team's nested player rows.

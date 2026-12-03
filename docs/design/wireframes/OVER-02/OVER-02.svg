@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1080" viewBox="0 0 1280 1080" role="img" aria-labelledby="title desc">
   <title id="title">OVER-02 — Non-final Team round summary, round 3 of 5</title>
-  <desc id="desc">1280 by 900 client. A non-final four-team result follows round three of a resumed five-round match. SCORE remains the first content row. The existing Rounds: 3|5 counter is centered inside the score panel below all ranking rows, with clear space above and below its black backing. Arena progress is hidden. Team groups retain eight-pixel separator bands with centered two-pixel rules. A dark-red curtain is represented by annotation, not a new monochrome production treatment.</desc>
+  <desc id="desc">1280 by 900 client. A non-final four-team result follows round three of a resumed five-round match. SCORE remains the first content row. The existing Rounds: 3|5 counter is centered inside the score panel below all ranking rows, with clear space above and below its solid heading-color backing. Arena progress is hidden. Team groups retain eight-pixel separator bands with centered two-pixel rules. Production colors are described in the annotations, not drawn.</desc>
   <rect width="1280" height="1080" fill="white"/>
   <g fill="none" stroke="black" stroke-width="2">
     <rect x="1" y="1" width="1278" height="898"/>
@@ -46,7 +46,7 @@
   </g>
   <g font-family="sans-serif" font-size="18" fill="black">
     <text x="20" y="932">ANNOTATIONS — not UI. Arena is under the animated dark-red winner curtain; outlined score surfaces retain production translucency.</text>
-    <text x="20" y="960">Counter: panel-centered backing below the ranking, with 12 px of clear space above and below.</text>
+    <text x="20" y="960">Counter: centered below the ranking on the same solid blue as the score heading strip, with 12 px clear above and below.</text>
     <text x="20" y="988">SCORE starts the panel. Team rows and separator bands are unchanged. No counter at the client bottom.</text>
     <text x="20" y="1016">The 3|5 count includes two rounds before resume. Top arena progress stays hidden until the next round; no Continue prompt.</text>
     <text x="20" y="1044">Unlimited summaries reserve no counter/footer. Active Tab and final summaries retain their separate owning contracts.</text>

@@ -14,6 +14,7 @@ HEIGHT = 900
 LABEL_WIDTH = 176
 LABEL_HEIGHT = 32
 BACKING_HEIGHT = 40
+SUMMARY_HEADER = (0, 0, 255)
 PANEL_STRIP = (350, 386)
 PANEL_BOTTOM = PANEL_STRIP[0] - 28 + 160 + 3 * 32  # Three rows in the Local fixture.
 PANEL_COUNTER_TOP = PANEL_BOTTOM - 12 - BACKING_HEIGHT
@@ -239,10 +240,10 @@ def has_top_progress(image):
     return dark >= 1700 and glyphs >= 75, dark, glyphs
 
 
-def counter_padding_is_black(image, left, backing_top):
+def counter_padding_matches(image, left, backing_top, color, tolerance=0):
     right = left + LABEL_WIDTH
     return all(
-        max(pixel(image, x, y)) <= 5
+        max(abs(actual - expected) for actual, expected in zip(pixel(image, x, y), color)) <= tolerance
         for y in range(backing_top, backing_top + BACKING_HEIGHT)
         for x in range(left - 8, right + 8)
         if y < backing_top + 4 or y >= backing_top + 36 or x < left or x >= right
@@ -251,9 +252,10 @@ def counter_padding_is_black(image, left, backing_top):
 
 def has_counter_at(image, backing_top):
     left = (WIDTH - LABEL_WIDTH) // 2
-    return counter_padding_is_black(image, left, backing_top) and white_count(
-        image, (left, backing_top + 4, left + LABEL_WIDTH, backing_top + 36)
-    ) >= 75
+    return (
+        counter_padding_matches(image, left, backing_top, SUMMARY_HEADER)
+        or counter_padding_matches(image, left, backing_top, (0, 0, 0), tolerance=5)
+    ) and white_count(image, (left, backing_top + 4, left + LABEL_WIDTH, backing_top + 36)) >= 75
 
 
 def has_non_final_counter(image):
@@ -293,8 +295,8 @@ def summary_state_evidence(image, played, total, font_path):
         if strip_bounds is None:
             return False, "SCORE strip horizontal bounds unavailable"
         progress_left = (sum(strip_bounds) - LABEL_WIDTH) // 2
-        if not counter_padding_is_black(image, progress_left, PANEL_COUNTER_TOP):
-            return False, "counter backing/padding is not opaque black at the 12px panel inset"
+        if not counter_padding_matches(image, progress_left, PANEL_COUNTER_TOP, SUMMARY_HEADER):
+            return False, "counter backing/padding is not opaque score-header blue at the 12px panel inset"
         if has_counter_at(image, RETIRED_COUNTER_TOP):
             return False, "duplicate counter at the retired client-bottom placement"
         numeral_scores, full_scores, region = label_evidence(

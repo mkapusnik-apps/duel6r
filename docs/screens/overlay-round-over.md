@@ -16,7 +16,7 @@ Primary sources are `source/Round.cpp:146-180`, `source/Game.cpp:51-79,130-169`,
 - The centered score panel must use the same heading and table structure as the score-tab overlay.
 - The score panel must remain horizontally centered and, when it fits, vertically centered in the client. [NET-05-R](../design/screens/NET-05.md#non-final-round-summary-parity) defines clearance from network-only regions.
 - A non-final limited-match summary must show the existing `Rounds: <played>|<total>` counter as a footer inside the score panel, centered horizontally below all visible ranking rows. This placement applies to Local Play and network summaries. The viewport bottom must not reserve space for a separate counter.
-- The counter must retain white 32 px score-summary text. Its flat opaque black backing must use the measured complete text width plus 8 px of padding on each side, and 4 px of padding above and below the 32 px text bounds.
+- The counter must retain white 32 px score-summary text on the flat, opaque `summary-header` backing defined by the [design system](../design.md#spacing-shape-density-and-elevation). The backing must use the measured complete text width plus 8 px of padding on each side, and 4 px of padding above and below the 32 px text bounds.
 - The 40 px backing must sit 12 client px above the panel's bottom edge, with at least 12 client px of clear space above it after the last visible row or applicable network ranking-position feedback.
 - The counter must remain readable without clipping, smaller text, an ellipsis, a focus target or an input target.
 - The old panel-top-right label and its dedicated 32 px row must be removed, not left empty. The score heading becomes the first panel content row with the existing 32 px top padding.

@@ -1085,9 +1085,10 @@ namespace {
         for (const auto &draw: f.recorder.quads) {
             for (const auto &entry: f.font.fontCache.entryList)
                 if (entry.texture == draw.material.getTexture() && entry.text.find("Rounds: ") == 0) ++labels;
-            if (draw.material.getTexture() != Texture{} || draw.material.getColor() != Color::BLACK) continue;
+            if (draw.material.getTexture() != Texture{}) continue;
             if (draw.vertices[0].x != quad.vertices[0].x - 8 || draw.vertices[2].x != quad.vertices[2].x + 8
                     || draw.vertices[2].y - draw.vertices[0].y != 40) continue;
+            D6R_REQUIRE_EQ(Color::BLUE, draw.material.getColor());
             D6R_REQUIRE_EQ(panel->vertices[0].y + 12, draw.vertices[0].y);
             D6R_REQUIRE_EQ(quad.vertices[2].y + 4, draw.vertices[2].y);
             D6R_REQUIRE_EQ(BlendFunc::None, draw.blend);

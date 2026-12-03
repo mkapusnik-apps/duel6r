@@ -16,7 +16,7 @@ namespace Duel6::RoundSummaryCounter {
         const float left = panel.left + (panel.width - width) * 0.5f;
         const int bottom = panel.bottom + BottomInset;
         renderer.setBlendFunc(BlendFunc::None);
-        renderer.quadXY(Vector(left, float(bottom)), Vector(width, Height), Color::BLACK);
+        renderer.quadXY(Vector(left, float(bottom)), Vector(width, Height), Color::BLUE);
         font.print(left + HorizontalPadding, bottom + VerticalPadding, 0, Color::WHITE, text, TextHeight);
     }
 }
