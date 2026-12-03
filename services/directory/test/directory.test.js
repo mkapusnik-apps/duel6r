@@ -206,9 +206,10 @@ test('optional session name follows the same owned player-hosted lease and never
     assert.equal(row.admission, 'open');
   }
   // An older writer can keep unknown fields while advancing the lease revision.
-  await db.collection(collection).doc(created.id).update({ revision });
+  const legacyRevision = revision + 1;
+  await db.collection(collection).doc(created.id).update({ revision: legacyRevision });
   assert.equal((await read(created.id)).sessionName, undefined);
-  const renewed = await directory.mutate(created.id, created.ownerToken, revision, rename);
+  const renewed = await directory.mutate(created.id, created.ownerToken, legacyRevision, rename);
   assert.equal((await read(created.id)).sessionName, input.sessionName);
   clock = renewed.expiresAt;
   assert.equal(await read(created.id), undefined);
