@@ -312,6 +312,23 @@ namespace Duel6 {
             return enabled && (!snap.canonical || !NetworkRoundSummary::applies(*snap.canonical));
         }
 
+        struct MatchFocus {
+            bool advance;
+            bool roundSummary;
+            int session() const { return advance ? 1 : 0; }
+            int ranking() const { return session() + 1; }
+            int count() const { return ranking() + roundSummary; }
+        };
+
+        MatchFocus matchFocus(const Client::NetworkRuntimeSnapshot &snap) {
+            return {snap.host && snap.canonical && NetworkRoundSummary::applies(*snap.canonical),
+                    snap.canonical && snap.canonical->phase == Network::Replication::Phase::RoundSummary};
+        }
+
+        std::uint64_t roundEndSeconds(std::uint64_t ticks) {
+            return std::max<std::uint64_t>(1, ticks / 60 + (ticks % 60 != 0));
+        }
+
         std::string outcomeHeading(const Network::Replication::RoundOutcomeState &value) {
             if (value.noWinner) return "No winner";
             if (value.winnerPlayerIds.empty()) return "Pending";
@@ -1229,13 +1246,15 @@ namespace Duel6 {
             const auto footer = NetworkRoundSummary::footer(static_cast<int>(status.rows.size()));
             const bool nonFinal = NetworkRoundSummary::applies(*snap.canonical);
             const int actionY = nonFinal ? footer.actionY : 84;
-            const bool roundSummary = snap.canonical->phase == Network::Replication::Phase::RoundSummary;
-            if (snap.host && roundSummary
+            const auto actions = matchFocus(snap);
+            if (actions.advance
                 && pointerInside(event.getX(), event.getY(), width - 368, actionY, 168, 34)) {
-                focus = 0; activate(); return;
+                // Dispatch the hit action, not focus 0 in a newer snapshot.
+                // The server still rejects the command if the phase has changed.
+                focus = 0; runtime.advanceRound(); return;
             }
             if (pointerInside(event.getX(), event.getY(), width - 184, actionY, 168, 34)) {
-                focus = snap.host && roundSummary ? 1 : 0; activate(); return;
+                focus = actions.session(); activate(); return;
             }
             return;
         }
@@ -1584,15 +1603,12 @@ namespace Duel6 {
             if (snap.host) count += 9 + static_cast<int>(snap.canonical ? snap.canonical->players.size() : 0) + 1;
             if (retainedResult(snap)) ++count;
             if (snap.host && !snap.publicSession) ++count;
-        } else if (snap.journey == Client::NetworkJourney::Match && snap.canonical) {
-            if (snap.canonical->phase == Network::Replication::Phase::RoundSummary)
-                count = snap.host ? 3 : 2;
-            else count = 1;
+        } else if (snap.journey == Client::NetworkJourney::Match) {
+            count = matchFocus(snap).count();
         } else if (snap.journey == Client::NetworkJourney::Summary) {
             count = snap.host ? 2 : 1;
             if (finalSummaryPlan(snap).layout.navigation.height) ++count;
-        }
-        else if (snap.journey == Client::NetworkJourney::Failure) {
+        } else if (snap.journey == Client::NetworkJourney::Failure) {
             std::string reason;
             count = snap.selectedSessionChanged ? 1 : retryEligible(snap, reason) ? 3 : 2;
         }
@@ -1867,13 +1883,10 @@ namespace Duel6 {
                 else showConfirmation(Confirmation::End);
             } else showConfirmation(Confirmation::Leave);
         } else if (snap.journey == Client::NetworkJourney::Match) {
-            const int rankingFocus = snap.host ? 2 : 1;
-            if (snap.canonical && snap.canonical->phase == Network::Replication::Phase::RoundSummary
-                && focus == rankingFocus) { focus = 0; return; }
-            const bool advance = snap.host && snap.canonical
-                    && snap.canonical->phase == Network::Replication::Phase::RoundSummary && focus == 0;
-            if (advance) runtime.advanceRound();
-            else showConfirmation(snap.host ? Confirmation::End : Confirmation::Leave);
+            const auto actions = matchFocus(snap);
+            if (actions.roundSummary && focus == actions.ranking()) focus = 0;
+            else if (actions.advance && focus == 0) runtime.advanceRound();
+            else if (focus == actions.session()) showConfirmation(snap.host ? Confirmation::End : Confirmation::Leave);
         } else if (snap.journey == Client::NetworkJourney::Summary) {
             if (snap.host && focus == 0) runtime.returnToLobby();
             else if ((!snap.host && focus == 0) || (snap.host && focus == 1)) {
@@ -2041,10 +2054,14 @@ namespace Duel6 {
                     scoreOverlay = !scoreOverlay;
                 return;
             }
-            if (event.getCode() == SDLK_F9 && snap.host && snap.canonical && snap.canonical->round
-                && (!snap.canonical->round->outcome.winnerPlayerIds.empty()
-                    || snap.canonical->round->outcome.winningTeam || snap.canonical->round->outcome.noWinner)) {
-                consumeKey(); runtime.advanceRound(); return;
+            if (event.getCode() == SDLK_F9) {
+                consumeKey();
+                if (matchFocus(snap).advance && snap.canonical->round
+                    && (!snap.canonical->round->outcome.winnerPlayerIds.empty()
+                        || snap.canonical->round->outcome.winningTeam || snap.canonical->round->outcome.noWinner)) {
+                    runtime.advanceRound();
+                }
+                return;
             }
             if (snap.canonical && Network::Replication::acceptsGameplayInput(*snap.canonical)) {
                 if (event.getCode() == SDLK_ESCAPE) { backKey(); return; }
@@ -2241,6 +2258,9 @@ namespace Duel6 {
             && focus == resultFocusIndex(currentSnapshot, localPlayers.size())
             && !finalSummaryPlan(currentSnapshot).layout.navigation.height) focus = 0;
         clearConfirmedPassword();
+        const auto actions = matchFocus(currentSnapshot);
+        if (confirmation == Confirmation::None && currentSnapshot.journey == Client::NetworkJourney::Match
+            && (focus < 0 || focus >= actions.count())) focus = 0;
         if (confirmation == Confirmation::None && currentSnapshot.journey == Client::NetworkJourney::Lobby
             && currentSnapshot.host && currentSnapshot.canonical
             && currentSnapshot.canonical->settings.mode != "Team deathmatch") {
@@ -2304,9 +2324,7 @@ namespace Duel6 {
         const auto priorConfirmation = confirmation;
         if (sessionBack && !controllerSessionBack) back();
         controllerSessionBack = sessionBack;
-        const bool roundSummary = currentSnapshot.journey == Client::NetworkJourney::Match
-                && currentSnapshot.canonical
-                && currentSnapshot.canonical->phase == Network::Replication::Phase::RoundSummary;
+        const bool roundSummary = currentSnapshot.journey == Client::NetworkJourney::Match && actions.roundSummary;
         const bool gameplayActive = currentSnapshot.journey == Client::NetworkJourney::Match
                 && currentSnapshot.canonical
                 && Network::Replication::acceptsGameplayInput(*currentSnapshot.canonical);
@@ -2329,8 +2347,7 @@ namespace Duel6 {
             }
             const int resultFocus = resultFocusIndex(currentSnapshot, localPlayers.size());
             const bool resultFocused = confirmation == Confirmation::None && resultFocus >= 0 && focus == resultFocus;
-            const int rankingFocus = currentSnapshot.host ? 2 : 1;
-            const bool rankingFocused = confirmation == Confirmation::None && roundSummary && focus == rankingFocus;
+            const bool rankingFocused = confirmation == Confirmation::None && roundSummary && focus == actions.ranking();
             if (uiBack && !controllerBack) {
                 back();
                 controllerConfirm = uiConfirm;
@@ -2835,8 +2852,7 @@ namespace Duel6 {
         renderer.setBlendFunc(BlendFunc::None);
         for (std::size_t row = 0; row < status.rows.size(); ++row)
             drawText(20, statusY + 4 + static_cast<Int32>(row) * 16, status.rows[row], Color::YELLOW);
-        const bool waiting = (state.phase == Network::Replication::Phase::ActiveRound
-            || (state.phase == Network::Replication::Phase::RoundSummary && state.currentRoundNumber < state.settings.roundLimit))
+        const bool waiting = (state.phase == Network::Replication::Phase::ActiveRound || nonFinal)
             && std::any_of(state.players.begin(), state.players.end(), [&](const auto &player) {
                 return player.ownerParticipantId == snap.localParticipantId
                     && player.lifeState == Network::Replication::LifeState::Waiting;
@@ -2852,11 +2868,11 @@ namespace Duel6 {
                 static_cast<std::size_t>((feedbackWidth - 8) / 8), 2, Color::YELLOW);
         }
         if (interactive) {
-            const bool roundSummary = state.phase == Network::Replication::Phase::RoundSummary;
-            if (snap.host && roundSummary) {
+            const auto actions = matchFocus(snap);
+            if (actions.advance) {
                 drawButton(width - 368, actionY, 168, 34, "Advance round", focus == 0, true, true);
             }
-            const bool selected = focus == (snap.host && roundSummary ? 1 : 0);
+            const bool selected = focus == actions.session();
             drawButton(width - 184, actionY, 168, 34, snap.host ? "End session" : "Leave session", selected, true, true);
         }
         if (tabScoreVisible(scoreOverlay, snap)) drawResult(state, false);
@@ -2866,18 +2882,17 @@ namespace Duel6 {
     void NetworkMenu::drawRoundSummary(
             const Client::NetworkRuntimeSnapshot &snap, Int32 width, Int32 height, int statusRows) const {
         const auto &state = *snap.canonical;
+        const int rankingFocus = matchFocus(snap).ranking();
         if (NetworkRoundSummary::applies(state)) {
             namespace S = NetworkRoundSummary;
             const auto rows = S::rows(state);
             const std::string progress = "Rounds: " + std::to_string(state.currentRoundNumber) + "|"
                     + std::to_string(state.settings.roundLimit);
-            const auto ticks = state.roundEndCountdown;
-            const auto next = RoundStatusStrip::nextLabel(ticks / 60 + (ticks % 60 != 0));
+            const auto next = RoundStatusStrip::nextLabel(roundEndSeconds(state.roundEndCountdown));
             const auto layout = S::layout(rows, nonFinalRoundOutcome(state),
                                           width, height, static_cast<std::size_t>(rankingScroll), statusRows,
                                           RoundStatusStrip::contentWidth(font, progress, next));
             RoundScoreTable::render(renderer, font, layout, S::visibleRows(rows, layout));
-            const int rankingFocus = snap.host ? 2 : 1;
             drawFocusKeyline(layout.tableLeft - 2, layout.rankingFocusBottom, layout.tableWidth + 4,
                              layout.scoreY - RoundScoreTable::TextHeight - layout.rankingFocusBottom, focus == rankingFocus);
             if (layout.maximumFirst != 0)
@@ -2886,7 +2901,7 @@ namespace Duel6 {
             for (std::size_t row = 0; row < layout.outcomeRows.size(); ++row)
                 drawText(layout.left, layout.outcomeY + static_cast<int>(layout.outcomeRows.size() - row - 1) * 18,
                          layout.outcomeRows[row], Color::WHITE);
-            drawText(layout.left, layout.phaseY, state.roundEndCountdown > 300 ? "World active • 1s"
+            drawText(layout.left, layout.phaseY, Network::Replication::acceptsGameplayInput(state) ? "World active • 1s"
                       : "Round frozen", Color::WHITE);
             RoundStatusStrip::render(renderer, font, layout, progress, next);
             return;
@@ -2908,7 +2923,6 @@ namespace Duel6 {
         const auto visibleRows = layout.visibleRows;
         const std::size_t maximumFirst = lines.size() > visibleRows ? lines.size() - visibleRows : 0;
         const std::size_t first = std::min<std::size_t>(rankingScroll, maximumFirst);
-        const int rankingFocus = snap.host ? 2 : 1;
         const Int32 bodyBottom = bottom + layout.footerHeight - 4;
         const Int32 bodyHeight = top - 66 - bodyBottom;
         renderer.setBlendFunc(BlendFunc::SrcAlpha);
@@ -2919,9 +2933,8 @@ namespace Duel6 {
         Int32 rowY = top - 88;
         for (std::size_t index = first; index < lines.size() && index < first + visibleRows; ++index, rowY -= 18)
             drawText(left + 32, rowY, lines[index].text, lines[index].color);
-        const unsigned seconds = static_cast<unsigned>((state.roundEndCountdown + 59) / 60);
-        const std::string phase = state.roundEndCountdown > 300 ? "World active • 1s"
-                : "Round frozen • Next round in " + std::to_string(seconds) + "s";
+        const std::string phase = Network::Replication::acceptsGameplayInput(state) ? "World active • 1s"
+                : "Round frozen • Final results in " + std::to_string(roundEndSeconds(state.roundEndCountdown)) + "s";
         for (std::size_t row = 0; row < layout.outcomeRows.size(); ++row)
             drawText(left + 32, bottom + 48 + static_cast<Int32>(layout.outcomeRows.size() - row - 1) * 18,
                      layout.outcomeRows[row]);
