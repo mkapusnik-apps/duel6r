@@ -287,6 +287,11 @@ namespace Duel6 {
             return "Round outcome: " + outcome(state, state.score.winner, true);
         }
 
+        bool tabScoreVisible(bool enabled, const Client::NetworkRuntimeSnapshot &snap) {
+            // The automatic non-final summary owns the surface and ranking input in both phases.
+            return enabled && (!snap.canonical || !NetworkRoundSummary::applies(*snap.canonical));
+        }
+
         std::string outcomeHeading(const Network::Replication::RoundOutcomeState &value) {
             if (value.noWinner) return "No winner";
             if (value.winnerPlayerIds.empty()) return "Pending";
@@ -1487,7 +1492,7 @@ namespace Duel6 {
             moveFinalSummary(snap, -event.getAmountY(), event.getAmountX() * 8);
             return;
         }
-        if (snap.journey == Client::NetworkJourney::Match && !scoreOverlay) {
+        if (snap.journey == Client::NetworkJourney::Match && !tabScoreVisible(scoreOverlay, snap)) {
             const auto maximum = snap.canonical ? rankingMaximumScroll(
                     *snap.canonical, service.getVideo().getScreen().getClientWidth(), service.getVideo().getScreen().getClientHeight(),
                     snap.canonical->phase == Network::Replication::Phase::RoundSummary,
@@ -1994,7 +1999,7 @@ namespace Duel6 {
                                        0, static_cast<int>(bounds.vertical));
             return;
         }
-        if (snap.journey == Client::NetworkJourney::Match && !scoreOverlay
+        if (snap.journey == Client::NetworkJourney::Match && !tabScoreVisible(scoreOverlay, snap)
             && (event.getCode() == SDLK_PAGEUP || event.getCode() == SDLK_PAGEDOWN)) {
             consumeKey();
             const auto maximum = snap.canonical ? rankingMaximumScroll(
@@ -2752,7 +2757,7 @@ namespace Duel6 {
             const bool selected = focus == (snap.host && roundSummary ? 1 : 0);
             drawButton(width - 184, actionY, 168, 34, snap.host ? "End session" : "Leave session", selected, true, true);
         }
-        if (scoreOverlay) drawResult(state, false);
+        if (tabScoreVisible(scoreOverlay, snap)) drawResult(state, false);
         if (interactive && confirmation != Confirmation::None) drawConfirmation();
     }
 

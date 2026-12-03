@@ -3654,7 +3654,7 @@ D6R_TEST_CASE("Non-final rendered maximum numeric cells and lifecycle labels sta
     }
 }
 
-D6R_TEST_CASE("Non-final rendered score table retains role actions countdown fixed headings and real ranking input") {
+D6R_TEST_CASE("Non-final score table supersedes retained Tab and keeps fixed footer and ranking input in both phases") {
     ReviewMenuFixture f;
     namespace S = NetworkRoundSummary;
     namespace R = Network::Replication;
@@ -3663,7 +3663,7 @@ D6R_TEST_CASE("Non-final rendered score table retains role actions countdown fix
         f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
         f.menu.runtime.current.journey = Client::NetworkJourney::Match;
         auto &state = *f.menu.runtime.current.canonical;
-        state.phase = R::Phase::RoundSummary; state.currentRoundNumber = 1; state.settings.roundLimit = 2;
+        state.phase = R::Phase::ActiveRound; state.currentRoundNumber = 1; state.settings.roundLimit = 2;
         state.score.winner.noWinner = true;
         state.players.clear(); state.score = {}; state.score.winner.noWinner = true;
         state.settings.mode = "Team deathmatch"; state.settings.teamCount = 4;
@@ -3678,12 +3678,21 @@ D6R_TEST_CASE("Non-final rendered score table retains role actions countdown fix
             score.kills = 4; score.assists = 3; score.deaths = 2; score.cumulativePoints = 8;
             state.score.players.push_back(score);
         }
+        constexpr auto tabTitle = "AUTHORITATIVE SCORE • SESSION ONLY";
+        f.key(SDLK_TAB); f.draw();
+        D6R_REQUIRE(f.text(tabTitle));
+        D6R_REQUIRE(!f.text("Rounds: 1|2"));
+        // The authoritative phase changes without leaving the Match journey.
+        state.phase = R::Phase::RoundSummary;
         for (const auto countdown: {360u, 240u}) {
             state.roundEndCountdown = countdown; f.menu.rankingScroll = 0; f.menu.focus = 0;
             const auto rows = S::rows(state);
             const int statusRows = static_cast<int>(f.menu.matchStatus(f.menu.runtime.snapshot(), size.first).rows.size());
             const auto layout = S::layout(rows, "Round outcome: No winner", size.first, size.second, 0, statusRows);
             f.draw();
+            D6R_REQUIRE(!f.text(tabTitle));
+            f.key(SDLK_TAB);
+            D6R_REQUIRE(f.menu.scoreOverlay);
             D6R_REQUIRE(f.text(" K    A   D  K/D  PTS  "));
             D6R_REQUIRE(f.text("|  4|  3|  2| 2.00|   8"));
             D6R_REQUIRE(f.text("Round outcome: No winner"));
@@ -3713,6 +3722,7 @@ D6R_TEST_CASE("Non-final rendered score table retains role actions countdown fix
             for (std::size_t index = 0; index < layout.maximumFirst; ++index) f.key(SDLK_PAGEDOWN);
             D6R_REQUIRE_EQ(int(layout.maximumFirst), f.menu.rankingScroll);
             f.draw();
+            D6R_REQUIRE(!f.text(tabTitle));
             const auto lastPosition = "Ranking " + std::to_string(layout.maximumFirst + 1) + "–19/19";
             D6R_REQUIRE_EQ(positionY, reviewTextQuad(f, lastPosition).vertices[0].y);
             D6R_REQUIRE_EQ(counterY, requireScoreCounter(f, "Rounds: 1|2").vertices[0].y);
@@ -3728,9 +3738,13 @@ D6R_TEST_CASE("Non-final rendered score table retains role actions countdown fix
         }
         // The final-round delay intentionally keeps the former compact surface.
         state.currentRoundNumber = 2; f.draw();
+        D6R_REQUIRE(f.text(tabTitle));
         D6R_REQUIRE(!f.text(" K    A   D  K/D  PTS  "));
         state.phase = R::Phase::ActiveRound; f.draw();
+        D6R_REQUIRE(f.text(tabTitle));
         D6R_REQUIRE(!f.text("---SCORE---"));
+        f.key(SDLK_TAB); f.draw();
+        D6R_REQUIRE(!f.text(tabTitle));
     }
 }
 
