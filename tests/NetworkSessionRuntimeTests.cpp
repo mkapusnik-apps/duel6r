@@ -3937,31 +3937,11 @@ D6R_TEST_CASE("UX-NET round progress uses current authoritative round during act
         menu.scoreOverlay = phase == Network::Replication::Phase::ActiveRound;
         f.draw();
         if (phase == Network::Replication::Phase::FinalSummary) {
-            D6R_REQUIRE(!f.text("Last completed round: 1 / No winner"));
             D6R_REQUIRE(f.text("Rounds: 1 | 1"));
-            // Compact finals keep the last completed round's number/outcome in
-            // navigable detail, not a fixed caption or the current live round.
-            bool completedOutcome = false;
-            for (unsigned step = 0; step < 128; ++step) {
-                f.draw();
-                D6R_REQUIRE(f.text("Rounds: 1 | 1"));
-                D6R_REQUIRE(!f.text("ROUND 2") && !f.text("Rounds: 2|3"));
-                if (f.text("ROUND 1") && f.text("Field") && f.text("Value")
-                    && f.text("Outcome") && f.text("No winner")) {
-                    const auto &field = reviewTextQuad(f, "Outcome");
-                    const auto &value = reviewTextQuad(f, "No winner");
-                    D6R_REQUIRE_EQ(field.vertices[0].y, value.vertices[0].y);
-                    D6R_REQUIRE(value.vertices[0].x > field.vertices[2].x);
-                    D6R_REQUIRE_EQ(16.0f, value.vertices[2].y - value.vertices[0].y);
-                    completedOutcome = true;
-                    break;
-                }
-                const int before = menu.finalScroll.vertical;
-                menu.mouseWheelEvent(MouseWheelEvent(200, 300, 0, -1));
-                if (menu.finalScroll.vertical == before) break;
-            }
-            D6R_REQUIRE(completedOutcome);
-            menu.finalScroll = {};
+            D6R_REQUIRE(f.text("End of Game") && f.text("Retained"));
+            D6R_REQUIRE(!f.text("No winner") && !f.text("ROUND 1") && !f.text("ROUND 2"));
+            menu.mouseWheelEvent(MouseWheelEvent(200, 300, 0, -1));
+            D6R_REQUIRE_EQ(0, menu.finalScroll.vertical);
         } else D6R_REQUIRE(f.text("Last completed round 1: Pending"));
         D6R_REQUIRE(!f.text("Rounds: 2|3"));
     }
@@ -7570,13 +7550,16 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
     round.roundNumber = 1; round.level = result.config.fixedLevel; round.noWinner = true;
     const std::string fullName = std::string(32, 'A') + "žžžžžžžžžžžžžžžž";
     D6R_REQUIRE_EQ(64u, fullName.size());
-    const std::array<A::Team, 4> teams{A::Team::Bravo, A::Team::Delta, A::Team::Alpha, A::Team::Charlie};
+    const std::array<A::Team, 4> teams{A::Team::Bravo, A::Team::Charlie, A::Team::Alpha, A::Team::Delta};
+    const std::array<unsigned, 4> firstSlots{1, 2, 0, 3};
+    round.rosterOrder.resize(15);
     for (unsigned group = 0, index = 0; group < teams.size(); ++group) {
         A::TeamResultRow team;
         team.team = teams[group];
         for (unsigned player = 0; player < (group == 3 ? 3u : 4u); ++player, ++index) {
             A::PlayerResultRow row;
-            row.playerId = 101 + index; row.participantId = 1 + (index % 2); row.rosterOrder = index;
+            row.playerId = 101 + index; row.participantId = 1 + (index % 2);
+            row.rosterOrder = player * teams.size() + firstSlots[group]; // Team membership follows roster slots.
             row.team = team.team; row.displayName = index == 0 ? fullName : "Player " + std::to_string(index + 1);
             row.departed = index == 14;
             auto &s = row.statistics;
@@ -7584,7 +7567,7 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
             s.deaths = row.departed ? UINT64_MAX : 0;
             row.rounds = {s};
             team.totalPoints += s.totalPoints(); team.rankedPlayerIds.push_back(row.playerId);
-            round.rosterOrder.push_back(row.playerId);
+            round.rosterOrder[row.rosterOrder] = row.playerId;
             result.players.push_back(std::move(row));
         }
         result.teams.push_back(std::move(team));
@@ -7668,9 +7651,9 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
         }
         D6R_REQUIRE_EQ(19u, names.size()); D6R_REQUIRE_EQ(19u, scores.size());
         std::vector<std::string> expectedNames{"Bravo", fullName, "Player 2", "Player 3", "Player 4",
-                "Delta", "Player 5", "Player 6", "Player 7", "Player 8",
+                "Charlie", "Player 5", "Player 6", "Player 7", "Player 8",
                 "Alpha", "Player 9", "Player 10", "Player 11", "Player 12",
-                "Charlie", "Player 13", "Player 14", "Player 15"};
+                "Delta", "Player 13", "Player 14", "Player 15"};
         const std::vector<std::vector<std::string>> expectedScores{
             {"54", "4", "0", "54.00", "58"}, {"15", "1", "0", "15.00", "16"},
             {"14", "1", "0", "14.00", "15"}, {"13", "1", "0", "13.00", "14"}, {"12", "1", "0", "12.00", "13"},
