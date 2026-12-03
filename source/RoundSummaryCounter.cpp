@@ -17,17 +17,19 @@ namespace Duel6::RoundStatusStrip {
     }
 
     void render(Renderer &renderer, const Font &font, const RoundScoreTable::Layout &panel,
-                const std::string &progress, const std::string &next) {
+                const std::string &progress, const std::string &next, bool fitLocalProgress) {
         const int left = panel.left - StripOverhang;
         const int width = panel.width + 2 * StripOverhang;
         const int bottom = panel.bottom + StatusBottomInset;
         renderer.setBlendFunc(BlendFunc::None);
         renderer.quadXY(Vector(left, bottom), Vector(width, StripHeight), Color::BLUE);
-        const auto label = [&](const std::string &text, bool right) {
-            const int x = statusLabelLeft(left, width, font.getTextWidth(text, StatusTextHeight), right);
-            font.print(x, bottom + StatusTextInset, 0, Color::WHITE, text, StatusTextHeight);
-        };
-        label(progress, false);
-        label(next, true);
+        const auto rounds = fitLocalProgress ? fitLocalRoundsLabel(width, static_cast<int>(progress.size()))
+                : StatusLabel{statusLabelLeft(0, width, font.getTextWidth(progress, StatusTextHeight), false),
+                              StatusTextHeight};
+        font.print(left + rounds.leftInset, bottom + statusTextInset(rounds.height),
+                   0, Color::WHITE, progress, rounds.height);
+        font.print(statusLabelLeft(left, width, font.getTextWidth(next, StatusTextHeight), true,
+                                   rounds.height < StatusTextHeight),
+                   bottom + statusTextInset(StatusTextHeight), 0, Color::WHITE, next, StatusTextHeight);
     }
 }

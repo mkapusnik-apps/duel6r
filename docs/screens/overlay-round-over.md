@@ -19,7 +19,7 @@ Primary sources are `source/Round.cpp:146-180`, `source/Game.cpp:51-79,130-169`,
 - The old panel-top-right label and its dedicated 32 px row must be removed, not left empty. The score heading becomes the first panel content row with the existing 32 px top padding.
 - The solid blue heading strip must be 36 px high.
 - The `---SCORE---` text must align to the horizontal center of the heading strip.
-- The content width must equal the larger of the score-table width and 200 px. If the strip needs more width for both labels, widen the panel and both strips only as needed without widening the score columns.
+- The content width must equal the larger of the score-table width and 200 px. Widen the panel and both strips only as needed for the labels, within the [strip's width and overflow rules](../design.md#round-status-strip) and without widening the score columns.
 - The score-table width must equal 16 px times the ranking maximum text length plus 26 characters.
 - The translucent outer panel width must equal the content width plus 32 px.
 - The solid blue heading strip width must equal the content width plus 42 px.
@@ -48,6 +48,7 @@ Primary sources are `source/Round.cpp:146-180`, `source/Game.cpp:51-79,130-169`,
 - `<played>` must include the round that has just ended.
 - `<played>` must include rounds completed before a resumed match.
 - `<total>` must equal the configured positive round limit.
+- Display the complete decimal values supplied by the existing round-count rules, including large configured limits and resumed counts. The layout must not clamp or reinterpret either value or treat a non-positive limit as finite.
 - From the non-final outcome until the summary closes, show one read-only next-round countdown using the remaining time until automatic advance. In Local Play, use the existing round-end wait. Round up to whole seconds and show at least `1s` while the summary is visible. The display must not change the wait or prevent an eligible early advance.
 - An unlimited-match summary must not show the strip, either label, or reserved strip space and must keep its existing layout.
 - A final game summary must not show this non-final counter.

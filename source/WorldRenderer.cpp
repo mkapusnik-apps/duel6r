@@ -39,6 +39,7 @@
 #include "ArenaScene.h"
 #include "RoundSummaryCounter.h"
 #include "RoundScoreTable.h"
+#include "ScoreSummaryGeometry.h"
 
 namespace Duel6 {
     WorldRenderer::WorldRenderer(Duel6::AppService &appService, const Duel6::Game &game)
@@ -98,6 +99,7 @@ namespace Duel6 {
 
     void WorldRenderer::roundOverSummary(bool showRoundProgress) const {
         namespace T = RoundScoreTable;
+        namespace G = ScoreSummaryGeometry;
         Ranking ranking = game.getMode().getRanking(game.getPlayers());
         const bool teamRanking = dynamic_cast<const TeamDeathMatch *>(&game.getMode()) != nullptr;
         std::vector<T::Row> rows;
@@ -124,9 +126,10 @@ namespace Duel6 {
         const auto minimumBottom = showRoundProgress ? std::optional<int>{0} : std::nullopt;
         const auto layout = T::layout(T::preferredWidth(ranking.getMaxLength()), bodyHeight,
                 screen.getClientWidth(), screen.getClientHeight(), minimumBottom, 0, T::OrdinaryColumns,
-                showRoundProgress ? RoundStatusStrip::contentWidth(font, progress, next) : 0);
+                showRoundProgress ? std::min(RoundStatusStrip::contentWidth(font, progress, next),
+                                             G::maximumStatusContentWidth(screen.getClientWidth())) : 0);
         T::render(renderer, font, layout, rows);
-        if (showRoundProgress) RoundStatusStrip::render(renderer, font, layout, progress, next);
+        if (showRoundProgress) RoundStatusStrip::render(renderer, font, layout, progress, next, true);
     }
 
     void WorldRenderer::gameOverSummary() const {

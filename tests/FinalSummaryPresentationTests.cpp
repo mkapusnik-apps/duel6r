@@ -508,6 +508,24 @@ D6R_TEST_CASE("Fitting compact local table has actual interim width no navigatio
     sameRect(plan.layout.body, wider.layout.body);
     D6R_REQUIRE_EQ(findText(plan, "PTS").bounds.x, findText(wider, "PTS").bounds.x);
     D6R_REQUIRE_EQ(304, findText(wider, "Rounds: 9999 | 9999").bounds.width);
+    const auto typicalMinimum = compose(model, 850, 700);
+    model.completedRounds = model.roundLimit = 2147483647;
+    const auto limited = compose(model, 850, 700);
+    sameRect(typicalMinimum.layout.body, limited.layout.body);
+    sameRect(findText(typicalMinimum, "PTS").bounds, findText(limited, "PTS").bounds);
+    sameRect(findText(typicalMinimum, "Ada").bounds, findText(limited, "Ada").bounds);
+    D6R_REQUIRE_EQ(16, limited.layout.title.x);
+    D6R_REQUIRE_EQ(818, limited.layout.title.width);
+    D6R_REQUIRE_EQ(limited.layout.title.x, limited.layout.roundStatus.x);
+    D6R_REQUIRE_EQ(limited.layout.title.width, limited.layout.roundStatus.width);
+    D6R_REQUIRE_EQ(36, limited.layout.roundStatus.height);
+    D6R_REQUIRE_EQ(12, limited.layout.panel.y + limited.layout.panel.height -
+                       limited.layout.roundStatus.y - limited.layout.roundStatus.height);
+    D6R_REQUIRE_EQ(25, findText(limited, "Rounds: 2147483647 | 2147483647").size);
+    D6R_REQUIRE_EQ(32, findText(limited, "End of Game").size);
+    const auto roomy = compose(model, 1280, 900);
+    D6R_REQUIRE_EQ(1024, roomy.layout.roundStatus.width);
+    D6R_REQUIRE_EQ(32, findText(roomy, "Rounds: 2147483647 | 2147483647").size);
     D6R_REQUIRE_EQ(64, findText(plan, "A").bounds.x - findText(plan, "K").bounds.x - 16);
     // Captions are not stripped from real data by a text-based filter.
     model.cumulative.rows.front().cells[0] = "Match outcome";

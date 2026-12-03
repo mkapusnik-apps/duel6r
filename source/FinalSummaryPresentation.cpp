@@ -207,7 +207,7 @@ namespace Duel6::FinalSummaryPresentation {
         }
         // Measure content before allocating its frame. Hidden network history
         // changes scroll bounds, never the primary score panel's desired height.
-        const int maximumWidth = std::max(1, clientWidth - 74);
+        const int maximumWidth = std::max(1, G::maximumStatusContentWidth(clientWidth));
         auto measured = measure(tables, maximumWidth, plan.bounds);
         const int viewportWidth = std::min(maximumWidth, measured.front().width);
         plan.bounds = {};
@@ -220,8 +220,10 @@ namespace Duel6::FinalSummaryPresentation {
         const bool navigation = plan.bounds.contentHeight > desiredViewport
                 || plan.bounds.contentWidth > viewportWidth || desiredViewport + 128 > maximumHeight;
         const int navHeight = navigation ? NavigationHeight : 0;
-        const int panelContentWidth = std::max(viewportWidth, G::statusContentWidth(
-                std::max(textWidth(counter, G::StatusTextHeight), textWidth(completion, G::StatusTextHeight))));
+        const int statusContentWidth = G::statusContentWidth(
+                std::max(textWidth(counter, G::StatusTextHeight), textWidth(completion, G::StatusTextHeight)));
+        const int panelContentWidth = std::max(viewportWidth,
+                network ? statusContentWidth : std::min(statusContentWidth, maximumWidth));
         auto geometry = G::centered(panelContentWidth,
                 desiredViewport - 32 + navHeight, clientWidth, clientHeight);
         geometry.height = std::min(geometry.height, maximumHeight);
@@ -410,12 +412,14 @@ namespace Duel6::FinalSummaryPresentation {
         }
         const auto &strip = layout.roundStatus;
         fill(plan, strip, Header);
-        const auto label = [&](const std::string &value, bool right) {
-            text(plan, G::statusLabelLeft(strip.x, strip.width, textWidth(value, G::StatusTextHeight), right),
-                 strip.y + G::StatusTextInset, value, G::StatusTextHeight);
-        };
-        label(counter, false);
-        label(completion, true);
+        const auto rounds = network
+                ? G::StatusLabel{G::statusLabelLeft(0, strip.width, textWidth(counter, G::StatusTextHeight), false),
+                                 G::StatusTextHeight}
+                : G::fitLocalRoundsLabel(strip.width, static_cast<int>(counter.size()));
+        text(plan, strip.x + rounds.leftInset, strip.y + G::statusTextInset(rounds.height), counter, rounds.height);
+        text(plan, G::statusLabelLeft(strip.x, strip.width, textWidth(completion, G::StatusTextHeight), true,
+                                     rounds.height < G::StatusTextHeight),
+             strip.y + G::statusTextInset(G::StatusTextHeight), completion, G::StatusTextHeight);
         return plan;
     }
 

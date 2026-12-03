@@ -81,6 +81,7 @@
 #include "source/gamemodes/Predator.h"
 #include "source/gamemodes/TeamDeathMatch.h"
 #include <cmath>
+#include <tuple>
 #include "source/json/JsonParser.h"
 
 namespace {
@@ -1022,10 +1023,12 @@ namespace {
         }
     };
 
-    const Test::RecordingRenderer::Quad &reviewTextQuad(const ReviewMenuFixture &f, const std::string &text) {
+    const Test::RecordingRenderer::Quad &reviewTextQuad(const ReviewMenuFixture &f, const std::string &text,
+                                                        int height = 0) {
         for (const auto &quad: f.recorder.quads)
             for (const auto &entry: f.font.fontCache.entryList)
-                if (entry.texture == quad.material.getTexture() && entry.text == text) return quad;
+                if (entry.texture == quad.material.getTexture() && entry.text == text
+                        && (!height || quad.vertices[2].y - quad.vertices[0].y == height)) return quad;
         Test::fail("text quad exists", __FILE__, __LINE__, text);
         throw std::runtime_error("missing text quad");
     }
@@ -1068,7 +1071,7 @@ namespace {
     }
 
     const Test::RecordingRenderer::Quad &requireScoreCounter(const ReviewMenuFixture &f, const std::string &text,
-                                                            const std::string &next = "Next in 1s") {
+                                                            const std::string &next = "Next in 1s", int roundsHeight = 32) {
         const auto panel = std::find_if(f.recorder.quads.begin(), f.recorder.quads.end(), [](const auto &q) {
             return q.material.getTexture() == Texture{} && q.material.getColor() == Color(255,255,255,80);
         });
@@ -1080,11 +1083,14 @@ namespace {
         for (const auto *quad : {&counter, &countdown}) {
             const bool isCounter = quad == &counter;
             const float halfLeft = isCounter ? left : mid, halfRight = isCounter ? mid : right;
+            const int height = isCounter ? roundsHeight : 32;
             D6R_REQUIRE(std::abs(halfLeft + halfRight - quad->vertices[0].x - quad->vertices[2].x) <= 1);
-            D6R_REQUIRE_EQ(bottom + 2, quad->vertices[0].y);
-            D6R_REQUIRE_EQ(32.0f, quad->vertices[2].y - quad->vertices[0].y);
+            if (height == 32) D6R_REQUIRE_EQ(bottom + 2, quad->vertices[0].y);
+            else D6R_REQUIRE(std::abs(2 * bottom + 36 - quad->vertices[0].y - quad->vertices[2].y) <= 1);
+            D6R_REQUIRE_EQ(float(height), quad->vertices[2].y - quad->vertices[0].y);
             D6R_REQUIRE(quad->vertices[0].x >= halfLeft + 8 && quad->vertices[2].x <= halfRight - 8);
-            D6R_REQUIRE_EQ(float(f.font.getTextWidth(isCounter ? text : next, 32)), quad->vertices[2].x - quad->vertices[0].x);
+            D6R_REQUIRE_EQ(f.font.getTextWidth(isCounter ? text : next, float(height)),
+                           quad->vertices[2].x - quad->vertices[0].x);
             D6R_REQUIRE_EQ(Color::WHITE, quad->material.getColor());
         }
         std::size_t labels = 0, countdowns = 0, backings = 0, headings = 0;
@@ -3266,6 +3272,103 @@ D6R_TEST_CASE("Non-final Local counter fits below all twelve Team rows without a
     game.setPlayedRounds(12);
     f.recorder.quads.clear(); f.recorder.draws.clear(); local.roundOverSummary(true);
     D6R_REQUIRE_EQ(14.0f, requireScoreCounter(f, "Rounds: 12|99").vertices[0].y);
+}
+
+D6R_TEST_CASE("Local resumed round status fits full console limits without scaling other labels or scores") {
+    ReviewMenuFixture f;
+    // Keep recorded text handles separate from the real arena textures.
+    f.recorder.uploads = 100000;
+    f.application.gameSettings.setShowRanking(false);
+    auto controls = PlayerControls::keyboardControls("Counter limit", f.application.input,
+        SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_RCTRL, SDLK_RSHIFT, SDLK_RETURN);
+    Person ada("Ada", nullptr), bea("Bea", nullptr);
+    const auto &sounds = f.application.menu->defaultPlayerSounds;
+    const std::vector<Game::PlayerDefinition> definitions{
+        {ada, PlayerSkinColors(Color::WHITE), sounds, *controls},
+        {bea, PlayerSkinColors(Color::WHITE), sounds, *controls}
+    };
+    auto &game = *f.application.game;
+    DeathMatch mode;
+    const auto endRound = [&](Int32 played, Int32 limit) {
+        f.application.gameSettings.setMaxRounds(limit);
+        game.setPlayedRounds(played);
+        game.start(definitions, {"levels/duel_01.json"}, {}, mode);
+        auto &loser = game.getPlayers().back();
+        loser.setBonus(BonusType::NONE, 0);
+        D6R_REQUIRE(loser.hit(1000));
+        game.getRound().checkWinner();
+        D6R_REQUIRE(game.getRound().hasWinner());
+        D6R_REQUIRE_EQ(played + 1, game.getPlayedRounds());
+    };
+    // RecordingRenderer has no offscreen framebuffer. This fixture observes
+    // the real winner-to-overlay dispatch without drawing the cached backdrop.
+    struct RecordingTarget : RendererTarget {
+        void record(RenderCallback callback) override { callback(); }
+        void apply(const Color &) override {}
+    };
+    const auto draw = [&](int width) {
+        f.video.screen = ScreenParameters(width, 700, 24, 24, 0, false);
+        WorldRenderer local(f.service, game);
+        local.target = std::make_unique<RecordingTarget>();
+        local.prerender();
+        f.recorder.quads.clear();
+        f.recorder.draws.clear();
+        local.render();
+    };
+    const auto scoreStrips = [&] {
+        std::vector<std::pair<float, float>> bounds;
+        for (const auto &q: f.recorder.quads)
+            if (q.material.getTexture() == Texture{} && q.material.getColor() == Color::BLUE
+                    && q.vertices[2].y - q.vertices[0].y == 36)
+                bounds.emplace_back(q.vertices[0].x, q.vertices[2].x);
+        return bounds;
+    };
+    constexpr Int32 maxRounds = 2147483647;
+    endRound(0, maxRounds);
+    draw(850);
+    requireScoreCounter(f, "Rounds: 1|2147483647", "Next in 6s");
+    const auto &ordinaryRow = reviewTextQuad(f, "Ada", 32);
+    const auto rowX = ordinaryRow.vertices[0].x;
+    const auto rowY = ordinaryRow.vertices[0].y;
+    D6R_REQUIRE_EQ((std::vector<std::pair<float, float>>(2, {89, 761})), scoreStrips());
+
+    endRound(maxRounds - 2, maxRounds);
+    for (const auto &variant : {std::tuple{850, 27, 16, 834}, std::tuple{905, 29, 16, 889},
+                               std::tuple{1280, 32, 160, 1120}}) {
+        const auto [width, height, left, right] = variant;
+        draw(width);
+        const auto &rounds = requireScoreCounter(f, "Rounds: 2147483646|2147483647", "Next in 6s", height);
+        D6R_REQUIRE_EQ(float(29 * height) / 2, rounds.vertices[2].x - rounds.vertices[0].x);
+        D6R_REQUIRE_EQ((std::vector<std::pair<float, float>>(2, {left, right})), scoreStrips());
+        const auto &row = reviewTextQuad(f, "Ada", 32);
+        D6R_REQUIRE_EQ(rowX + float(width / 2 - 425), row.vertices[0].x);
+        D6R_REQUIRE_EQ(rowY, row.vertices[0].y);
+        D6R_REQUIRE_EQ(32.0f, row.vertices[2].y - row.vertices[0].y);
+    }
+
+    endRound(maxRounds - 1, maxRounds);
+    draw(850);
+    D6R_REQUIRE_EQ((std::vector<std::pair<float, float>>(2, {16, 834})), scoreStrips());
+    const auto &rounds = reviewTextQuad(f, "Rounds: 2147483647 | 2147483647");
+    const auto &completion = reviewTextQuad(f, "End of Game");
+    D6R_REQUIRE_EQ(25.0f, rounds.vertices[2].y - rounds.vertices[0].y);
+    D6R_REQUIRE_EQ(387.5f, rounds.vertices[2].x - rounds.vertices[0].x);
+    D6R_REQUIRE(std::abs(rounds.vertices[0].x + rounds.vertices[2].x - 441) <= 1);
+    D6R_REQUIRE(rounds.vertices[0].x >= 24 && rounds.vertices[2].x <= 417);
+    D6R_REQUIRE_EQ(Color::WHITE, rounds.material.getColor());
+    D6R_REQUIRE_EQ(32.0f, completion.vertices[2].y - completion.vertices[0].y);
+    D6R_REQUIRE(std::abs(completion.vertices[0].x + completion.vertices[2].x - 1259) <= 1);
+    D6R_REQUIRE(std::abs(rounds.vertices[0].y + rounds.vertices[2].y -
+                         completion.vertices[0].y - completion.vertices[2].y) <= 1);
+    D6R_REQUIRE(!f.text("Next in 6s"));
+
+    for (const auto limit: {0, -1}) {
+        endRound(0, limit);
+        draw(850);
+        D6R_REQUIRE_EQ(std::size_t(1), scoreStrips().size());
+        D6R_REQUIRE(!f.text("Rounds: 1|" + std::to_string(limit)));
+        D6R_REQUIRE(!f.text("Next in 6s") && !f.text("End of Game"));
+    }
 }
 
 D6R_TEST_CASE("Compact local final uses the actual interim frame strip and score glyph positions") {

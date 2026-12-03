@@ -13,7 +13,7 @@ namespace Duel6 {
         std::string nextLabel(std::uint64_t seconds);
         int contentWidth(const Font &font, const std::string &progress, const std::string &next);
         void render(Renderer &renderer, const Font &font, const RoundScoreTable::Layout &panel,
-                    const std::string &progress, const std::string &next);
+                    const std::string &progress, const std::string &next, bool fitLocalProgress = false);
     }
 }
 
