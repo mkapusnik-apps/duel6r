@@ -17,8 +17,8 @@ BACKING_HEIGHT = 40
 SUMMARY_HEADER = (0, 0, 255)
 PANEL_STRIP = (350, 386)
 PANEL_BOTTOM = PANEL_STRIP[0] - 28 + 160 + 3 * 32  # Three rows in the Local fixture.
-PANEL_COUNTER_TOP = PANEL_BOTTOM - 12 - BACKING_HEIGHT
 RETIRED_COUNTER_TOP = HEIGHT - 16 - BACKING_HEIGHT
+PREDATOR_NAME_CHARACTERS = len("Predator")
 
 
 def fail(message):
@@ -259,7 +259,22 @@ def has_counter_at(image, backing_top):
 
 
 def has_non_final_counter(image):
-    return has_counter_at(image, PANEL_COUNTER_TOP) or has_counter_at(image, RETIRED_COUNTER_TOP)
+    if has_counter_at(image, RETIRED_COUNTER_TOP):
+        return True
+    table_width = (PREDATOR_NAME_CHARACTERS + 26) * 16
+    strip = final_images.round_status_geometry((WIDTH - table_width) // 2, table_width, PANEL_BOTTOM,
+                                               "Rounds: 1|5", "Next in 6s")
+    return round_status_evidence(image, strip)[0]
+
+
+def round_status_evidence(image, strip):
+    progress = "Rounds: 1|5"
+    next_label = "Next in 6s"
+    left = final_images.round_status_label_left(strip, progress)
+    right = final_images.round_status_label_left(strip, next_label, right_half=True)
+    return final_images.has_round_status_surface(
+        image, strip, (left, left + LABEL_WIDTH), (right, right + len(next_label) * 16)
+    ), left, right
 
 
 def summary_state_evidence(image, played, total, font_path):
@@ -268,9 +283,12 @@ def summary_state_evidence(image, played, total, font_path):
         # Completed games use the approved shared final shell, not the legacy
         # centered non-final strip or the live arena's top progress indicator.
         try:
-            final_images.assert_shared_final_body(image, "final", players=3, teams=0)
-            final_images.assert_final_round_counter(image, "final", font_path, played, total)
-            final_images.assert_end_of_game_notice(image, "final", font_path)
+            final_images.assert_shared_final_body(
+                image, "final", players=3, teams=0, name_characters=PREDATOR_NAME_CHARACTERS
+            )
+            final_images.assert_final_status_strip(
+                image, "final", font_path, 3, 0, played, total, name_characters=PREDATOR_NAME_CHARACTERS
+            )
         except AssertionError as error:
             return False, str(error)
         return True, f"shared final shell, three result rows, Rounds: {played} | {total}, End of Game"
@@ -294,13 +312,18 @@ def summary_state_evidence(image, played, total, font_path):
         strip_bounds = blue_strip_bounds(image, expected_strip)
         if strip_bounds is None:
             return False, "SCORE strip horizontal bounds unavailable"
-        progress_left = (sum(strip_bounds) - LABEL_WIDTH) // 2
-        if not counter_padding_matches(image, progress_left, PANEL_COUNTER_TOP, SUMMARY_HEADER):
-            return False, "counter backing/padding is not opaque score-header blue at the 12px panel inset"
+        strip = (strip_bounds[0], PANEL_BOTTOM - 48, strip_bounds[1], PANEL_BOTTOM - 12)
+        surface, progress_left, next_left = round_status_evidence(image, strip)
+        if not surface:
+            return False, "full-width round-status strip is not opaque blue at the 12px panel inset"
         if has_counter_at(image, RETIRED_COUNTER_TOP):
             return False, "duplicate counter at the retired client-bottom placement"
+        countdown = max(final_images.glyph_similarity(image, f"Next in {seconds}s", next_left, strip[1] + 2)
+                        for seconds in range(1, 7))
+        if countdown < 0.42:
+            return False, f"right-half next-round countdown is missing: similarity={countdown:.3f}"
         numeral_scores, full_scores, region = label_evidence(
-            image, font_path, progress_left, PANEL_COUNTER_TOP + 4, total
+            image, font_path, progress_left, strip[1] + 2, total
         )
         winner = max(numeral_scores, key=numeral_scores.get)
         runner_up = max(
@@ -343,14 +366,12 @@ def assert_included(root, font_path, label, played, frames=("summary-early.png",
         strip_bounds = blue_strip_bounds(image, strip)
         if strip_bounds is None:
             fail(f"{label}/{frame}: could not determine SCORE strip horizontal bounds")
-        progress_left = (WIDTH - LABEL_WIDTH) // 2
         semantic_match, semantic_diagnostic = summary_state_evidence(
             image, played, 5, font_path
         )
         if not semantic_match:
             fail(
-                f"{label}/{frame}: expected exact in-panel Rounds: {played}|5 label "
-                f"at x={progress_left}, 12px backing inset from panel bottom; "
+                f"{label}/{frame}: expected exact Rounds: {played}|5 and countdown in the in-panel strip; "
                 f"semantic evidence: {semantic_diagnostic}"
             )
         if white_count(image, (550, 350, 730, 386)) < 250:

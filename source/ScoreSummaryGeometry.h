@@ -8,6 +8,17 @@ namespace Duel6::ScoreSummaryGeometry {
     constexpr int StripTop = 28, StripHeight = 36, StripOverhang = 5;
     constexpr int CaptionTop = 32, ColumnsTop = 64, FirstRowTop = 96;
     constexpr int BottomSpace = 64;
+    constexpr int StatusBottomInset = 12, StatusClearance = 12, StatusTextHeight = 32;
+    constexpr int StatusTextInset = (StripHeight - StatusTextHeight) / 2;
+    static_assert(BottomSpace >= StatusBottomInset + StripHeight + StatusClearance);
+
+    inline int statusContentWidth(int widestLabel) {
+        return 2 * (widestLabel + 2 * 8) - 2 * (SidePadding + StripOverhang);
+    }
+
+    inline int statusLabelLeft(int stripLeft, int stripWidth, int labelWidth, bool right) {
+        return stripLeft + ((right ? 3 : 1) * stripWidth - 2 * labelWidth) / 4;
+    }
 
     struct Frame {
         int left, top, width, height;

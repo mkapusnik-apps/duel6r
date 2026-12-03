@@ -4,7 +4,7 @@ Representative viewport: 1280 by 900 desktop client.
 This representative state is a non-final Team deathmatch result after the next round of a resumed match.
 The match resumes with two completed rounds and shows the result after round 3 of 5.
 The result retains the undivided shared arena and adds the animated winner-curtain sequence and score panel.
-The footer centered below the ranking rows inside the score panel is the only visible round-count location in this state.
+The fixed footer below the ranking rows matches the `---SCORE---` strip and is the only location for round count and the next-round countdown.
 The screen has no mobile layout, so this single desktop wireframe covers the target overlay.
 
 [![OVER-02 — Non-final Team round summary, round 3 of 5](../../design/wireframes/OVER-02/OVER-02.svg)](../../design/wireframes/OVER-02/OVER-02.svg)
@@ -13,7 +13,7 @@ The monochrome drawing shows the scoreboard, table and in-panel footer. The anim
 
 The counter uses the exact format `Rounds: <played>|<total>`.
 The representative `3|5` value includes the completed round and the two rounds completed before resume.
-The counter and `---SCORE---` retain 32 px white text.
+`Rounds: 3|5` and the illustrative `Next in 2s` are centered in the left and right halves respectively, in 32 px white text.
 The `---SCORE---` heading remains horizontally centered in its strip.
 The heading strip uses the existing solid blue fill and extends 5 px beyond each outer-panel side.
 The score heading remains the first panel content row. Score-table row spacing and panel side padding remain unchanged.
@@ -28,8 +28,8 @@ The rule spans the score-table width and does not cross the panel padding.
 The three separator bands add 24 px to the representative panel height.
 Two-team and three-team states use the same treatment with one and two separator bands.
 Deathmatch and Predator outcomes use the same footer without these separators.
-An unlimited-match variant retains its existing layout without this counter or footer allocation.
-Final Team and non-Team summaries retain their separate existing final-screen contract; this footer does not apply to them.
+An unlimited-match variant retains its existing layout without the strip or either label.
+Final results use the [final strip labels](../../design.md#shared-final-presentation), with no next-round countdown.
 The active-round Team Tab overlay uses the same separator treatment without the footer or curtain.
 
 See [SS-011](../../design/screenshots/README.md#current-ss-011) for the non-final four-team Local representative.

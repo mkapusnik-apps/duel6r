@@ -40,14 +40,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-Xvfb "$display" -screen 0 1280x900x24 +extension GLX +render -noreset \
+# The retired external footer no longer makes a 19-row result overflow at
+# 900px. Keep the native Page Down scenario constrained at 720px.
+Xvfb "$display" -screen 0 1280x720x24 +extension GLX +render -noreset \
     >"${test_root}/xvfb.log" 2>&1 &
 xvfb_pid="$!"
 for _ in {1..40}; do
     xdotool getdisplaygeometry >/dev/null 2>&1 && break
     sleep 0.25
 done
-[[ "$(xdotool getdisplaygeometry)" == "1280 900" ]] || fail "Xvfb was not ready"
+[[ "$(xdotool getdisplaygeometry)" == "1280 720" ]] || fail "Xvfb was not ready"
 
 write_fixture() {
     local runtime_dir="$1" player_count="$2" team_count="$3"
@@ -164,13 +166,13 @@ run_scenario() {
     advance_setting() {
         local y="$1" advanced=false
         import -window root "${scenario_dir}/setting-before.png"
-        convert "${scenario_dir}/setting-before.png" -crop "190x20+960+$((y - 8))" +repage \
+        convert "${scenario_dir}/setting-before.png" -crop "152x16+896+$((y - 7))" +repage \
             -depth 8 "rgb:${scenario_dir}/setting-before.rgb"
         for _ in {1..3}; do
-            xdotool mousemove 1157 "$y" mousedown 1 sleep 0.08 mouseup 1
+            xdotool mousemove 1054 "$y" mousedown 1 sleep 0.08 mouseup 1
             sleep 0.2
             import -window root "${scenario_dir}/setting-after.png"
-            convert "${scenario_dir}/setting-after.png" -crop "190x20+960+$((y - 8))" +repage \
+            convert "${scenario_dir}/setting-after.png" -crop "152x16+896+$((y - 7))" +repage \
                 -depth 8 "rgb:${scenario_dir}/setting-after.rgb"
             if ! cmp -s "${scenario_dir}/setting-before.rgb" "${scenario_dir}/setting-after.rgb"; then
                 advanced=true
@@ -182,10 +184,10 @@ run_scenario() {
 
     if [[ "$mode" == team* ]]; then
         # Teams is the third primary mode. Advance the team count from its default 2.
-        advance_setting 217
-        advance_setting 217
+        advance_setting 174
+        advance_setting 174
         for ((count = 2; count < team_count; count++)); do
-            advance_setting 244
+            advance_setting 195
         done
     fi
     xdotool key --window "$window_id" F1
@@ -195,7 +197,7 @@ run_scenario() {
         sleep 0.1
         import -window root "${scenario_dir}/final-candidate.png"
         if assertion="$(python3 "$assertions" "${scenario_dir}/final-candidate.png" "$label-final" \
-                "$player_count" "$team_count" --final-score \
+                "$player_count" "$team_count" --final-score --client-height 720 \
                 --font "${resource_dir}/data/font.ttf" 2>&1)"; then
             cp "${scenario_dir}/final-candidate.png" "${scenario_dir}/final.png"
             printf '%s\n' "$assertion"
@@ -215,7 +217,7 @@ run_scenario() {
             sleep 0.1
             import -window root "${scenario_dir}/bottom-candidate.png"
             if assertion="$(python3 "$assertions" "${scenario_dir}/bottom-candidate.png" "$label-bottom" \
-                    "$player_count" "$team_count" --final-score --final-bottom \
+                    "$player_count" "$team_count" --final-score --final-bottom --client-height 720 \
                     --font "${resource_dir}/data/font.ttf" 2>&1)"; then
                 cp "${scenario_dir}/bottom-candidate.png" "${scenario_dir}/bottom.png"
                 printf '%s\n' "$assertion"

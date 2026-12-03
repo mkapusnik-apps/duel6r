@@ -2769,9 +2769,11 @@ namespace Duel6 {
             const auto rows = S::rows(state);
             const std::string progress = "Rounds: " + std::to_string(state.currentRoundNumber) + "|"
                     + std::to_string(state.settings.roundLimit);
+            const auto ticks = state.roundEndCountdown;
+            const auto next = RoundStatusStrip::nextLabel(ticks / 60 + (ticks % 60 != 0));
             const auto layout = S::layout(rows, nonFinalRoundOutcome(state),
                                           width, height, static_cast<std::size_t>(rankingScroll), statusRows,
-                                          RoundSummaryCounter::backingWidth(font, progress));
+                                          RoundStatusStrip::contentWidth(font, progress, next));
             RoundScoreTable::render(renderer, font, layout, S::visibleRows(rows, layout));
             const int rankingFocus = snap.host ? 2 : 1;
             drawFocusKeyline(layout.tableLeft - 2, layout.rankingFocusBottom, layout.tableWidth + 4,
@@ -2782,10 +2784,9 @@ namespace Duel6 {
             for (std::size_t row = 0; row < layout.outcomeRows.size(); ++row)
                 drawText(layout.left, layout.outcomeY + static_cast<int>(layout.outcomeRows.size() - row - 1) * 18,
                          layout.outcomeRows[row], Color::WHITE);
-            const auto seconds = (state.roundEndCountdown + 59) / 60;
             drawText(layout.left, layout.phaseY, state.roundEndCountdown > 300 ? "World active • 1s"
-                      : "Round frozen • Next round in " + std::to_string(seconds) + "s", Color::WHITE);
-            RoundSummaryCounter::render(renderer, font, layout, progress);
+                      : "Round frozen", Color::WHITE);
+            RoundStatusStrip::render(renderer, font, layout, progress, next);
             return;
         }
         const auto lines = rankingLines(state);

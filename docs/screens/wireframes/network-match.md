@@ -11,8 +11,8 @@ The [functional owner](../network-match.md), [NET-05 presentation owner](../../d
 - Guest `Leave session` and host `End session` use consequence panels with Confirm and Cancel over this unchanged arena.
 - Every unexpected host failure remains in guest `NET-07` through the fixed deadline; only a valid intentional End session notice accepted through the established session uses `NET-09`.
 - Active-round batches evaluate one winner condition and may create `Session only • Interrupted • No winner`; non-final summaries preserve completed rounds before continue/interruption. Degraded-host-only continuation and other variants remain in the specification.
-- Non-final limited-round results use the Local Play OVER-02 score core and in-panel counter footer under [NET-05-R](../../design/screens/NET-05.md#non-final-round-summary-parity), retaining network outcome/countdown, ranking navigation and role-specific controls.
-- The round-result variant shows `World active • 1s` before `Round frozen • Next round in 5s`.
+- Non-final limited-round results use the Local Play OVER-02 score core and in-panel round-status strip under [NET-05-R](../../design/screens/NET-05.md#non-final-round-summary-parity), with ranking navigation and role-specific controls unchanged.
+- The non-final countdown appears only as `Next in <seconds>s` in the right half of the strip. Outside the panel, keep the outcome and the phase cue: `World active • 1s` before `Round frozen`.
 - The countdown advances automatically.
 - Only the host sees enabled `Advance round` and `End session` actions.
 - Guests do not receive an advance action.

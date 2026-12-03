@@ -4,7 +4,7 @@ Representative viewport: native 1280 by 900 client; short completed local result
 
 [![OVER-03 — Compact final scoreboard](../../design/wireframes/OVER-03/OVER-03.svg)](../../design/wireframes/OVER-03/OVER-03.svg)
 
-The existing SVG now shows the actual interim-style, content-sized centered panel with exactly one `---SCORE---` strip. The [functional contract](../overlay-game-over.md#common-final-screen-contract), [screen binding](../../design/screens/OVER-03.md) and [appearance owner](../../design.md#shared-final-presentation) retain authority. No added SCORE title, Local Play, outcome/ranking captions, Player / team heading or empty network footer appears. The final counter and End of Game remain separate below the table. A larger Team result uses bounded existing navigation, not an additional surrounding window. External SVG annotations are not UI.
+The SVG shows the content-sized centered panel with exactly one `---SCORE---` heading. The [functional contract](../overlay-game-over.md#common-final-screen-contract), [screen binding](../../design/screens/OVER-03.md), and [appearance owner](../../design.md#shared-final-presentation) retain authority. No additional title, captions, first-column heading, or empty network region appears. The matching in-panel footer shows final `Rounds` on the left and `End of Game` on the right, clearly separate from the score rows and navigation. A larger Team result uses bounded existing navigation, not an additional surrounding window. External SVG annotations are not UI.
 
 <details>
 <summary>Historical illustration guidance — superseded, not current layout requirements</summary>

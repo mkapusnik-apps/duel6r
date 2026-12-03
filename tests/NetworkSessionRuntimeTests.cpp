@@ -1067,36 +1067,48 @@ namespace {
         return count;
     }
 
-    const Test::RecordingRenderer::Quad &requireScoreCounter(const ReviewMenuFixture &f, const std::string &text) {
+    const Test::RecordingRenderer::Quad &requireScoreCounter(const ReviewMenuFixture &f, const std::string &text,
+                                                            const std::string &next = "Next in 1s") {
         const auto panel = std::find_if(f.recorder.quads.begin(), f.recorder.quads.end(), [](const auto &q) {
             return q.material.getTexture() == Texture{} && q.material.getColor() == Color(255,255,255,80);
         });
         D6R_REQUIRE(panel != f.recorder.quads.end());
-        const auto &quad = reviewTextQuad(f, text);
-        const int measured = f.font.getTextWidth(text, 32);
-        D6R_REQUIRE_EQ(panel->vertices[0].x + panel->vertices[2].x, quad.vertices[0].x + quad.vertices[2].x);
-        D6R_REQUIRE_EQ(panel->vertices[0].y + 16, quad.vertices[0].y);
-        D6R_REQUIRE_EQ(32.0f, quad.vertices[2].y - quad.vertices[0].y);
-        D6R_REQUIRE(quad.vertices[0].x - 8 >= panel->vertices[0].x + 16);
-        D6R_REQUIRE(quad.vertices[2].x + 8 <= panel->vertices[2].x - 16);
-        D6R_REQUIRE_EQ(float(measured), quad.vertices[2].x - quad.vertices[0].x);
-        D6R_REQUIRE_EQ(Color::WHITE, quad.material.getColor());
-        std::size_t labels = 0, backings = 0;
+        const auto &counter = reviewTextQuad(f, text);
+        const auto &countdown = reviewTextQuad(f, next);
+        const float left = panel->vertices[0].x - 5, right = panel->vertices[2].x + 5;
+        const float mid = (left + right) / 2, bottom = panel->vertices[0].y + 12;
+        for (const auto *quad : {&counter, &countdown}) {
+            const bool isCounter = quad == &counter;
+            const float halfLeft = isCounter ? left : mid, halfRight = isCounter ? mid : right;
+            D6R_REQUIRE(std::abs(halfLeft + halfRight - quad->vertices[0].x - quad->vertices[2].x) <= 1);
+            D6R_REQUIRE_EQ(bottom + 2, quad->vertices[0].y);
+            D6R_REQUIRE_EQ(32.0f, quad->vertices[2].y - quad->vertices[0].y);
+            D6R_REQUIRE(quad->vertices[0].x >= halfLeft + 8 && quad->vertices[2].x <= halfRight - 8);
+            D6R_REQUIRE_EQ(float(f.font.getTextWidth(isCounter ? text : next, 32)), quad->vertices[2].x - quad->vertices[0].x);
+            D6R_REQUIRE_EQ(Color::WHITE, quad->material.getColor());
+        }
+        std::size_t labels = 0, countdowns = 0, backings = 0, headings = 0;
         for (const auto &draw: f.recorder.quads) {
-            for (const auto &entry: f.font.fontCache.entryList)
-                if (entry.texture == draw.material.getTexture() && entry.text.find("Rounds: ") == 0) ++labels;
+            for (const auto &entry: f.font.fontCache.entryList) {
+                if (entry.texture != draw.material.getTexture()) continue;
+                if (entry.text.find("Rounds: ") == 0) ++labels;
+                if (entry.text.find("Next in ") == 0) ++countdowns;
+                D6R_REQUIRE(entry.text.find("Next round in") == std::string::npos);
+            }
             if (draw.material.getTexture() != Texture{}) continue;
-            if (draw.vertices[0].x != quad.vertices[0].x - 8 || draw.vertices[2].x != quad.vertices[2].x + 8
-                    || draw.vertices[2].y - draw.vertices[0].y != 40) continue;
+            if (draw.vertices[0].x != left || draw.vertices[2].x != right
+                    || draw.vertices[2].y - draw.vertices[0].y != 36) continue;
             D6R_REQUIRE_EQ(Color::BLUE, draw.material.getColor());
-            D6R_REQUIRE_EQ(panel->vertices[0].y + 12, draw.vertices[0].y);
-            D6R_REQUIRE_EQ(quad.vertices[2].y + 4, draw.vertices[2].y);
-            D6R_REQUIRE_EQ(BlendFunc::None, draw.blend);
-            ++backings;
+            if (draw.vertices[0].y == bottom) {
+                D6R_REQUIRE_EQ(BlendFunc::None, draw.blend);
+                ++backings;
+            } else if (draw.vertices[0].y == panel->vertices[2].y - 64) ++headings;
         }
         D6R_REQUIRE_EQ(std::size_t(1), labels);
+        D6R_REQUIRE_EQ(std::size_t(1), countdowns);
         D6R_REQUIRE_EQ(std::size_t(1), backings);
-        return quad;
+        D6R_REQUIRE_EQ(std::size_t(1), headings);
+        return counter;
     }
 
     struct ReviewController {
@@ -3203,8 +3215,8 @@ D6R_TEST_CASE("Non-final Local counter fits below all twelve Team rows without a
         D6R_REQUIRE_EQ(568.0f, panel->vertices[2].y - panel->vertices[0].y); // Twelve 32px rows and three 8px separators.
         D6R_REQUIRE_EQ(float(size.first), panel->vertices[0].x + panel->vertices[2].x);
         D6R_REQUIRE_EQ(float((size.second - 568) / 2), panel->vertices[0].y);
-        const auto &heading = reviewTextQuad(f, "---SCORE---");
-        D6R_REQUIRE_EQ(panel->vertices[2].y - 64, heading.vertices[0].y);
+        const auto headingY = reviewTextQuad(f, "---SCORE---").vertices[0].y;
+        D6R_REQUIRE_EQ(panel->vertices[2].y - 64, headingY);
         const auto panelWidth = panel->vertices[2].x - panel->vertices[0].x;
         std::size_t rowFills = 0;
         for (const auto &quad: f.recorder.quads) {
@@ -3212,9 +3224,18 @@ D6R_TEST_CASE("Non-final Local counter fits below all twelve Team rows without a
                     || quad.vertices[2].x != panel->vertices[2].x - 16
                     || quad.vertices[2].y - quad.vertices[0].y != 32) continue;
             ++rowFills;
-            D6R_REQUIRE(quad.vertices[0].y - (counter.vertices[2].y + 4) >= 12);
+            D6R_REQUIRE(quad.vertices[0].y - (counter.vertices[2].y + 2) >= 12);
         }
         D6R_REQUIRE_EQ(std::size_t(12), rowFills);
+        const auto counterX = counter.vertices[0].x;
+        for (const auto &sample : {std::pair{6.0f, "Next in 6s"}, std::pair{4.01f, "Next in 5s"},
+                                   std::pair{4.0f, "Next in 4s"}, std::pair{0.01f, "Next in 1s"}}) {
+            game.getRound().gameOverWait = sample.first;
+            f.recorder.quads.clear();
+            local.roundOverSummary(true);
+            D6R_REQUIRE_EQ(counterX, requireScoreCounter(f, "Rounds: 12|99", sample.second).vertices[0].x);
+        }
+        game.getRound().gameOverWait = 0;
         game.setPlayedRounds(12345); f.application.gameSettings.setMaxRounds(99999);
         f.recorder.quads.clear(); f.recorder.draws.clear(); local.roundOverSummary(true);
         requireScoreCounter(f, "Rounds: 12345|99999");
@@ -3222,12 +3243,14 @@ D6R_TEST_CASE("Non-final Local counter fits below all twelve Team rows without a
             return q.material.getTexture() == Texture{} && q.material.getColor() == Color(255,255,255,80);
         });
         D6R_REQUIRE(samePanel != f.recorder.quads.end());
-        D6R_REQUIRE_EQ(panelWidth, samePanel->vertices[2].x - samePanel->vertices[0].x);
+        D6R_REQUIRE_EQ(std::max(panelWidth, 630.0f), samePanel->vertices[2].x - samePanel->vertices[0].x);
+        D6R_REQUIRE_EQ(headingY, reviewTextQuad(f, "---SCORE---").vertices[0].y);
         for (bool unlimited: {false, true}) {
             f.application.gameSettings.setMaxRounds(unlimited ? 0 : 99);
             f.recorder.quads.clear(); f.recorder.draws.clear(); local.roundOverSummary(false);
             D6R_REQUIRE(!f.text("Rounds: 12345|99999") && !f.text("Rounds: 12345|99") && !f.text("Rounds: 12345|0"));
             D6R_REQUIRE(f.text("---SCORE---"));
+            D6R_REQUIRE(!f.text("Next in 1s") && !f.text("End of Game"));
         }
         game.setPlayedRounds(12); f.application.gameSettings.setMaxRounds(99);
     }
@@ -3242,7 +3265,7 @@ D6R_TEST_CASE("Non-final Local counter fits below all twelve Team rows without a
     game.start(definitions, {"levels/duel_01.json"}, {}, mode);
     game.setPlayedRounds(12);
     f.recorder.quads.clear(); f.recorder.draws.clear(); local.roundOverSummary(true);
-    D6R_REQUIRE_EQ(16.0f, requireScoreCounter(f, "Rounds: 12|99").vertices[0].y);
+    D6R_REQUIRE_EQ(14.0f, requireScoreCounter(f, "Rounds: 12|99").vertices[0].y);
 }
 
 D6R_TEST_CASE("Compact local final uses the actual interim frame strip and score glyph positions") {
@@ -3329,7 +3352,7 @@ D6R_TEST_CASE("Non-final network panel contains the counter while status and act
         const auto layout = S::layout(S::rows(state), "Round outcome: No winner", size.first, size.second, 0, statusRows);
         for (auto countdown: {360u,240u}) {
             state.roundEndCountdown = countdown; f.draw();
-            const auto &counter = requireScoreCounter(f, "Rounds: 12|99");
+            const auto &counter = requireScoreCounter(f, "Rounds: 12|99", countdown > 300 ? "Next in 6s" : "Next in 4s");
             const auto fill = [&](int x, int y, int width, int height, Color color) {
                 return std::any_of(f.recorder.quads.begin(), f.recorder.quads.end(), [&](const auto &q) {
                     return q.material.getTexture() == Texture{} && q.material.getColor() == color
@@ -3345,7 +3368,7 @@ D6R_TEST_CASE("Non-final network panel contains the counter while status and act
             D6R_REQUIRE_EQ(degraded ? 72 : 56, footer.actionY);
             D6R_REQUIRE_EQ(16, footer.actionY - (16 + footer.statusHeight));
             D6R_REQUIRE(layout.phaseY >= footer.actionY + 34 + 16);
-            const auto &phase = reviewTextQuad(f, countdown > 300 ? "World active • 1s" : "Round frozen • Next round in 4s");
+            const auto &phase = reviewTextQuad(f, countdown > 300 ? "World active • 1s" : "Round frozen");
             D6R_REQUIRE_EQ(float(layout.phaseY), phase.vertices[0].y);
             const auto &outcome = reviewTextQuad(f, "Round outcome: No winner");
             D6R_REQUIRE(phase.vertices[2].y < outcome.vertices[0].y);
@@ -3357,7 +3380,7 @@ D6R_TEST_CASE("Non-final network panel contains the counter while status and act
                     [&](const auto &value) { return value.texture==quad.material.getTexture(); });
                 if (entry==f.font.fontCache.entryList.end()) continue;
                 if (entry->text.find("Player ")==0 || entry->text.find('|')==0) {
-                    D6R_REQUIRE(quad.vertices[0].y >= counter.vertices[2].y + 4 + 12);
+                    D6R_REQUIRE(quad.vertices[0].y >= counter.vertices[2].y + 2 + 12);
                     if (layout.positionY) D6R_REQUIRE(quad.vertices[0].y >= layout.positionY + 16);
                     D6R_REQUIRE(quad.vertices[2].y<=layout.scoreY-32);
                     D6R_REQUIRE(quad.vertices[0].x>=layout.tableLeft);
@@ -3697,14 +3720,15 @@ D6R_TEST_CASE("Non-final score table supersedes retained Tab and keeps fixed foo
             D6R_REQUIRE(f.text(" K    A   D  K/D  PTS  "));
             D6R_REQUIRE(f.text("|  4|  3|  2| 2.00|   8"));
             D6R_REQUIRE(f.text("Round outcome: No winner"));
-            D6R_REQUIRE(f.text(countdown > 300 ? "World active • 1s" : "Round frozen • Next round in 4s"));
+            D6R_REQUIRE(f.text(countdown > 300 ? "World active • 1s" : "Round frozen"));
             D6R_REQUIRE(f.text(host ? "End session" : "Leave session"));
             D6R_REQUIRE_EQ(host, f.text("Advance round"));
             D6R_REQUIRE_EQ(host, f.frame(size.first - 370, S::footer(statusRows).actionY - 2, 172, 38, 2));
-            const float counterY = requireScoreCounter(f, "Rounds: 1|2").vertices[0].y;
+            const auto *next = countdown > 300 ? "Next in 6s" : "Next in 4s";
+            const float counterY = requireScoreCounter(f, "Rounds: 1|2", next).vertices[0].y;
             const auto &firstPosition = reviewTextQuad(f, "Ranking 1–" + std::to_string(layout.count) + "/19");
             const float positionY = firstPosition.vertices[0].y;
-            D6R_REQUIRE(positionY >= counterY + 32 + 4 + 12);
+            D6R_REQUIRE(positionY >= counterY + 32 + 2 + 12);
             D6R_REQUIRE_EQ(float(layout.positionY), positionY);
             // Texture quads prove the production renderer retains 32px text,
             // numeric containment, and fixed headings rather than merely a model.
@@ -3726,7 +3750,7 @@ D6R_TEST_CASE("Non-final score table supersedes retained Tab and keeps fixed foo
             D6R_REQUIRE(!f.text(tabTitle));
             const auto lastPosition = "Ranking " + std::to_string(layout.maximumFirst + 1) + "–19/19";
             D6R_REQUIRE_EQ(positionY, reviewTextQuad(f, lastPosition).vertices[0].y);
-            D6R_REQUIRE_EQ(counterY, requireScoreCounter(f, "Rounds: 1|2").vertices[0].y);
+            D6R_REQUIRE_EQ(counterY, requireScoreCounter(f, "Rounds: 1|2", next).vertices[0].y);
             const auto keyline = std::find_if(f.recorder.frames.begin(), f.recorder.frames.end(), [&](const auto &frame) {
                 return frame.position.x == layout.tableLeft - 4 && frame.size.x == layout.tableWidth + 8
                         && frame.width == 2 && frame.color == Color::BLACK;
@@ -3752,8 +3776,9 @@ D6R_TEST_CASE("Non-final score table supersedes retained Tab and keeps fixed foo
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {
     ReviewMenuFixture f;
     auto &menu = f.menu;
-    struct Case { unsigned current, completed, limit, countdown; };
-    for (const auto &test: {Case{1,0,2,360},Case{1,0,2,240},Case{2,1,3,360},Case{2,1,3,240},Case{2,1,2,1}}) {
+    struct Case { unsigned current, completed, limit, countdown; const char *next; };
+    for (const auto &test: {Case{1,0,2,360,"Next in 6s"},Case{1,0,2,300,"Next in 5s"},Case{2,1,3,241,"Next in 5s"},
+                           Case{2,1,3,60,"Next in 1s"},Case{2,1,3,0,"Next in 1s"},Case{2,1,2,1,""}}) {
         auto state = canonical(91,Network::Replication::Phase::RoundSummary);
         state.currentRoundNumber = test.current; state.completedRounds = test.completed;
         state.settings.roundLimit = test.limit; state.roundEndCountdown = test.countdown;
@@ -3774,8 +3799,13 @@ D6R_TEST_CASE("UX-NET round progress uses current authoritative round during act
         D6R_REQUIRE_EQ(test.current,unsigned(menu.runtime.current.canonical->currentRoundNumber));
         D6R_REQUIRE_EQ(test.completed,unsigned(menu.runtime.current.canonical->completedRounds));
         D6R_REQUIRE_EQ(test.countdown,unsigned(menu.runtime.current.canonical->roundEndCountdown));
-        D6R_REQUIRE(f.text(test.countdown > 300 ? "World active • 1s"
-            : "Round frozen • Next round in "+std::to_string((test.countdown+59)/60)+"s"));
+        if (test.current < test.limit) {
+            D6R_REQUIRE(f.text(test.countdown > 300 ? "World active • 1s" : "Round frozen"));
+            requireScoreCounter(f, expected, test.next);
+        } else {
+            D6R_REQUIRE(f.text("Round frozen • Next round in 1s"));
+            D6R_REQUIRE(!f.text("Next in 1s"));
+        }
     }
     // Other result consumers retain completed-round semantics, not the new numerator.
     auto state = canonical(91,Network::Replication::Phase::FinalSummary);
@@ -7274,6 +7304,16 @@ D6R_TEST_CASE("Shared final and retained overlays render the arena and restore e
             const auto plan = menu.finalSummaryPlan(menu.runtime.snapshot());
             D6R_REQUIRE_EQ(host ? 2u : 1u, plan.actions.size());
             const auto action = plan.actions.back().bounds; // Moved End session / Leave.
+            D6R_REQUIRE_EQ(size.second - 56, action.y);
+            fixture.draw();
+            D6R_REQUIRE(std::any_of(fixture.recorder.quads.begin(), fixture.recorder.quads.end(), [&](const auto &q) {
+                return q.material.getTexture() == Texture{} && q.material.getColor() == Color(192)
+                        && q.vertices[0].x == action.x && q.vertices[0].y == size.second - action.y - action.height
+                        && q.vertices[2].x == action.x + action.width && q.vertices[2].y == size.second - action.y;
+            }));
+            fixture.click(action.x + 5, size.second - action.y + 112 - 5);
+            fixture.click(action.x + 5, size.second - action.y + 112 - 5, false);
+            D6R_REQUIRE(menu.confirmation == NetworkMenu::Confirmation::None);
             menu.mouseButtonEvent(MouseButtonEvent(action.x + 5, size.second - action.y - 5,
                 SysEvent::MouseButton::LEFT, SysEvent::ButtonState::PRESSED, false));
             D6R_REQUIRE(menu.confirmation == (host ? NetworkMenu::Confirmation::End : NetworkMenu::Confirmation::Leave));
@@ -7570,7 +7610,7 @@ D6R_TEST_CASE("Compact final navigation reaches every two-player two-round stati
                 }
                 D6R_REQUIRE_EQ(initial.layout.panel.height, current.layout.panel.height);
                 D6R_REQUIRE_EQ(initial.layout.footer.y, current.layout.footer.y);
-                D6R_REQUIRE_EQ(initial.layout.counter.y, current.layout.counter.y);
+                D6R_REQUIRE_EQ(initial.layout.roundStatus.y, current.layout.roundStatus.y);
             };
             for (int step = 0; ; ++step) {
                 D6R_REQUIRE(step <= initial.bounds.vertical);
@@ -8050,6 +8090,9 @@ D6R_TEST_CASE("Local shared final retains established outcomes across later deat
         people.front().addKills(100); // Cumulative leader is NOT the last-round winner.
         const auto before = game.getWorldRenderer().finalSummaryPlan();
         D6R_REQUIRE(before.bounds.vertical > 0);
+        D6R_REQUIRE_EQ(1, std::count_if(before.commands.begin(), before.commands.end(), [](const auto &command) {
+            return command.text == "End of Game";
+        }));
         for (auto &player: game.getPlayers()) if (player.isAlive()) D6R_REQUIRE(player.hit(1000));
         round.update(1.0f / 90);
         D6R_REQUIRE(round.getEstablishedOutcome().winners == established.winners);
@@ -8067,6 +8110,7 @@ D6R_TEST_CASE("Local shared final retains established outcomes across later deat
         D6R_REQUIRE(deadName);
         game.finalScroll = {};
         const auto completed = game.getWorldRenderer().finalSummaryPlan();
+        D6R_REQUIRE_EQ(before.layout.roundStatus.y, completed.layout.roundStatus.y);
         D6R_REQUIRE(std::any_of(completed.commands.begin(), completed.commands.end(), [](const auto &command) {
             return command.text == "End of Game";
         }));

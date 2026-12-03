@@ -69,11 +69,11 @@ def fail(message):
     raise AssertionError(message)
 
 
-def load_rgb(path):
+def load_rgb(path, client_height=HEIGHT):
     width, height = map(int, subprocess.check_output(
         ["identify", "-format", "%w %h", path], text=True, timeout=10).split())
-    if (width, height) != (WIDTH, HEIGHT):
-        fail(f"{path}: expected {WIDTH}x{HEIGHT}, got {width}x{height}")
+    if (width, height) != (WIDTH, client_height):
+        fail(f"{path}: expected {WIDTH}x{client_height}, got {width}x{height}")
     pixels = subprocess.check_output(
         ["convert", path, "-alpha", "off", "-depth", "8", "rgb:-"], timeout=10)
     expected = width * height * 3
@@ -152,23 +152,23 @@ def max_red_run(values):
     return longest
 
 
-def assert_shared_viewport(data, label):
+def assert_shared_viewport(data, label, client_height=HEIGHT):
     # Historical split views drew pure-red borders through these center bands.
     horizontal = max(max_red_run([pixel(data, x, y) for x in range(WIDTH)])
-                     for y in range(444, 456))
-    vertical = max(max_red_run([pixel(data, x, y) for y in range(HEIGHT)])
+                     for y in range(client_height // 2 - 6, client_height // 2 + 6))
+    vertical = max(max_red_run([pixel(data, x, y) for y in range(client_height)])
                    for x in range(634, 646))
     if horizontal >= WIDTH // 3:
         fail(f"{label}: split-like horizontal red divider run: {horizontal}px")
-    if vertical >= HEIGHT // 3:
+    if vertical >= client_height // 3:
         fail(f"{label}: split-like vertical red divider run: {vertical}px")
 
     # Record edge coverage for diagnostics. Some shipped maps intentionally
     # leave black border areas, so this is not itself a pass/fail criterion.
     edge_samples = []
     for x in range(0, WIDTH, 8):
-        edge_samples.extend((pixel(data, x, 0), pixel(data, x, HEIGHT - 1)))
-    for y in range(0, HEIGHT, 8):
+        edge_samples.extend((pixel(data, x, 0), pixel(data, x, client_height - 1)))
+    for y in range(0, client_height, 8):
         edge_samples.extend((pixel(data, 0, y), pixel(data, WIDTH - 1, y)))
     non_black = sum(max(rgb) > 8 for rgb in edge_samples)
     return horizontal, vertical, non_black, len(edge_samples)
@@ -258,36 +258,37 @@ def assert_no_team_separators(data, label, left, width, centers):
             fail(f"{label}: Deathmatch has a Team-like separator after row {index}: coverage={strongest:.3f}")
 
 
-def assert_end_of_game_notice(data, label, font_path):
+def round_status_geometry(table_left, table_width, panel_bottom, *labels):
+    width = max(table_width + 42, 2 * (16 * max(map(len, labels)) + 16))
+    left = table_left - 21 - (width - table_width - 42) // 2
+    return left, panel_bottom - 48, left + width, panel_bottom - 12
+
+
+def round_status_label_left(strip, text, right_half=False):
+    left, _, right, _ = strip
+    return left + ((3 if right_half else 1) * (right - left) - 2 * len(text) * 16) // 4
+
+
+def has_round_status_surface(data, strip, left_ink, right_ink):
+    left, top, right, bottom = strip
+    padding = (
+        (left, top, right, top + 2), (left, bottom - 2, right, bottom),
+        (left, top + 2, left_ink[0], bottom - 2),
+        (left_ink[1], top + 2, right_ink[0], bottom - 2),
+        (right_ink[1], top + 2, right, bottom - 2),
+    )
+    return all(rgb == (0, 0, 255) for box in padding for rgb in region_pixels(data, *box))
+
+
+def assert_end_of_game_notice(data, label, font_path, strip):
     if not font_path or not os.path.isfile(font_path):
         fail(f"{label}: --font must name the shipped font for final-score assertions")
 
     text = "End of Game"
     text_width = len(text) * 16
     text_height = 32
-    surface_left = WIDTH // 2 - (text_width + 32) // 2
-    surface_top = HEIGHT - 16 - (text_height + 16)
-    surface_right = surface_left + text_width + 32
-    surface_bottom = HEIGHT - 16
-    text_left = surface_left + 16
-    text_top = surface_top + 8
-
-    # The fixed opaque surface makes the notice legible independently of the
-    # arena and curtain. Check all padding strips, which are not interrupted by
-    # glyphs, and the exact 16 px bottom inset.
-    padding = (
-        (surface_left, surface_top, surface_right, text_top),
-        (surface_left, text_top + text_height, surface_right, surface_bottom),
-        (surface_left, text_top, text_left, text_top + text_height),
-        (text_left + text_width, text_top, surface_right, text_top + text_height),
-    )
-    for index, box in enumerate(padding, 1):
-        coverage = fraction(
-            region_pixels(data, *box),
-            lambda rgb: rgb[2] >= 245 and rgb[0] <= 20 and rgb[1] <= 20,
-        )
-        if coverage < 0.98:
-            fail(f"{label}: End of Game surface padding {index} is not opaque blue: {coverage:.3f}")
+    text_left = round_status_label_left(strip, text, right_half=True)
+    text_top = strip[1] + 2
 
     expected = subprocess.check_output([
         "convert", "-background", "black", "-fill", "white", "-font", font_path,
@@ -306,18 +307,7 @@ def assert_end_of_game_notice(data, label, font_path):
     if similarity < 0.42:
         fail(f"{label}: exact End of Game text is missing or illegible: similarity={similarity:.3f}")
 
-    # At the largest supported final Team table the production layout moves the
-    # panel just enough to leave this entire 16 px band clear. Reject score text
-    # or either blue UI surface bleeding into that dedicated gap.
-    gap_values = region_pixels(data, surface_left, surface_top - 16, surface_right, surface_top)
-    gap_blue = fraction(gap_values, lambda rgb: rgb[2] >= 175 and rgb[0] <= 82 and rgb[1] <= 82)
-    gap_white = fraction(gap_values, lambda rgb: min(rgb) >= 165 and max(rgb) - min(rgb) <= 85)
-    if gap_blue >= 0.85 or gap_white >= 0.20:
-        fail(
-            f"{label}: final score and End of Game notice are not visibly separate: "
-            f"gap-blue={gap_blue:.3f} gap-white={gap_white:.3f}"
-        )
-    return similarity, (surface_left, surface_top, surface_right, surface_bottom)
+    return similarity
 
 
 @functools.lru_cache(maxsize=128)
@@ -330,31 +320,12 @@ def final_counter_mask(font_path, text):
     return [value >= 64 for value in raw]
 
 
-def assert_final_round_counter(data, label, font_path, played=1, rounds=1):
+def assert_final_round_counter(data, label, font_path, strip, played=1, rounds=1):
     text = f"Rounds: {played} | {rounds}"
     text_width = len(text) * 16
     text_height = 32
-    surface_left = (WIDTH - text_width - 16) // 2
-    surface_top = HEIGHT - 120
-    surface_right = surface_left + text_width + 16
-    surface_bottom = surface_top + 40
-    text_left = surface_left + 8
-    text_top = surface_top + 4
-
-    # Compact footer: centered40px backing,8px sides and4px vertical padding.
-    padding = (
-        (surface_left, text_top, text_left, text_top + text_height),
-        (text_left + text_width, text_top, surface_right, text_top + text_height),
-        (surface_left, surface_top, surface_right, text_top),
-        (surface_left, text_top + text_height, surface_right, surface_bottom),
-    )
-    for index, box in enumerate(padding, 1):
-        coverage = fraction(
-            region_pixels(data, *box),
-            lambda rgb: max(rgb) <= 10,
-        )
-        if coverage < 0.98:
-            fail(f"{label}: final round counter padding {index} is not opaque black: {coverage:.3f}")
+    text_left = round_status_label_left(strip, text)
+    text_top = strip[1] + 2
 
     expected_mask = final_counter_mask(font_path, text)
     observed_mask = [
@@ -390,17 +361,38 @@ def assert_final_round_counter(data, label, font_path, played=1, rounds=1):
                 for observed in observations)
         if max(scores, key=scores.get) != digit or scores[digit] < 0.42:
             fail(f"{label}: final round counter numeral {index} expected {digit}: {scores}")
-    return similarity, (surface_left, surface_top, surface_right, surface_bottom)
+    return similarity
 
 
-def compact_final_geometry(players, teams):
-    """Actual OVER-02 footprint for the harness's P00-style short names."""
-    longest = max([3] + [len(name) for name in TEAM_NAMES[:teams]])
+def assert_final_status_strip(data, label, font_path, players, teams, played=1, rounds=1,
+                              client_height=HEIGHT, name_characters=3):
+    geometry = compact_final_geometry(players, teams, client_height, name_characters)
+    text, notice = f"Rounds: {played} | {rounds}", "End of Game"
+    strip = round_status_geometry(geometry["left"], geometry["width"], geometry["top"] + geometry["height"],
+                                  text, notice)
+    left_ink = round_status_label_left(strip, text)
+    right_ink = round_status_label_left(strip, notice, right_half=True)
+    if not has_round_status_surface(data, strip, (left_ink, left_ink + len(text) * 16),
+                                   (right_ink, right_ink + len(notice) * 16)):
+        fail(f"{label}: final round-status strip is not opaque blue at {strip}")
+    if strip[1] - geometry["bottom"] < 12:
+        fail(f"{label}: final round-status strip overlaps the row viewport")
+    # Protect the row-to-strip gap without mistaking translucent panel blue for a score surface.
+    gap = region_pixels(data, strip[0], strip[1] - 12, strip[2], strip[1])
+    if fraction(gap, lambda rgb: rgb == (0, 0, 255)) >= .85:
+        fail(f"{label}: final round-status strip has no separate 12px gap")
+    return (strip, assert_final_round_counter(data, label, font_path, strip, played, rounds),
+            assert_end_of_game_notice(data, label, font_path, strip))
+
+
+def compact_final_geometry(players, teams, client_height=HEIGHT, name_characters=3):
+    """Actual OVER-02 footprint for the fixture's longest identity."""
+    longest = max([name_characters] + [len(name) for name in TEAM_NAMES[:teams]])
     table_width = (longest + 26) * 16
     row_height = (players + teams) * 32 + max(0, teams - 1) * 8
-    navigation = 36 if row_height + 160 > HEIGHT - 152 else 0
-    panel_height = min(160 + row_height + navigation, HEIGHT - 152)
-    top = min((HEIGHT - panel_height) // 2, HEIGHT - 136 - panel_height)
+    navigation = 36 if row_height + 160 > client_height - 32 else 0
+    panel_height = min(160 + row_height + navigation, client_height - 32)
+    top = (client_height - panel_height) // 2
     viewport = panel_height - 128 - navigation
     return {
         "left": (WIDTH - table_width) // 2, "width": table_width,
@@ -410,9 +402,10 @@ def compact_final_geometry(players, teams):
     }
 
 
-def assert_shared_final_body(data, label, players, teams, scroll=0):
+def assert_shared_final_body(data, label, players, teams, scroll=0, client_height=HEIGHT,
+                             name_characters=3):
     # Final-specific oracle. Keep the actual interim assertions below unchanged.
-    geometry = compact_final_geometry(players, teams)
+    geometry = compact_final_geometry(players, teams, client_height, name_characters)
     left, table_width = geometry["left"], geometry["width"]
     right = left + table_width
     top = geometry["top"]
@@ -574,6 +567,8 @@ def main():
     parser.add_argument("--score", action="store_true")
     parser.add_argument("--final-score", action="store_true")
     parser.add_argument("--final-bottom", action="store_true", help="maximum-scroll four-team native fixture")
+    parser.add_argument("--client-height", type=int, choices=(720, 900), default=HEIGHT,
+                        help="full client height of the final score fixture")
     parser.add_argument("--viewport-only", action="store_true")
     parser.add_argument("--live-ready", action="store_true")
     parser.add_argument("--start-prompt", action="store_true")
@@ -582,8 +577,10 @@ def main():
     parser.add_argument("--font")
     args = parser.parse_args()
 
-    data = load_rgb(args.image)
-    horizontal, vertical, edge_count, edge_total = assert_shared_viewport(data, args.label)
+    if args.client_height != HEIGHT and not args.final_score:
+        parser.error("--client-height only applies to --final-score")
+    data = load_rgb(args.image, args.client_height)
+    horizontal, vertical, edge_count, edge_total = assert_shared_viewport(data, args.label, args.client_height)
     if args.start_prompt:
         center = region_pixels(data, WIDTH // 2 - 130, HEIGHT // 2 - 8,
                                WIDTH // 2 + 130, HEIGHT // 2 + 8)
@@ -608,17 +605,15 @@ def main():
         print(f"{args.label}: SCORE overlay header absent: glyph-similarity={similarity:.3f}")
     elif args.score or args.final_score:
         groups, header, panel_top = (assert_shared_final_body(
-            data, args.label, args.players, args.teams, scroll=1 if args.final_bottom else 0) if args.final_score else assert_score_overlay(
+            data, args.label, args.players, args.teams, scroll=1 if args.final_bottom else 0,
+            client_height=args.client_height) if args.final_score else assert_score_overlay(
             data, args.label, args.players, args.teams, team_separators=True))
         notice = ""
         if args.final_score:
-            similarity, bounds = assert_end_of_game_notice(data, args.label, args.font)
-            counter_similarity, counter_bounds = assert_final_round_counter(data, args.label, args.font)
-            counter_gap = HEIGHT - 120 - (panel_top + compact_final_geometry(args.players, args.teams)["height"])
-            notice = (f" notice={bounds} text-similarity={similarity:.3f}"
-                      f" counter={counter_bounds} counter-height=40"
-                      f" counter-similarity={counter_similarity:.3f}"
-                      f" counter-panel-gap={counter_gap}")
+            bounds, counter_similarity, completion_similarity = assert_final_status_strip(
+                data, args.label, args.font, args.players, args.teams, client_height=args.client_height)
+            notice = (f" round-status-strip={bounds} counter-similarity={counter_similarity:.3f}"
+                      f" completion-similarity={completion_similarity:.3f}")
         print(f"{args.label}: score-rows={args.players + args.teams} groups={groups} "
               f"header={header}{notice} dividers={horizontal}/{vertical} "
               f"edge={edge_count}/{edge_total}")
