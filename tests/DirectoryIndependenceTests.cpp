@@ -219,6 +219,73 @@ D6R_TEST_CASE("NET-DIR roster negotiation keeps one owner through a strict metad
     publisher.stop();
 }
 
+D6R_TEST_CASE("NET-DIR optional session name negotiates and renews on one owned listing") {
+    const std::string id(32, 'a'), owner(64, 'b');
+    const auto session = Client::directorySessionId(14);
+    constexpr auto encoded = "\"sessionName\":\"ICJcw6kg\"";
+    unsigned revision = 0, rejected = 0;
+    std::mutex mutex;
+    bool nameSupported = false;
+    std::vector<std::string> writes;
+    Client::DirectoryPublisherDependencies dependencies;
+    dependencies.listeningAddresses = [] { return std::vector<std::string>{"10.0.0.3"}; };
+    dependencies.request = [&](const auto &method, const auto &path, const auto &body, const auto &token,
+                               unsigned expected, const auto *) {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (method == "POST") {
+            D6R_REQUIRE_EQ(std::string("/v1/listings"), path);
+            D6R_REQUIRE_EQ(0u, revision);
+        } else {
+            D6R_REQUIRE_EQ(std::string("/v1/listings/") + id, path);
+            D6R_REQUIRE_EQ(owner, token); D6R_REQUIRE_EQ(revision, expected);
+        }
+        if (method == "DELETE") return Client::DirectoryResponse{204, {}};
+        if (!nameSupported && body.find("\"sessionName\"") != std::string::npos) {
+            ++rejected;
+            return Client::DirectoryResponse{400, {}};
+        }
+        writes.push_back(body);
+        const auto phase = body.find("first-round") != std::string::npos ? "first-round" : "lobby";
+        return Client::DirectoryResponse{method == "POST" ? 201 : 200,
+            "{\"id\":\"" + id + "\",\"ownerToken\":\"" + owner + "\",\"sessionId\":\"" + session
+            + "\",\"address\":\"10.0.0.3\",\"port\":26660,\"mode\":\"deathmatch\",\"phase\":\"" + phase
+            + "\",\"players\":1,\"capacity\":15,\"passwordRequired\":false,\"expiresAt\":2000000000000,\"revision\":"
+            + std::to_string(++revision) + ",\"connectedRosterSupported\":true"
+            + (nameSupported ? ",\"sessionNameSupported\":true" : "") + "}"};
+    };
+    Client::DirectoryPublisher publisher({"0.0.0.0"}, dependencies, u8" \"\\é ");
+    Client::DirectoryListing row;
+    row.sessionId = session; row.endpoint = {"0.0.0.0", 26660}; row.players = 1;
+    row.capacity = 15; row.mode = "deathmatch"; row.phase = "lobby";
+    row.connectedPlayers = std::vector<std::string>{"A"};
+    const auto waitFor = [&](unsigned target) {
+        D6R_REQUIRE(await([&] {
+            std::lock_guard<std::mutex> lock(mutex);
+            return revision >= target && publisher.available() && !publisher.busy();
+        }));
+    };
+    publisher.update(row); waitFor(2);
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        D6R_REQUIRE(writes[1].find("\"sessionName\"") == std::string::npos);
+        nameSupported = true;
+    }
+    row.phase = "first-round"; publisher.update(row); waitFor(4);
+    row.phase = "lobby"; publisher.update(row); waitFor(5);
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        D6R_REQUIRE(writes[3].find(encoded) != std::string::npos && writes[4].find(encoded) != std::string::npos);
+        nameSupported = false;
+    }
+    publisher.retry(); waitFor(6); publisher.stop();
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        D6R_REQUIRE_EQ(1u, rejected);
+        D6R_REQUIRE(writes.back().find("\"sessionName\"") == std::string::npos
+                    && writes.back().find("\"connectedPlayers\":[\"QQ\"]") != std::string::npos);
+    }
+}
+
 D6R_TEST_CASE("Directory outage does not block actual protected Host direct Join or End") {
     Port offline; // Bound but never listening: a real unavailable loopback origin.
     Environment url("D6R_DIRECTORY_URL", "http://127.0.0.1:" + std::to_string(offline.number));

@@ -39,6 +39,7 @@ namespace Duel6 {
         constexpr int SetupVisibleRows = 8, SetupFirstRow = 364, SetupHeading = 386;
         constexpr Int32 EndpointFirstBottom = 494, EndpointPitch = 32, EndpointHeight = 24;
         constexpr Int32 EndpointLeft = 224, EndpointWidth = 586;
+        constexpr Int32 SessionNameBottom = 526, SessionNameHeight = 20;
         constexpr Int32 PasswordBottom = EndpointFirstBottom - 2 * EndpointPitch;
         constexpr Int32 HostPasswordRemoveWidth = 104, HostPasswordGap = EndpointPitch - EndpointHeight;
         constexpr Int32 HostPasswordRemoveLeft = EndpointLeft + EndpointWidth - HostPasswordRemoveWidth;
@@ -65,11 +66,6 @@ namespace Duel6 {
         };
         constexpr SetupFooterBounds HostSetupFooter{117, 38, 433, 38};
         constexpr SetupFooterBounds JoinSetupFooter{275, 82, 275, 38};
-#ifdef D6_MACOS_PLATFORM
-        constexpr const char *SetupScope = "LAN-first";
-#else
-        constexpr const char *SetupScope = "LAN-first • Linux/Windows x86-64";
-#endif
         struct BrowserAction {
             int focus;
             Int32 x, y, width, height;
@@ -224,6 +220,8 @@ namespace Duel6 {
             BrowserDetails result;
             std::string reason;
             if (selected) {
+                if (selected->sessionName)
+                    appendWrapped(result.fields, "Session name: " + *selected->sessionName, BrowserDetailColumns);
                 appendWrapped(result.fields, "Session: " + selected->sessionId, BrowserDetailColumns);
                 appendWrapped(result.fields, std::string("Mode: ") + directoryMode(*selected), BrowserDetailColumns);
                 appendWrapped(result.fields, "Endpoint: " + selected->endpoint.host + ":" + std::to_string(selected->endpoint.port),
@@ -860,6 +858,12 @@ namespace Duel6 {
         pointerHeld = false; pointerX = pointerY = 0;
         SDL_StopTextInput(); runtime.reset();
         clearPassword();
+        clearSessionName();
+    }
+
+    void NetworkMenu::clearSessionName() {
+        sessionName.clear();
+        sessionNameRejected = false;
     }
 
     void NetworkMenu::clearPassword() {
@@ -1275,6 +1279,9 @@ namespace Duel6 {
             }
             if (!boundSelection() && pointerInside(x, y, EndpointLeft, EndpointFirstBottom, EndpointWidth, EndpointHeight)) { focus = 0; return; }
             const bool host = setupScreen == SetupScreen::Host;
+            if (host && pointerInside(x, y, EndpointLeft, SessionNameBottom, EndpointWidth, SessionNameHeight)) {
+                focus = HostSessionNameFocus; return;
+            }
             const auto passwordWidth = host && hostPasswordEditorOpen ? HostPasswordEditorWidth : EndpointWidth;
             if (pointerInside(x, y, EndpointLeft, PasswordBottom, passwordWidth, EndpointHeight)) {
                 focus = PasswordFocus;
@@ -1550,7 +1557,12 @@ namespace Duel6 {
             std::string reason;
             count = snap.selectedSessionChanged ? 1 : retryEligible(snap, reason) ? 3 : 2;
         }
-        focus = (focus + direction + count) % count;
+        // The extra Host field precedes Port without shifting the other setup indices.
+        if (confirmation == Confirmation::None && snap.journey == Client::NetworkJourney::Inactive
+            && setupScreen == SetupScreen::Host) {
+            const int hostFocusCount = count + 1;
+            focus = (focus + 1 + direction + hostFocusCount) % hostFocusCount - 1;
+        } else focus = (focus + direction + count) % count;
         if (snap.journey == Client::NetworkJourney::Inactive && boundSelection())
             while (focus < 2) focus = (focus + direction + count) % count;
         if (snap.host && snap.journey == Client::NetworkJourney::Lobby
@@ -1629,6 +1641,7 @@ namespace Duel6 {
                 if (!confirmationInputArmed) return;
                 const auto accepted = confirmation; confirmation = Confirmation::None;
                 clearPassword();
+                clearSessionName();
                 setupScreen = SetupScreen::Entry;
                 if (accepted == Confirmation::End) runtime.endSession(); else runtime.leave();
             } else { confirmation = Confirmation::None; focus = 0; }
@@ -1640,6 +1653,7 @@ namespace Duel6 {
                 clearPassword();
                 joinFromBrowser = false; browserSelection.reset();
                 if (focus == 0) {
+                    clearSessionName();
                     setupScreen = SetupScreen::Host;
                 }
                 else if (focus == 1) {
@@ -1708,7 +1722,7 @@ namespace Duel6 {
                 return;
             }
             action -= static_cast<int>(localPlayers.size()) * 2;
-            if (action == 1) { clearPassword(); setupScreen = joinFromBrowser ? SetupScreen::Browser : SetupScreen::Entry; focus = 0; return; }
+            if (action == 1) { back(); return; }
             std::string reason; Network::Endpoint target;
             if (setupScreen == SetupScreen::Host && !refreshHostAddresses(false)) return;
             if (!setupValid(reason) || !endpoint(target)) {
@@ -1726,7 +1740,8 @@ namespace Duel6 {
                     ? std::make_shared<Network::SessionPassword>(password) : nullptr;
                 // The graphical client loads data/ and levels/ from its working
                 // content root, including the normal flat packaged runtime.
-                (void) runtime.startHost(target, serverExecutable(), networkResources(), hostSetup, localPlayers, additionalListenHosts());
+                (void) runtime.startHost(target, serverExecutable(), networkResources(), hostSetup,
+                                         localPlayers, additionalListenHosts(), sessionName);
             }
             else joinEndpoint(target);
             focus = 0; return;
@@ -1821,6 +1836,7 @@ namespace Duel6 {
             showConfirmation(snap.host ? Confirmation::End : Confirmation::Leave);
         } else if (snap.journey == Client::NetworkJourney::HostEnded) {
             clearPassword();
+            clearSessionName();
             runtime.reset(); setupScreen = SetupScreen::Entry; focus = 0;
         } else if (snap.journey == Client::NetworkJourney::Failure) {
             if (snap.selectedSessionChanged) {
@@ -1836,7 +1852,9 @@ namespace Duel6 {
                 }
                 Network::Endpoint target; if (!endpoint(target)) return;
                 runtime.reset();
-                if (snap.host && !snap.publicSession) (void) runtime.startHost(target, serverExecutable(), networkResources(), hostSetup, localPlayers, additionalListenHosts());
+                if (snap.host && !snap.publicSession)
+                    (void) runtime.startHost(target, serverExecutable(), networkResources(), hostSetup,
+                                             localPlayers, additionalListenHosts(), sessionName);
                 else joinEndpoint(target);
             } else if (action == 1) {
                 runtime.reset(); setupScreen = snap.host && !snap.publicSession ? SetupScreen::Host : SetupScreen::Join;
@@ -1846,6 +1864,7 @@ namespace Duel6 {
                 if (!snap.host && snap.failure == "Connection not authorized.") { focus = 2; return; }
             }
             else { clearPassword(); runtime.reset();
+                   clearSessionName();
                     const bool returnToBrowser = joinFromBrowser;
                    setupScreen = returnToBrowser ? SetupScreen::Browser : SetupScreen::Entry;
                    if (returnToBrowser) browser.refresh(); }
@@ -1861,15 +1880,18 @@ namespace Duel6 {
         if (snap.journey == Client::NetworkJourney::Starting) runtime.cancel();
         else if (snap.journey == Client::NetworkJourney::Inactive) {
             clearPassword();
+            clearSessionName();
             if (setupScreen == SetupScreen::Entry) close();
             else { setupScreen = setupScreen == SetupScreen::Join && joinFromBrowser ? SetupScreen::Browser : SetupScreen::Entry; focus = 0; }
         } else if (snap.journey == Client::NetworkJourney::Failure) {
             clearPassword();
+            clearSessionName();
             runtime.reset(); setupScreen = joinFromBrowser ? SetupScreen::Browser : SetupScreen::Entry;
             if (joinFromBrowser) browser.refresh();
             focus = 0;
         } else if (snap.journey == Client::NetworkJourney::HostEnded) {
             clearPassword();
+            clearSessionName();
             runtime.reset(); setupScreen = SetupScreen::Entry; focus = 0;
         } else if (snap.journey == Client::NetworkJourney::Lobby) {
             focus = static_cast<int>(localPlayers.size()) * 2 + 1;
@@ -1884,7 +1906,7 @@ namespace Duel6 {
     bool NetworkMenu::editingEndpoint(const Client::NetworkRuntimeSnapshot &snapshot) const {
         return confirmation == Confirmation::None && !hostAddressSelectorOpen
                && snapshot.journey == Client::NetworkJourney::Inactive
-               && (editingPassword()
+               && (editingPassword() || editingSessionName()
                    || (setupScreen == SetupScreen::Host && focus == 0)
                    || (setupScreen == SetupScreen::Join && !boundSelection() && (focus == 0 || focus == 1)));
     }
@@ -1931,8 +1953,9 @@ namespace Duel6 {
         // Keep text keys consumed even if a later event moves focus before the
         // next input poll. Explicit navigation below still handles its own keys.
         if (editingEndpoint(snap)) consumeKey();
-        if (editingPassword() && editingEndpoint(snap)
-            && event.getCode() == SDLK_v && event.hasModifier(SysEvent::KeyModifier::CTRL)) {
+        const bool ctrl = event.hasModifier(SysEvent::KeyModifier::CTRL);
+        if (editingEndpoint(snap) && event.getCode() == SDLK_v
+            && ((editingPassword() && ctrl) || (editingSessionName() && (ctrl || (event.getModifiers() & KMOD_GUI))))) {
             char *text = SDL_GetClipboardText();
             if (text) { enterText(text); Network::Trust::secureEraseMemory(text, std::strlen(text)); SDL_free(text); }
             return;
@@ -2040,6 +2063,11 @@ namespace Duel6 {
         else if (event.getCode() == SDLK_UP) focusKey(-1);
         else if (event.getCode() == SDLK_RETURN || event.getCode() == SDLK_SPACE) activateKey();
         else if (event.getCode() == SDLK_BACKSPACE && editingEndpoint(snap)) {
+            if (editingSessionName()) {
+                if (!sessionName.empty()) sessionName.resize(utf8ByteOffset(sessionName, utf8Length(sessionName) - 1));
+                sessionNameRejected = false;
+                return;
+            }
             const bool passwordField = editingPassword();
             std::string *field = passwordField ? &password
                     : setupScreen == SetupScreen::Join && focus == 0 ? &address : &port;
@@ -2070,6 +2098,17 @@ namespace Duel6 {
     void NetworkMenu::enterText(std::string_view text) {
         clearConfirmedPassword();
         if (!editingEndpoint(runtime.snapshot())) return;
+        if (editingSessionName()) {
+            if (text.empty()) return;
+            if (text.size() > Network::Trust::MaxSessionNameBytes - sessionName.size()
+                || !Network::Trust::validSessionName(text)) {
+                sessionNameRejected = true;
+                return;
+            }
+            sessionName.append(text);
+            sessionNameRejected = false;
+            return;
+        }
         if (editingPassword()) {
             if (text.size() > 128 - password.size() || !Network::SessionPassword::valid(text)) {
                 passwordFeedback = "Use valid UTF-8, no control characters and at most 128 bytes.";
@@ -2497,6 +2536,7 @@ namespace Duel6 {
         if (selected == rows.end() || !browserFocusEnabled(1)) return;
         browserSelection = *selected;
         browserSelection->connectedPlayers.reset();
+        browserSelection->sessionName.reset();
         if (!joinFromBrowser) { playerHostedAddress = address; playerHostedPort = port; }
         joinFromBrowser = true;
         address = selected->endpoint.host; port = std::to_string(selected->endpoint.port);
@@ -2557,8 +2597,8 @@ namespace Duel6 {
             const bool selection = &row == selected;
             if (selection) renderer.quadXY(Vector(34, y - 4), Vector(782, 22), Color(0, 0, 200));
             const Color rowColor = selection ? Color::WHITE : Color::BLACK;
-            drawClippedText(38, y, (selection ? "> " : "  ") + row.endpoint.host + ":" + std::to_string(row.endpoint.port),
-                30, rowColor);
+            const auto label = row.sessionName ? *row.sessionName : row.endpoint.host + ":" + std::to_string(row.endpoint.port);
+            drawClippedText(38, y, (selection ? "> " : "  ") + label, 30, rowColor);
             drawText(ModeX, y, directoryMode(row), rowColor);
             drawText(HostingX, y, row.dedicated() ? "Dedicated" : "Player-hosted", rowColor);
             drawText(PlayersX, y, std::to_string(row.players) + " / " + std::to_string(row.capacity), rowColor);
@@ -3311,11 +3351,17 @@ namespace Duel6 {
 
         if (snap.journey == Client::NetworkJourney::Inactive) {
             const int fields = setupFields();
-            if (boundSelection()) drawText(50, 524, boundDedicated()
+            const bool host = setupScreen == SetupScreen::Host;
+            if (host) {
+                const bool selected = editingSessionName() && !hostAddressSelectorOpen;
+                drawText(50, SessionNameBottom + 2, "Session name");
+                drawField(EndpointLeft, SessionNameBottom, EndpointWidth, SessionNameHeight, selected);
+                drawText(EndpointLeft + 4, SessionNameBottom + 2, sessionName + (selected ? "_" : ""));
+            } else if (boundSelection()) drawText(50, 524, boundDedicated()
                 ? "Dedicated service • Selected from browser" : "Player-hosted session • Selected from browser");
-            else drawClippedText(50, 524, browserSelection && setupScreen == SetupScreen::Join
+            else drawClippedText(50, 524, browserSelection
                 ? "Selected session: " + browserSelection->endpoint.host + ":" + std::to_string(browserSelection->endpoint.port)
-                 : setupScreen == SetupScreen::Join ? "Direct connection" : SetupScope, 94);
+                : "Direct connection", 94);
             for (int field = 0; field < PasswordFocus; ++field) {
                 if (boundSelection())
                     drawButton(EndpointLeft, EndpointFirstBottom - field * EndpointPitch, EndpointWidth, EndpointHeight, "", false, false);
@@ -3337,7 +3383,6 @@ namespace Duel6 {
                 drawClippedText(228, y, listeningSummary(), 64);
                 drawText(786, y, "v");
             }
-            const bool host = setupScreen == SetupScreen::Host;
             drawText(50, PasswordBottom + 4, "Password:");
             if (host && !hostPasswordEditorOpen) {
                 drawButton(EndpointLeft, PasswordBottom, EndpointWidth, EndpointHeight, "Configure", focus == PasswordFocus);
@@ -3407,7 +3452,14 @@ namespace Duel6 {
                     && (!browserSelection || !browserSelection->passwordRequired)
                 ? "Endpoint-only first contact does not authenticate host identity."
                  : "Listing does not guarantee reachability. Direct play remains available.");
-            drawText(50, panelBottom - 64, passwordFeedback.empty() ? reason : passwordFeedback);
+            const auto feedbackY = panelBottom - 64;
+            if (host && sessionNameRejected) {
+                drawText(50, feedbackY + 18, "Session name is too long or contains unsupported characters.");
+                if (!reason.empty()) {
+                    drawText(50, feedbackY, reason);
+                    drawText(50, feedbackY + 36, passwordFeedback);
+                } else drawText(50, feedbackY, passwordFeedback);
+            } else drawText(50, feedbackY, passwordFeedback.empty() ? reason : passwordFeedback);
             if (browserSelection && setupScreen == SetupScreen::Join)
                 drawText(50, 118, !browserSelection->passwordRequired && password.empty()
                     ? "Endpoint-only first contact does not authenticate host identity."

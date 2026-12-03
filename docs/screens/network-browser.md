@@ -44,6 +44,10 @@ Mixed results must retain hosting kind, admission availability, phase including 
 
 The selected identity remains bound if idle changes to lobby or first-round while setup is open; the actual service determines role and destination. End/expiry/restart makes old selections invalid immediately before directory removal, even if old/new rows coexist after lost removal. Rejection precedes authority allocation and never redirects to the fresh session. A changed endpoint or selection requires refresh; explicit unbound Direct transition clears selected mode/identity binding and secrets. Same-session Return preserves identity. Directory failure must not stop current gameplay, direct joining or Local Play.
 
+## Session name
+
+Use the validated custom name or endpoint fallback from [NET-DIR-039](../network-host-directory.md#public-session-name). Treat the name like the other visible listing details during refresh and stale inspection, with the same unconfirmed status and disabled joining. Show it only with its own visible listing; do not carry it forward when a successful read does not supply the name. Failed reads, empty results, and cleared selection must not expose previously selected name details. NET-DIR-AC-011 applies.
+
 ## Selected roster
 
 Display names must come only from the selected listing and follow [NET-DIR-034–038](../network-host-directory.md#public-connected-player-names). Show names from the latest successful, current read for the selected unexpired listing, not a live presence guarantee. Distinguish a validated empty roster from unavailable names. Neither roster state changes occupancy, eligibility, or binding.

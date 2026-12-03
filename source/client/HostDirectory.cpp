@@ -26,14 +26,15 @@ namespace Duel6::Client {
         constexpr std::size_t MaxDirectoryResponseBytes = 65536;
         constexpr unsigned MaxDirectoryDepth = 8;
         constexpr std::size_t MaxRosterWireNameBytes = (Network::Trust::MaxParticipantNameBytes * 8 + 5) / 6;
-        constexpr std::string_view RosterAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        constexpr std::size_t MaxSessionWireNameBytes = (Network::Trust::MaxSessionNameBytes * 8 + 5) / 6;
+        constexpr std::string_view NameAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
         bool validRoster(const std::vector<std::string> &names, unsigned occupancy) {
             return names.size() <= Network::MaxNetworkPlayers && names.size() <= occupancy
                 && std::all_of(names.begin(), names.end(), Network::Trust::validParticipantName);
         }
 
-        std::string rosterNameToWire(std::string_view name) {
+        std::string nameToWire(std::string_view name) {
             std::string output;
             unsigned bits = 0;
             std::uint32_t packed = 0;
@@ -42,11 +43,37 @@ namespace Duel6::Client {
                 bits += 8;
                 while (bits >= 6) {
                     bits -= 6;
-                    output += RosterAlphabet[(packed >> bits) & 63u];
+                    output += NameAlphabet[(packed >> bits) & 63u];
                 }
             }
-            if (bits != 0) output += RosterAlphabet[(packed << (6 - bits)) & 63u];
+            if (bits != 0) output += NameAlphabet[(packed << (6 - bits)) & 63u];
             return output;
+        }
+
+        std::string nameFromWire(std::string_view wire, std::size_t limit) {
+            if (wire.size() < 2 || wire.size() > limit) return {};
+            std::string name;
+            unsigned bits = 0;
+            std::uint32_t packed = 0;
+            for (char ch: wire) {
+                const auto digit = NameAlphabet.find(ch);
+                if (digit == std::string_view::npos) return {};
+                packed = (packed << 6) | static_cast<std::uint32_t>(digit);
+                bits += 6;
+                if (bits >= 8) {
+                    bits -= 8;
+                    name += static_cast<char>((packed >> bits) & 255u);
+                }
+            }
+            return nameToWire(name) == wire ? name : std::string{};
+        }
+
+        std::optional<std::string> decodeSessionName(const Json::Value &value) {
+            try {
+                auto name = nameFromWire(value.get("sessionName").asString(), MaxSessionWireNameBytes);
+                if (Network::Trust::validPublicSessionName(name)) return name;
+            } catch (...) {}
+            return std::nullopt;
         }
 
         std::optional<std::vector<std::string>> decodeRoster(const Json::Value &value, unsigned occupancy) {
@@ -57,24 +84,8 @@ namespace Duel6::Client {
                 if (count > Network::MaxNetworkPlayers || count > occupancy) return std::nullopt;
                 std::vector<std::string> names;
                 for (Size index = 0; index < count; ++index) {
-                    const auto wire = roster.get(index).asString();
-                    if (wire.size() < 2 || wire.size() > MaxRosterWireNameBytes)
-                        return std::nullopt;
-                    std::string name;
-                    unsigned bits = 0;
-                    std::uint32_t packed = 0;
-                    for (char ch: wire) {
-                        const auto digit = RosterAlphabet.find(ch);
-                        if (digit == std::string_view::npos) return std::nullopt;
-                        packed = (packed << 6) | static_cast<std::uint32_t>(digit);
-                        bits += 6;
-                        if (bits >= 8) {
-                            bits -= 8;
-                            name += static_cast<char>((packed >> bits) & 255u);
-                        }
-                    }
-                    if (!Network::Trust::validParticipantName(name) || rosterNameToWire(name) != wire)
-                        return std::nullopt;
+                    auto name = nameFromWire(roster.get(index).asString(), MaxRosterWireNameBytes);
+                    if (!Network::Trust::validParticipantName(name)) return std::nullopt;
                     names.push_back(std::move(name));
                 }
                 return names;
@@ -86,13 +97,13 @@ namespace Duel6::Client {
             std::string output = ",\"connectedPlayers\":[";
             for (std::size_t index = 0; index < row.connectedPlayers->size(); ++index) {
                 if (index) output += ',';
-                output += "\"" + rosterNameToWire((*row.connectedPlayers)[index]) + "\"";
+                output += "\"" + nameToWire((*row.connectedPlayers)[index]) + "\"";
             }
             return output + ']';
         }
 
-        bool supportsRoster(const Json::Value &acknowledgement) {
-            try { return acknowledgement.get("connectedRosterSupported").asBoolean(); }
+        bool supports(const Json::Value &acknowledgement, const char *capability) {
+            try { return acknowledgement.get(capability).asBoolean(); }
             catch (...) { return false; }
         }
 
@@ -159,16 +170,19 @@ namespace Duel6::Client {
             const int revision = integer("revision");
             if (revision < 1) throw std::invalid_argument("Invalid directory response.");
             row.revision = revision;
-            if (mixed) row.connectedPlayers = decodeRoster(value, row.players);
+            if (mixed) {
+                row.connectedPlayers = decodeRoster(value, row.players);
+                if (!row.dedicated()) row.sessionName = decodeSessionName(value);
+            }
             return row;
         }
         bool jsonWhitespace(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 
         // Walk the mixed page's JSON structure before the legacy parser sees it.
-        // Only direct listing members named connectedPlayers are rewritten: the
-        // entire value becomes a bounded base64url array or a wrong-type marker.
+        // Only the two recognized optional listing members are rewritten: each
+        // becomes a bounded base64url value or a wrong-type marker.
         // Core tokens keep their original spelling and existing field validation.
-        class MixedPageRosterIsolation {
+        class MixedPageNameIsolation {
             enum class Scope { Core, Page, Listings, Listing, OptionalValue };
             std::string_view body;
             std::size_t pos = 0, keptFrom = 0;
@@ -237,7 +251,7 @@ namespace Duel6::Client {
                         }
                     }
                     // Only ASCII can match the member name or the wire alphabet.
-                    if (ascii && ascii->size() <= MaxRosterWireNameBytes)
+                    if (ascii && ascii->size() <= std::max(MaxRosterWireNameBytes, MaxSessionWireNameBytes))
                         *ascii += code < 128 ? static_cast<char>(code) : '\0';
                 }
                 return body.substr(start, pos - start);
@@ -273,7 +287,7 @@ namespace Duel6::Client {
                     std::string wire;
                     string(true, valid && count <= Network::MaxNetworkPlayers ? &wire : nullptr);
                     if (!valid || count > Network::MaxNetworkPlayers || wire.size() > MaxRosterWireNameBytes
-                        || wire.find_first_not_of(RosterAlphabet) != std::string::npos) {
+                        || wire.find_first_not_of(NameAlphabet) != std::string::npos) {
                         valid = false;
                         return;
                     }
@@ -281,6 +295,17 @@ namespace Duel6::Client {
                     array += '"' + wire + '"';
                 });
                 return valid ? array + ']' : "0";
+            }
+            std::string sessionName(unsigned depth) {
+                if (peek() != '"') {
+                    value(depth, Scope::OptionalValue);
+                    return "0";
+                }
+                std::string wire;
+                string(true, &wire);
+                if (wire.size() > MaxSessionWireNameBytes || wire.find_first_not_of(NameAlphabet) != std::string::npos)
+                    return "0";
+                return '"' + wire + '"';
             }
             void value(unsigned parentDepth, Scope scope) {
                 const bool optional = scope == Scope::OptionalValue;
@@ -294,10 +319,10 @@ namespace Duel6::Client {
                             std::string member;
                             const auto key = string(optional, scope == Scope::Listing ? &member : nullptr);
                             whitespace(); require(':'); whitespace();
-                            if (scope == Scope::Listing && member == "connectedPlayers") {
+                            if (scope == Scope::Listing && (member == "connectedPlayers" || member == "sessionName")) {
                                 isolated.append(body.substr(keptFrom, start - keptFrom));
-                                isolated += "\"connectedPlayers\":";
-                                isolated += roster(depth);
+                                isolated += '"' + member + "\":";
+                                isolated += member == "connectedPlayers" ? roster(depth) : sessionName(depth);
                                 keptFrom = pos;
                             } else {
                                 value(depth, scope == Scope::Page && key == "\"listings\"" ? Scope::Listings
@@ -322,7 +347,7 @@ namespace Duel6::Client {
                 }
             }
         public:
-            explicit MixedPageRosterIsolation(std::string_view body) : body(body) {}
+            explicit MixedPageNameIsolation(std::string_view body) : body(body) {}
             Json::Value parse() {
                 whitespace();
                 value(0, Scope::Page);
@@ -335,7 +360,7 @@ namespace Duel6::Client {
 
         Json::Value parse(const std::string &body, bool mixedPage = false) {
             if (body.size() > MaxDirectoryResponseBytes) throw std::invalid_argument("Directory response too large.");
-            if (mixedPage) return MixedPageRosterIsolation(body).parse();
+            if (mixedPage) return MixedPageNameIsolation(body).parse();
             unsigned depth = 0;
             bool quoted = false, escaped = false, ended = false;
             for (char c: body) {
@@ -544,7 +569,10 @@ namespace Duel6::Client {
             if (next.available) { page = std::move(next); received = Clock::now(); }
             else {
                 page.available = false;
-                for (auto &row: page.listings) row.connectedPlayers.reset();
+                for (auto &row: page.listings) {
+                    row.connectedPlayers.reset();
+                    row.sessionName.reset();
+                }
             }
         }
         if (page.available) {
@@ -562,6 +590,7 @@ namespace Duel6::Client {
         std::mutex mutex;
         std::condition_variable changed;
         DirectoryListing desired;
+        std::string sessionNameField;
         std::uint64_t desiredRosterGeneration = 0;
         std::vector<std::string> coverage;
         DirectoryPublisherDependencies dependencies;
@@ -577,6 +606,7 @@ namespace Duel6::Client {
             std::string id, owner, session, collection;
             unsigned revision = 0;
             bool rosterSupported = false;
+            bool sessionNameSupported = false, repairedSessionName = false;
             std::optional<std::uint64_t> repairedRosterGeneration;
             auto next = Clock::now();
             for (;;) {
@@ -600,6 +630,7 @@ namespace Duel6::Client {
                     id.clear(); Network::Trust::secureEraseMemory(owner.data(), owner.size()); owner.clear();
                     published.store(false);
                     repairedRosterGeneration.reset();
+                    repairedSessionName = false;
                 }
                 collection = listing.dedicated() ? "/v2/listings" : "/v1/listings";
                 if (body.empty()) {
@@ -609,6 +640,7 @@ namespace Duel6::Client {
                         if (removal.status == 200 || removal.status == 204 || removal.status == 404) {
                             id.clear(); Network::Trust::secureEraseMemory(owner.data(), owner.size()); owner.clear();
                             repairedRosterGeneration.reset();
+                            repairedSessionName = false;
                         }
                     }
                     pending.store(false);
@@ -620,16 +652,29 @@ namespace Duel6::Client {
                 const auto path = id.empty() ? collection : collection + "/" + id;
                 const auto roster = encodeRoster(listing);
                 bool wroteRoster = rosterSupported && !roster.empty();
-                auto response = dependencies.request(method, path,
-                    wroteRoster ? body.substr(0, body.size() - 1) + roster + "}" : body, owner, revision, &stopping);
+                const bool hasName = !listing.dedicated() && !sessionNameField.empty();
+                bool wroteName = sessionNameSupported && hasName;
+                const auto request = [&] {
+                    return dependencies.request(method, path, wroteRoster || wroteName
+                        ? body.substr(0, body.size() - 1) + (wroteRoster ? roster : "")
+                            + (wroteName ? sessionNameField : "") + "}"
+                        : body, owner, revision, &stopping);
+                };
+                auto response = request();
+                if (wroteName && response.status == 400 && !stopping) {
+                    // Retry a definite rejection without the new field; preserve
+                    // the roster when the instance supports the older extension.
+                    wroteName = false;
+                    response = request();
+                }
                 if (wroteRoster && response.status == 400 && !stopping) {
                     // A strict older instance rejected the extension before writing.
                     // Retry only that definite rejection, using the same owner and revision.
-                    response = dependencies.request(method, path, body, owner, revision, &stopping);
                     wroteRoster = false;
+                    response = request();
                 }
                 bool success = false;
-                bool sendRosterNext = false;
+                bool sendRosterNext = false, sendSessionNameNext = false;
                 try {
                     if (response.status == 200 || response.status == 201) {
                         const auto value = parse(response.body);
@@ -647,12 +692,16 @@ namespace Duel6::Client {
                             if (!hex(owner, 64)) throw std::invalid_argument("Invalid listing.");
                         }
                         id = row.id; session = row.sessionId; revision = row.revision; success = true;
-                        rosterSupported = supportsRoster(value);
+                        rosterSupported = supports(value, "connectedRosterSupported");
+                        sessionNameSupported = supports(value, "sessionNameSupported");
                         // Charge the repair to the acknowledged snapshot, not to a
                         // newer roster that may have arrived during the request.
                         sendRosterNext = rosterSupported && !wroteRoster && !roster.empty()
                             && repairedRosterGeneration != rosterGeneration;
                         if (sendRosterNext) repairedRosterGeneration = rosterGeneration;
+                        if (wroteName || !sessionNameSupported) repairedSessionName = false;
+                        sendSessionNameNext = sessionNameSupported && !wroteName && hasName && !repairedSessionName;
+                        if (sendSessionNameNext) repairedSessionName = true;
                     }
                 } catch (...) {}
                 Network::Trust::secureEraseMemory(response.body.data(), response.body.size());
@@ -664,8 +713,9 @@ namespace Duel6::Client {
                 if (!success && (response.status == 401 || id.empty())) {
                     id.clear(); Network::Trust::secureEraseMemory(owner.data(), owner.size()); owner.clear();
                     repairedRosterGeneration.reset();
+                    repairedSessionName = false;
                 }
-                next = sendRosterNext ? Clock::now() : attempted + std::chrono::seconds(20);
+                next = sendRosterNext || sendSessionNameNext ? Clock::now() : attempted + std::chrono::seconds(20);
                 // Coalesce rapid state changes without an unbounded publication loop.
                 std::unique_lock<std::mutex> lock(mutex);
                 pending.store(dirty);
@@ -677,9 +727,12 @@ namespace Duel6::Client {
             pending.store(false);
         }
     };
-    DirectoryPublisher::DirectoryPublisher(std::vector<std::string> listeningCoverage, DirectoryPublisherDependencies dependencies)
+    DirectoryPublisher::DirectoryPublisher(std::vector<std::string> listeningCoverage,
+                                           DirectoryPublisherDependencies dependencies, std::string sessionName)
             : impl(std::make_unique<Impl>(published, pending, validUntil)) {
         impl->coverage = std::move(listeningCoverage);
+        if (Network::Trust::validPublicSessionName(sessionName))
+            impl->sessionNameField = ",\"sessionName\":\"" + nameToWire(sessionName) + '"';
         if (!dependencies.listeningAddresses) dependencies.listeningAddresses = Network::Trust::localListenerAddresses;
         if (!dependencies.request) dependencies.request = directoryRequest;
         auto request = std::move(dependencies.request);
