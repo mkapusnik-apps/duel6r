@@ -114,14 +114,14 @@ namespace Duel6 {
             for (const auto &nested : entry.entries) append(nested, false);
         }
         const auto &screen = video.getScreen();
+        const std::string progress = showRoundProgress
+                ? std::string(Format("Rounds: {0}|{1}") << game.getPlayedRounds() << game.getSettings().getMaxRounds())
+                : std::string{};
         const auto layout = T::layout(T::preferredWidth(ranking.getMaxLength()), bodyHeight,
-                screen.getClientWidth(), screen.getClientHeight(),
-                showRoundProgress ? RoundSummaryCounter::ClearTop : 0);
+                screen.getClientWidth(), screen.getClientHeight(), 0, 0, T::OrdinaryColumns,
+                showRoundProgress ? RoundSummaryCounter::backingWidth(font, progress) : 0);
         T::render(renderer, font, layout, rows);
-        if (showRoundProgress) {
-            const std::string progress = Format("Rounds: {0}|{1}") << game.getPlayedRounds() << game.getSettings().getMaxRounds();
-            RoundSummaryCounter::render(renderer, font, screen.getClientWidth(), progress);
-        }
+        if (showRoundProgress) RoundSummaryCounter::render(renderer, font, layout, progress);
     }
 
     void WorldRenderer::gameOverSummary() const {

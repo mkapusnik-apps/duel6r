@@ -11,7 +11,7 @@ The [functional owner](../network-match.md), [NET-05 presentation owner](../../d
 - Guest `Leave session` and host `End session` use consequence panels with Confirm and Cancel over this unchanged arena.
 - Every unexpected host failure remains in guest `NET-07` through the fixed deadline; only a valid intentional End session notice accepted through the established session uses `NET-09`.
 - Active-round batches evaluate one winner condition and may create `Session only • Interrupted • No winner`; non-final summaries preserve completed rounds before continue/interruption. Degraded-host-only continuation and other variants remain in the specification.
-- Non-final limited-round results use the Local Play OVER-02 score core and external bottom-center counter under [NET-05-R](../../design/screens/NET-05.md#non-final-round-summary-parity), retaining network outcome/countdown, ranking navigation and role-specific controls.
+- Non-final limited-round results use the Local Play OVER-02 score core and in-panel counter footer under [NET-05-R](../../design/screens/NET-05.md#non-final-round-summary-parity), retaining network outcome/countdown, ranking navigation and role-specific controls.
 - The round-result variant shows `World active • 1s` before `Round frozen • Next round in 5s`.
 - The countdown advances automatically.
 - Only the host sees enabled `Advance round` and `End session` actions.
@@ -19,7 +19,7 @@ The [functional owner](../network-match.md), [NET-05 presentation owner](../../d
 - The final-round variant enters `NET-06` and does not show `Advance round`.
 - The degraded-network state is a variant of this wireframe and is not a new screen.
 - The representative variant shows the exact persistent text `Network connection degraded.` while complete canonical updates continue.
-- During live play, the bottom status region uses a 16 px client-edge inset and standard 16 px gameplay text. Non-final limited-round summaries alone raise status/actions above the bottom-center counter under the NET-05-R footer layout, retaining side insets.
+- During live play, the bottom status region uses a 16 px client-edge inset and standard 16 px gameplay text. Non-final summaries use the NET-05-R network-only footer.
 - The bottom status region keeps 4 px of clear inner space around its text.
 - The left-aligned status follows the [shared rule](../../design.md#existing-network-constraints).
 - The degraded indication does not truncate or use an ellipsis.

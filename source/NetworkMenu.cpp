@@ -2685,9 +2685,9 @@ namespace Duel6 {
         const auto status = matchStatus(snap, width, connectionState, showLiveNetworkState);
         const auto footer = NetworkRoundSummary::footer(static_cast<int>(status.rows.size()));
         const bool nonFinal = NetworkRoundSummary::applies(state);
-        const int statusY = nonFinal ? footer.statusY : 16;
+        const int statusY = footer.statusY;
         const int actionY = nonFinal ? footer.actionY : 84;
-        if (NetworkRoundSummary::applies(state)) {
+        if (nonFinal) {
             renderer.setBlendFunc(BlendFunc::SrcAlpha);
             renderer.quadXY(Vector(0, 0), Vector(width, height), NetworkRoundSummary::curtainColor(state));
             renderer.setBlendFunc(BlendFunc::None);
@@ -2765,13 +2765,14 @@ namespace Duel6 {
             const std::string progress = "Rounds: " + std::to_string(state.currentRoundNumber) + "|"
                     + std::to_string(state.settings.roundLimit);
             const auto layout = S::layout(rows, nonFinalRoundOutcome(state),
-                                          width, height, static_cast<std::size_t>(rankingScroll), statusRows);
+                                          width, height, static_cast<std::size_t>(rankingScroll), statusRows,
+                                          RoundSummaryCounter::backingWidth(font, progress));
             RoundScoreTable::render(renderer, font, layout, S::visibleRows(rows, layout));
             const int rankingFocus = snap.host ? 2 : 1;
-            drawFocusKeyline(layout.tableLeft - 2, layout.bottom + 60, layout.tableWidth + 4,
-                              layout.scoreY - RoundScoreTable::TextHeight - (layout.bottom + 60), focus == rankingFocus);
+            drawFocusKeyline(layout.tableLeft - 2, layout.rankingFocusBottom, layout.tableWidth + 4,
+                             layout.scoreY - RoundScoreTable::TextHeight - layout.rankingFocusBottom, focus == rankingFocus);
             if (layout.maximumFirst != 0)
-                drawText(layout.tableLeft, layout.bottom + 24, "Ranking " + std::to_string(layout.first + 1) + "–"
+                drawText(layout.tableLeft, layout.positionY, "Ranking " + std::to_string(layout.first + 1) + "–"
                          + std::to_string(layout.first + layout.count) + "/" + std::to_string(rows.size()));
             for (std::size_t row = 0; row < layout.outcomeRows.size(); ++row)
                 drawText(layout.left, layout.outcomeY + static_cast<int>(layout.outcomeRows.size() - row - 1) * 18,
@@ -2779,7 +2780,7 @@ namespace Duel6 {
             const auto seconds = (state.roundEndCountdown + 59) / 60;
             drawText(layout.left, layout.phaseY, state.roundEndCountdown > 300 ? "World active • 1s"
                       : "Round frozen • Next round in " + std::to_string(seconds) + "s", Color::WHITE);
-            RoundSummaryCounter::render(renderer, font, width, progress);
+            RoundSummaryCounter::render(renderer, font, layout, progress);
             return;
         }
         const auto lines = rankingLines(state);

@@ -131,11 +131,11 @@ The following values come from renderer and GUI source.
 - The Players panel must keep each player next to that player's control assignment.
 - Gameplay overlays must use flat translucent fills without drop shadows.
 - The score summary must use two translucent rectangular layers and a solid blue heading strip.
-- A non-final limited-round summary must show its round-progress label outside the score panel at the bottom center of the complete client under [OVER-02's common counter layout](screens/overlay-round-over.md#layout-and-hierarchy).
+- A non-final limited-round summary must show its round-progress label inside the score panel as a centered footer under [OVER-02's common counter layout](screens/overlay-round-over.md#layout-and-hierarchy).
 - The round-progress label must use the score-summary type and the score-summary heading-strip text color.
-- The counter must use measured flat black backing and the common small bottom margin defined by OVER-02, with no duplicate label or empty progress row left in the panel.
+- The counter must use measured flat black backing and the clearances defined by OVER-02, with no duplicate label or reserved space at the client bottom.
 - The score heading must remain aligned to the horizontal center of the score panel.
-- The score panel, counter and existing network-only footer regions must remain separate and legible; [NET-05-R](design/screens/NET-05.md#non-final-round-summary-parity) owns the necessary non-final network footer offset.
+- The score panel must remain separate from the existing network-only outcome, action and status regions under [NET-05-R](design/screens/NET-05.md#non-final-round-summary-parity).
 - A Team score overview must keep each team row directly adjacent to that team's nested player rows.
 - A Team score overview must use an 8 px separator band between adjacent team groups.
 - The separator band must contain a 2 px horizontal `team-group-separator` rule at its vertical center.
@@ -550,7 +550,7 @@ Acceptance: an accepted intentional host End notice must produce the representat
 - Target network UI must not offer discovery, matchmaking, Internet, NAT traversal, accounts, passwords, dedicated servers, join-in-progress, or host migration.
 - Live `NET-05` network status must use a compact, flat, translucent status region at the bottom of the client.
 - The status region must use `info-surface`, `info-text`, and the standard 16 px gameplay text.
-- The status region must keep a 16 px inset from the client edges during live play. Only non-final limited-round summaries use NET-05-R's raised status/footer allocation above the bottom-center counter.
+- The status region must keep a 16 px inset from the client edges during live play. [NET-05-R](design/screens/NET-05.md#non-final-round-summary-parity) owns non-final summary status and action placement.
 - The status region must keep 4 px of clear inner space around its text.
 - The status region must show participant role, the applicable hosting label, and connection state on the first row in one left-aligned content group. Keep applicable directory and network-quality feedback. Omit the static `Session only scores` and `Optional scripts disabled` notices without replacement text or a reserved row.
 - The degraded state must add the exact persistent text `Network connection degraded.`.
@@ -612,7 +612,7 @@ Acceptance: an accepted intentional host End notice must produce the representat
 - Live ranking must remain available for every supported player count.
 - Event messages, player status, and score summaries must remain available in the shared arena view.
 - Round progress must remain available in the shared arena view except while a non-final limited-round summary panel is visible.
-- A non-final limited-round summary must show its existing `Rounds: <played>|<total>` counter in the common OVER-02 bottom-center placement.
+- A non-final limited-round summary must show its existing `Rounds: <played>|<total>` counter in the common OVER-02 in-panel footer.
 - The summary round-progress label must use the exact `Rounds: <played>|<total>` format.
 - The summary must not retain the old panel-top-right label or its dedicated row.
 - The summary round-progress label must include the round that has just ended in `<played>`.
