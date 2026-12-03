@@ -179,15 +179,15 @@ D6R_TEST_CASE("Non-final lifecycle rows retain waiting departed and reconnecting
     D6R_REQUIRE_EQ(102u, rows[2].playerId);
 }
 
-D6R_TEST_CASE("Non-final ordinary score allocation matches Local Play padding typography and centered surfaces") {
+D6R_TEST_CASE("Non-final ordinary score allocation matches Local Play and grows only for wider backing") {
     auto state = summary();
     state.players[0].displayName = "Maple"; state.players[1].displayName = "Oak";
     state.players[1].lifeState = R::LifeState::Dead;
     const auto rows = S::rows(state);
-    const auto layout = S::layout(rows, "Round outcome: Maple", 1280, 900);
+    const auto layout = S::layout(rows, "Round outcome: Maple", 1280, 900, 0, 1, 192);
     D6R_REQUIRE_EQ(496, layout.tableWidth); // (5 + 26) * 16, from OVER-02.
     D6R_REQUIRE_EQ(528, layout.width);
-    D6R_REQUIRE_EQ(224, layout.height); // The old 32px progress row is gone.
+    D6R_REQUIRE_EQ(224, layout.height);
     D6R_REQUIRE_EQ(layout.bottom + layout.height - 64, layout.scoreY);
     D6R_REQUIRE_EQ((900 - layout.height) / 2, layout.bottom);
     D6R_REQUIRE_EQ((1280 - layout.width) / 2, layout.left);
@@ -195,6 +195,17 @@ D6R_TEST_CASE("Non-final ordinary score allocation matches Local Play padding ty
     D6R_REQUIRE_EQ(std::string(" K    A   D  K/D  PTS  "), RoundScoreTable::headings(layout));
     D6R_REQUIRE_EQ(std::string("|  3|  2|  0| 3.00|  25"), S::numericText(rows[0], layout));
     D6R_REQUIRE_EQ(std::size_t(0), layout.maximumFirst);
+    D6R_REQUIRE_EQ(0, layout.positionY);
+
+    const auto wider = S::layout(rows, "Round outcome: Maple", 1280, 900, 0, 1, 544);
+    D6R_REQUIRE_EQ(544 + 32, wider.width);
+    D6R_REQUIRE_EQ(1280, wider.left * 2 + wider.width);
+    D6R_REQUIRE_EQ(layout.height, wider.height);
+    D6R_REQUIRE_EQ(layout.bottom, wider.bottom);
+    D6R_REQUIRE_EQ(layout.tableLeft, wider.tableLeft);
+    D6R_REQUIRE_EQ(layout.tableWidth, wider.tableWidth);
+    D6R_REQUIRE_EQ(layout.nameWidth, wider.nameWidth);
+    D6R_REQUIRE_EQ(layout.columnCharacters, wider.columnCharacters);
 }
 
 D6R_TEST_CASE("Non-final constrained team body keeps fixed headings all rows reachable and local separator pitch") {
@@ -206,14 +217,18 @@ D6R_TEST_CASE("Non-final constrained team body keeps fixed headings all rows rea
         for (std::size_t first = 0; first <= initial.maximumFirst; ++first) {
             const auto layout = S::layout(rows, "Round outcome: Team 4", size.first, size.second, first);
             D6R_REQUIRE_EQ(initial.scoreY, layout.scoreY);
+            D6R_REQUIRE_EQ(initial.bottom, layout.bottom);
+            D6R_REQUIRE_EQ(initial.positionY, layout.positionY);
             D6R_REQUIRE(layout.left - 5 >= 16 && layout.left + layout.width + 5 <= size.first - 16);
             D6R_REQUIRE(layout.bottom + layout.height <= size.second - 16);
             D6R_REQUIRE(layout.phaseY >= S::footer(2).phaseY);
             D6R_REQUIRE(layout.outcomeY + 16 + 16 <= layout.bottom);
+            D6R_REQUIRE(layout.positionY >= layout.bottom + 12 + 40 + 12);
+            D6R_REQUIRE(layout.rankingFocusBottom - 2 >= layout.positionY + 16);
             int y = layout.firstRowY;
             for (auto index = first; index < first + layout.count; ++index) {
                 if (index > first && rows[index].separatorBefore) y -= 8;
-                D6R_REQUIRE(y >= layout.bottom + 64);
+                D6R_REQUIRE(y >= layout.positionY + 16);
                 D6R_REQUIRE(y + 32 <= layout.scoreY - 32);
                 reached.insert(index); y -= 32;
             }
@@ -251,11 +266,11 @@ D6R_TEST_CASE("Non-final long names and outcomes stay contained without shrinkin
     }
 }
 
-D6R_TEST_CASE("Non-final footer reserves the counter before actual status rows and leaves every ranking row reachable") {
+D6R_TEST_CASE("Non-final network-only footer keeps standard client insets and all ranking rows reachable") {
     const auto rows = S::rows(summary(15,4));
     for (int statusRows: {1,2,3}) {
         const auto footer = S::footer(statusRows);
-        D6R_REQUIRE_EQ(72,footer.statusY);
+        D6R_REQUIRE_EQ(16,footer.statusY);
         D6R_REQUIRE_EQ(8+statusRows*16,footer.statusHeight);
         D6R_REQUIRE_EQ(footer.statusY+footer.statusHeight+16,footer.actionY);
         D6R_REQUIRE_EQ(footer.actionY+34+16,footer.phaseY);

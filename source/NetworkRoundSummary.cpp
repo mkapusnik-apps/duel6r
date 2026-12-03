@@ -1,5 +1,4 @@
 #include "NetworkRoundSummary.h"
-#include "RoundSummaryCounter.h"
 #include "ScoreSummaryGeometry.h"
 #include "gamemodes/Team.h"
 
@@ -193,13 +192,15 @@ namespace Duel6::NetworkRoundSummary {
     }
 
     Footer footer(int statusRows) {
+        constexpr int statusY = 16;
         const int statusHeight = 8 + std::max(1, statusRows) * 16;
-        const int actionY = RoundSummaryCounter::ClearTop + statusHeight + 16;
-        return {RoundSummaryCounter::ClearTop, statusHeight, actionY, actionY + 34 + 16};
+        const int actionY = statusY + statusHeight + 16;
+        return {statusY, statusHeight, actionY, actionY + 34 + 16};
     }
 
     Layout layout(const std::vector<Row> &rows, const std::string &outcome,
-                  int clientWidth, int clientHeight, std::size_t requestedFirst, int statusRows) {
+                  int clientWidth, int clientHeight, std::size_t requestedFirst, int statusRows, int counterWidth) {
+        namespace G = ScoreSummaryGeometry;
         Layout result;
         auto columns = T::OrdinaryColumns;
         auto desiredColumns = columns;
@@ -215,7 +216,7 @@ namespace Duel6::NetworkRoundSummary {
                 desiredColumns[col] = std::max(desiredColumns[col], int(row.values[col].size()) + 1);
         }
         const int edgeClearance = 16;
-        const int tableInset = ScoreSummaryGeometry::SidePadding + ScoreSummaryGeometry::StripOverhang;
+        const int tableInset = G::SidePadding + G::StripOverhang;
         const int tableWidth = std::min(T::preferredWidth(nameCharacters, desiredColumns),
                                         clientWidth - 2 * (edgeClearance + tableInset));
         // First contain names, retaining an indication plus the full lifecycle
@@ -231,17 +232,22 @@ namespace Duel6::NetworkRoundSummary {
         }
         result.outcomeRows = wrap(outcome, std::max(1, tableWidth / 8));
 
-        // Reserve the actual status and action/waiting stack above the external
-        // counter. Only the ranking body yields space to this fixed footer.
+        // Keep the network-only stack below the panel. Reserve a position line
+        // and focus clearance only when the full ranking does not fit.
         result.phaseY = footer(statusRows).phaseY;
         result.outcomeY = result.phaseY + 22;
         const int minimumBottom = result.outcomeY + int(result.outcomeRows.size()) * 18 + 16;
         const int maximumTop = clientHeight - edgeClearance;
-        const int bodyBudget = std::max(T::TextHeight, maximumTop - minimumBottom - ScoreSummaryGeometry::BaseHeight);
+        const int availableBody = maximumTop - minimumBottom - G::BaseHeight;
+        int fullBody = int(rows.size()) * T::TextHeight;
+        for (std::size_t index = 1; index < rows.size(); ++index)
+            if (rows[index].separatorBefore) fullBody += T::SeparatorHeight;
+        constexpr int positionHeight = 16, positionGap = 4;
+        const int positionSpace = fullBody > availableBody ? positionHeight + positionGap : 0;
+        const int bodyBudget = std::max(T::TextHeight, availableBody - positionSpace);
         int used = 0;
         result.maximumFirst = rows.size();
         while (result.maximumFirst > 0) {
-            const auto previous = result.maximumFirst - 1;
             const int added = T::TextHeight + (result.maximumFirst < rows.size()
                     && rows[result.maximumFirst].separatorBefore ? T::SeparatorHeight : 0);
             if (used + added > bodyBudget) break;
@@ -254,8 +260,14 @@ namespace Duel6::NetworkRoundSummary {
             if (used + added > bodyBudget) break;
             used += added; ++result.count;
         }
-        static_cast<T::Layout &>(result) = T::layout(tableWidth, result.maximumFirst != 0 ? bodyBudget : used,
-                clientWidth, clientHeight, minimumBottom, maximumTop, columns);
+        const int bodyHeight = result.maximumFirst != 0 ? bodyBudget + positionSpace : used;
+        static_cast<T::Layout &>(result) = T::layout(tableWidth, bodyHeight,
+                clientWidth, clientHeight, minimumBottom, maximumTop, columns, counterWidth);
+        result.rankingFocusBottom = result.bottom + G::BottomSpace - 4;
+        if (result.maximumFirst != 0) {
+            result.positionY = result.bottom + G::BottomSpace;
+            result.rankingFocusBottom = result.positionY + positionHeight + 2;
+        }
         // Keep the plain network footer adjacent to a centered local panel.
         const int shift = result.bottom - minimumBottom;
         result.phaseY += shift; result.outcomeY += shift;

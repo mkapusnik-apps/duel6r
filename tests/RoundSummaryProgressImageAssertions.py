@@ -13,8 +13,12 @@ WIDTH = 1280
 HEIGHT = 900
 LABEL_WIDTH = 176
 LABEL_HEIGHT = 32
-PANEL_INSET = 16
-SCORE_STRIP_OVERHANG = 5
+BACKING_HEIGHT = 40
+SUMMARY_HEADER = (0, 0, 255)
+PANEL_STRIP = (350, 386)
+PANEL_BOTTOM = PANEL_STRIP[0] - 28 + 160 + 3 * 32  # Three rows in the Local fixture.
+PANEL_COUNTER_TOP = PANEL_BOTTOM - 12 - BACKING_HEIGHT
+RETIRED_COUNTER_TOP = HEIGHT - 16 - BACKING_HEIGHT
 
 
 def fail(message):
@@ -201,7 +205,7 @@ def played_numeral_region(expected_masks):
     )
 
 
-def label_evidence(image, font_path, left, total):
+def label_evidence(image, font_path, left, label_top, total):
     expected_masks = {
         played: expected_text_mask(font_path, f"Rounds: {played}|{total}")
         for played in range(10)
@@ -209,7 +213,7 @@ def label_evidence(image, font_path, left, total):
     numeral_region = played_numeral_region(expected_masks)
     numeral_scores = {played: 0.0 for played in expected_masks}
     full_scores = {played: 0.0 for played in expected_masks}
-    for top in range(HEIGHT - 52, HEIGHT - 44):
+    for top in range(label_top - 4, label_top + 4):
         observed = observed_text_mask(image, left, top)
         observed_numeral = crop_mask(observed, numeral_region)
         for played, expected in expected_masks.items():
@@ -236,14 +240,26 @@ def has_top_progress(image):
     return dark >= 1700 and glyphs >= 75, dark, glyphs
 
 
-def has_bottom_counter(image):
+def counter_padding_matches(image, left, backing_top, color, tolerance=0):
+    right = left + LABEL_WIDTH
+    return all(
+        max(abs(actual - expected) for actual, expected in zip(pixel(image, x, y), color)) <= tolerance
+        for y in range(backing_top, backing_top + BACKING_HEIGHT)
+        for x in range(left - 8, right + 8)
+        if y < backing_top + 4 or y >= backing_top + 36 or x < left or x >= right
+    )
+
+
+def has_counter_at(image, backing_top):
     left = (WIDTH - LABEL_WIDTH) // 2
-    padding = [(x,y) for y in range(HEIGHT-56,HEIGHT-16)
-               for x in range(left-8,left+LABEL_WIDTH+8)
-               if y < HEIGHT-52 or y >= HEIGHT-20 or x < left or x >= left+LABEL_WIDTH]
-    dark = sum(max(pixel(image,x,y)) <= 5 for x,y in padding)
-    glyphs = white_count(image,(left,HEIGHT-52,left+LABEL_WIDTH,HEIGHT-20))
-    return dark == len(padding) and glyphs >= 75
+    return (
+        counter_padding_matches(image, left, backing_top, SUMMARY_HEADER)
+        or counter_padding_matches(image, left, backing_top, (0, 0, 0), tolerance=5)
+    ) and white_count(image, (left, backing_top + 4, left + LABEL_WIDTH, backing_top + 36)) >= 75
+
+
+def has_non_final_counter(image):
+    return has_counter_at(image, PANEL_COUNTER_TOP) or has_counter_at(image, RETIRED_COUNTER_TOP)
 
 
 def summary_state_evidence(image, played, total, font_path):
@@ -260,11 +276,11 @@ def summary_state_evidence(image, played, total, font_path):
         return True, f"shared final shell, three result rows, Rounds: {played} | {total}, End of Game"
     bands = blue_strip_bands(image)
     non_final_limited = total > 0 and played < total
-    expected_strip = (350, 386)
+    expected_strip = PANEL_STRIP
     if bands != [expected_strip]:
         return False, f"score-strip bands={bands}, expected={[expected_strip]}"
 
-    # A finite non-final summary has only the external bottom-center counter.
+    # A finite non-final summary has only the score-panel footer counter.
     # Unlimited summaries have no round progress in either location.
     top_progress, _, _ = has_top_progress(image)
     expected_top_progress = total > 0 and not non_final_limited
@@ -278,17 +294,13 @@ def summary_state_evidence(image, played, total, font_path):
         strip_bounds = blue_strip_bounds(image, expected_strip)
         if strip_bounds is None:
             return False, "SCORE strip horizontal bounds unavailable"
-        progress_left = (WIDTH - LABEL_WIDTH) // 2
-        progress_right = progress_left + LABEL_WIDTH
-        # The actual opaque backing retains 8px horizontal / 4px vertical
-        # padding and a 16px full-client bottom inset, independent of the table.
-        padding = [(x,y) for y in range(HEIGHT-56,HEIGHT-16)
-                   for x in range(progress_left-8,progress_right+8)
-                   if y < HEIGHT-52 or y >= HEIGHT-20 or x < progress_left or x >= progress_right]
-        if any(max(pixel(image,x,y))>5 for x,y in padding):
-            return False,"bottom counter backing/padding is not opaque black at the exact inset"
+        progress_left = (sum(strip_bounds) - LABEL_WIDTH) // 2
+        if not counter_padding_matches(image, progress_left, PANEL_COUNTER_TOP, SUMMARY_HEADER):
+            return False, "counter backing/padding is not opaque score-header blue at the 12px panel inset"
+        if has_counter_at(image, RETIRED_COUNTER_TOP):
+            return False, "duplicate counter at the retired client-bottom placement"
         numeral_scores, full_scores, region = label_evidence(
-            image, font_path, progress_left, total
+            image, font_path, progress_left, PANEL_COUNTER_TOP + 4, total
         )
         winner = max(numeral_scores, key=numeral_scores.get)
         runner_up = max(
@@ -312,8 +324,8 @@ def summary_state_evidence(image, played, total, font_path):
                 f"exact Rounds: {played}|{total} full-label score="
                 f"{full_scores[played]:.4f}, scores={full_scores}, label-x={progress_left}"
             )
-    elif has_bottom_counter(image):
-        return False,"excluded unlimited summary retained the non-final bottom counter"
+    elif has_non_final_counter(image):
+        return False, "excluded unlimited summary retained the non-final counter"
 
     return True, f"complete expected summary semantic state; {label_diagnostic}"
 
@@ -326,7 +338,7 @@ def assert_included(root, font_path, label, played, frames=("summary-early.png",
     for frame in frames:
         image = pixels(os.path.join(root, label, frame))
         strip = only_blue_strip(image, f"{label}/{frame}")
-        if strip != (350, 386):
+        if strip != PANEL_STRIP:
             fail(f"{label}/{frame}: expected unobstructed score strip with no progress-row gap at rows 350..385, got {strip}")
         strip_bounds = blue_strip_bounds(image, strip)
         if strip_bounds is None:
@@ -337,8 +349,8 @@ def assert_included(root, font_path, label, played, frames=("summary-early.png",
         )
         if not semantic_match:
             fail(
-                f"{label}/{frame}: expected exact bottom-centered Rounds: {played}|5 label "
-                f"at x={progress_left}, 16px backing inset; "
+                f"{label}/{frame}: expected exact in-panel Rounds: {played}|5 label "
+                f"at x={progress_left}, 12px backing inset from panel bottom; "
                 f"semantic evidence: {semantic_diagnostic}"
             )
         if white_count(image, (550, 350, 730, 386)) < 250:
@@ -353,13 +365,13 @@ def assert_included(root, font_path, label, played, frames=("summary-early.png",
 def assert_excluded(root, label, relative_path, expect_top):
     image = pixels(os.path.join(root, relative_path))
     strip = only_blue_strip(image, label)
-    if strip != (350, 386):
+    if strip != PANEL_STRIP:
         fail(f"{label}: unchanged score strip expected at rows 350..385, got {strip}")
     shown, dark, glyphs = has_top_progress(image)
     if shown != expect_top:
         fail(f"{label}: top-center progress expectation failed (shown={shown}, dark={dark}, glyphs={glyphs})")
-    if has_bottom_counter(image):
-        fail(f"{label}: excluded summary retained the bottom counter")
+    if has_non_final_counter(image):
+        fail(f"{label}: excluded summary retained the non-final counter")
 
 
 def assert_first(root, font_path):
@@ -379,8 +391,8 @@ def assert_first(root, font_path):
             fail(f"{frame}: next-round top progress was not restored (dark={dark}, glyphs={glyphs})")
         if blue_strip_bands(image):
             fail(f"{frame}: round-summary panel remained on the next-round frame")
-        if has_bottom_counter(image):
-            fail(f"{frame}: non-final bottom counter remained on the next active round")
+        if has_non_final_counter(image):
+            fail(f"{frame}: non-final counter remained on the next active round")
 
 
 def main():

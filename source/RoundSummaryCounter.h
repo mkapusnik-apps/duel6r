@@ -6,14 +6,16 @@
 namespace Duel6 {
     class Renderer;
     class Font;
+    namespace RoundScoreTable { struct Layout; }
 
-    // Shared finite non-final counter, in complete-client bottom-left pixels.
+    // Shared finite non-final score panel footer.
     namespace RoundSummaryCounter {
         constexpr int TextHeight = 32, HorizontalPadding = 8, VerticalPadding = 4;
-        constexpr int Bottom = 16, Height = TextHeight + 2 * VerticalPadding, Clearance = 16;
-        constexpr int ClearTop = Bottom + Height + Clearance;
+        constexpr int BottomInset = 12, Height = TextHeight + 2 * VerticalPadding, Clearance = 12;
 
-        void render(Renderer &renderer, const Font &font, int clientWidth, const std::string &text);
+        int backingWidth(const Font &font, const std::string &text);
+        void render(Renderer &renderer, const Font &font, const RoundScoreTable::Layout &panel,
+                    const std::string &text);
     }
 }
 

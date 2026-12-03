@@ -22,6 +22,7 @@ namespace Duel6::NetworkRoundSummary {
 
     struct Layout : RoundScoreTable::Layout {
         int phaseY = 0, outcomeY = 0;
+        int rankingFocusBottom = 0, positionY = 0;
         std::vector<std::string> outcomeRows;
         std::size_t first = 0, count = 0, maximumFirst = 0;
     };
@@ -32,7 +33,7 @@ namespace Duel6::NetworkRoundSummary {
     Footer footer(int statusRows);
     Layout layout(const std::vector<Row> &rows, const std::string &outcome,
                   int clientWidth, int clientHeight, std::size_t requestedFirst = 0,
-                  int statusRows = 2);
+                  int statusRows = 2, int counterWidth = 0);
     std::string rowLabel(const Row &row, int availablePixels);
     std::string numericText(const Row &row, const Layout &layout);
     std::vector<RoundScoreTable::Row> visibleRows(const std::vector<Row> &rows, const Layout &layout);
