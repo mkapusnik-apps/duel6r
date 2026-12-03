@@ -3179,7 +3179,7 @@ D6R_TEST_CASE("Non-final Local counter fits below all twelve Team rows without a
     auto controls = PlayerControls::keyboardControls("Counter", f.application.input,
         SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_RCTRL, SDLK_RSHIFT, SDLK_RETURN);
     std::vector<Person> people;
-    people.reserve(8);
+    people.reserve(15);
     for (int i = 0; i < 8; ++i) people.emplace_back("Player " + std::to_string(i + 1), nullptr);
     std::vector<Game::PlayerDefinition> definitions;
     for (auto &person: people)
@@ -3230,6 +3230,18 @@ D6R_TEST_CASE("Non-final Local counter fits below all twelve Team rows without a
         }
         game.setPlayedRounds(12); f.application.gameSettings.setMaxRounds(99);
     }
+    // The full four-team ranking can be taller than a supported client. Its
+    // existing unscrolled allocation may overflow above, not clip the footer.
+    for (int i = 8; i < 15; ++i) {
+        people.emplace_back("Player " + std::to_string(i + 1), nullptr);
+        definitions.emplace_back(people.back(), PlayerSkinColors(Color::WHITE),
+                                 f.application.menu->defaultPlayerSounds, *controls);
+    }
+    f.video.screen = ScreenParameters(1280, 720, 24, 24, 0, false);
+    game.start(definitions, {"levels/duel_01.json"}, {}, mode);
+    game.setPlayedRounds(12);
+    f.recorder.quads.clear(); f.recorder.draws.clear(); local.roundOverSummary(true);
+    D6R_REQUIRE_EQ(16.0f, requireScoreCounter(f, "Rounds: 12|99").vertices[0].y);
 }
 
 D6R_TEST_CASE("Compact local final uses the actual interim frame strip and score glyph positions") {

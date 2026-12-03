@@ -117,8 +117,10 @@ namespace Duel6 {
         const std::string progress = showRoundProgress
                 ? std::string(Format("Rounds: {0}|{1}") << game.getPlayedRounds() << game.getSettings().getMaxRounds())
                 : std::string{};
+        // Keep the footer visible when the legacy Local ranking exceeds the viewport.
+        const auto minimumBottom = showRoundProgress ? std::optional<int>{0} : std::nullopt;
         const auto layout = T::layout(T::preferredWidth(ranking.getMaxLength()), bodyHeight,
-                screen.getClientWidth(), screen.getClientHeight(), 0, 0, T::OrdinaryColumns,
+                screen.getClientWidth(), screen.getClientHeight(), minimumBottom, 0, T::OrdinaryColumns,
                 showRoundProgress ? RoundSummaryCounter::backingWidth(font, progress) : 0);
         T::render(renderer, font, layout, rows);
         if (showRoundProgress) RoundSummaryCounter::render(renderer, font, layout, progress);

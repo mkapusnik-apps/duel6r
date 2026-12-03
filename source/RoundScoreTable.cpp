@@ -16,14 +16,14 @@ namespace Duel6::RoundScoreTable {
     }
 
     Layout layout(int tableWidth, int bodyHeight, int clientWidth, int clientHeight,
-                  int minimumBottom, int maximumTop, const Columns &columns, int minimumContentWidth) {
+                  std::optional<int> minimumBottom, int maximumTop, const Columns &columns, int minimumContentWidth) {
         namespace G = ScoreSummaryGeometry;
         const auto frame = G::centered(std::max({tableWidth, 200, minimumContentWidth}),
                                        bodyHeight, clientWidth, clientHeight);
         // Convert from the local table's top-left centering to client drawing coordinates.
         int bottom = clientHeight - frame.top - frame.height;
         if (maximumTop > 0) bottom = std::min(bottom, maximumTop - frame.height);
-        if (minimumBottom > 0) bottom = std::max(bottom, minimumBottom);
+        if (minimumBottom) bottom = std::max(bottom, *minimumBottom);
         const int top = bottom + frame.height;
         return {frame.left, bottom, frame.width, frame.height,
                 clientWidth / 2 - tableWidth / 2, tableWidth,

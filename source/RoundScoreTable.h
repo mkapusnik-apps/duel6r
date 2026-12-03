@@ -2,6 +2,7 @@
 #define DUEL6_ROUND_SCORE_TABLE_H
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 #include "Color.h"
@@ -33,7 +34,8 @@ namespace Duel6 {
         int numericWidth(const Columns &columns);
         int preferredWidth(int nameCharacters, const Columns &columns = OrdinaryColumns);
         Layout layout(int tableWidth, int bodyHeight, int clientWidth, int clientHeight,
-                      int minimumBottom = 0, int maximumTop = 0, const Columns &columns = OrdinaryColumns,
+                      std::optional<int> minimumBottom = std::nullopt, int maximumTop = 0,
+                      const Columns &columns = OrdinaryColumns,
                       int minimumContentWidth = 0);
         std::string headings(const Layout &layout);
         std::string numericText(const Values &values, const Columns &columns = OrdinaryColumns, bool bounded = false);

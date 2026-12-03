@@ -248,7 +248,6 @@ namespace Duel6::NetworkRoundSummary {
         int used = 0;
         result.maximumFirst = rows.size();
         while (result.maximumFirst > 0) {
-            const auto previous = result.maximumFirst - 1;
             const int added = T::TextHeight + (result.maximumFirst < rows.size()
                     && rows[result.maximumFirst].separatorBefore ? T::SeparatorHeight : 0);
             if (used + added > bodyBudget) break;
