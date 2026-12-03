@@ -14,35 +14,23 @@ Normal match completion enters from `NET-05`. An interrupted match enters `NET-0
 
 ## Required result content
 
-UX owns the common whole-screen appearance in [design.md](../design.md) and [NET-06](../design/screens/NET-06.md). A separate mandatory menu canvas or arena overlay is not a functional requirement. Every winner must remain readable with full display name, player identity, outcome scope, and departure state independently of live membership under `NET-RES-001`–`NET-RES-002`. Existing result navigation must expose supported 64 UTF-8-byte names without splitting characters.
+UX owns the common whole-screen appearance in [design.md](../design.md) and [NET-06](../design/screens/NET-06.md). The same score-only presentation applies when the completed screen is retained beneath a confirmation, reconnect, or terminal overlay.
 
 - Use the common final-screen presentation under `SUMMARY-VIEW-001`–`SUMMARY-VIEW-007`.
 - Show result state `Completed`.
-- Retain the match outcome as the configured final-round winner identity, winning team, or `No winner` in the existing scrollable result detail, separate from cumulative scores. Do not repeat it as a fixed `Match outcome` caption above the main score table.
-- Retain the last completed-round number and outcome in the corresponding round detail. Do not add a duplicate fixed `Last completed round` row; completed match and final-round outcomes remain the same authoritative value.
-- Show mode, applicable team count and Friendly fire, Assistance, Quick Liquid, Burnable Trees, level plan, round limit, nonzero match seed, and completed-round count.
-- Show one row for each completed round with round number, level identity, orientation, winner or `No winner`, and authoritative roster order.
-- Show each player identity, owner participant, display name, applicable team, applicable `Departed` state, rounds played, shots, hits, kills, deaths, assists, wins, penalties, survival time, damage, assisted damage, and total points.
-- Show per-round player values and cumulative match values.
-- Start with cumulative scores under the single `---SCORE---` strip, without an additional `SCORE` title or `Cumulative ranking` caption. Keep outcome and round detail distinguishable from that table.
-- Show team totals when the mode uses teams.
+- Show one cumulative scoreboard under the single `---SCORE---` strip and keep the final `Rounds: <completed> | <limit>` and `End of Game` footer. Do not show a separate `SCORE` title, `Cumulative ranking` caption, winner or outcome detail, match settings, per-round results, or supplemental cumulative player or team detail.
 - Keep exact `Session only` and `Not saved to local statistics or Elo` copy in the compact network supporting region outside the scrolling table.
 - Show host-only `Return to lobby` and `End session`; guests see a waiting status and `Leave`.
-- Keep `Session only`, `Completed`, and the no-persistence disclaimer visible while the user navigates result content. Outcome identities and last-round values must remain accessible through the existing result navigation; they need not occupy fixed rows.
-- Identify match settings, round results, and cumulative results as distinct content.
-- Let the result viewport scroll vertically when all sections do not fit.
-- Provide horizontal scrolling inside a table when all required columns do not fit.
-- Keep action controls visible while result content scrolls.
+- Keep status, the final footer, and role actions visible while the score table scrolls.
+- Allow existing navigation only on axes where the score table actually overflows. Do not show navigation controls, position feedback, a scrollbar, or an empty navigation row when the table fits. Keep complete scores and supported 64 UTF-8-byte display names accessible without splitting characters.
 
-### Score columns and supporting detail
+### Score columns
 
-The cumulative score table and each per-round player score table must show player display names and exactly `K`, `A`, `D`, `K/D`, and `PTS`, in that order, matching Local Play. These mean kills, assists, deaths, kills-to-deaths ratio, and points. Use Local Play's existing integer and two-decimal K/D display convention, including its truncation and zero-death case; this changes presentation, not authoritative values.
+The score table must show player display names and exactly `K`, `A`, `D`, `K/D`, and `PTS`, in that order, matching Local Play. These mean kills, assists, deaths, kills-to-deaths ratio, and points. Use Local Play's existing integer and two-decimal K/D display convention, including its truncation and zero-death case.
 
-Cumulative scores retain their completed-round scope; each per-round score table retains that round's values. Team score rows must show summed player K, A, D, and PTS, with K/D calculated from the team's total kills and deaths rather than summed player ratios. Preserve authoritative player/team ordering and membership.
+Cumulative scores retain their completed-round scope. Team score rows must show summed player K, A, D, and PTS, with K/D calculated from the team's total kills and deaths rather than summed player ratios. Preserve authoritative player/team ordering and membership.
 
-Rank, player identity, owner participant, team/departure metadata, rounds played, shots, hits, wins, penalties, survival time, damage, and assisted damage must remain readable in supporting result/round detail through the existing navigation, explicitly associated with the same player and cumulative or round scope. Preserve each field's authoritative scope; do not invent a per-round rank. They must not add columns or identity/owner strings to the compact name-and-score table. Keep applicable `Departed` text in that detail and preserve complete display-name/identity access for duplicate or long names. No required field above may be dropped from the result or made inaccessible.
-
-The same score-column selection and full supporting-field access apply when these tables appear in retained `NET-04-R` results, including interrupted results. This does not redesign the retained lobby, add controls or change result availability. Active-play Tab, live ranking, non-final summaries and the final-round delay retain their existing contracts; no completed rows or new metrics are introduced there.
+The complete authoritative result remains available in [retained `NET-04-R` results](network-lobby.md#representative-layout), not as additional NET-06 content. The match outcome remains the configured final-round outcome, including `No winner` where applicable. The scoreboard does not identify a winner from its ranking. Active-play Tab, live ranking, non-final summaries, and the final-round delay retain their existing contracts.
 
 ## Navigation and significant variants
 
@@ -50,7 +38,7 @@ The same score-column selection and full supporting-field access apply when thes
 - Host End session opens `End session for everyone?` Confirm sends the host to `NET-01`, guests to host-ended `NET-09`, and discards session results; Cancel returns to the summary.
 - Guest Leave opens `Leave session? Your players will be removed and you will return to Network.` Confirm enters guest `NET-01`; Cancel returns to the summary. A departed participant remains labeled `Departed` in retained result rows for participants still in session.
 - An unintentional guest disconnect receives the original host-clock 30-second reservation through `NET-07` and returns to the current summary on strictly-before-deadline success.
-- Final-summary removal never reevaluates or replaces the completed match outcome; it retains the result and labels affected rows `Departed`.
+- Final-summary removal never reevaluates or replaces the completed match outcome; the retained lobby result labels affected rows `Departed`.
 - Accepted intentional host End enters `NET-09` and discards the result; every unexpected host failure remains guest `NET-07` until terminal rejection or deadline expiry.
 - Starting a new match clears this result set; no result survives as local persistence.
 - The summary must not offer Save, Elo update, account upload, or local-statistics merge.
@@ -64,9 +52,8 @@ The same score-column selection and full supporting-field access apply when thes
 ## Truthful copy, disabled reasons, and input
 
 - `Session only` must remain visible without relying on tooltip or color.
-- `Completed` must remain visible as text. `No winner`, `Departed`, rank, team and each required outcome must remain readable as text in their applicable result or round detail, not inferred from color or cumulative position.
+- `Completed` must remain visible as text.
 - Column headings must identify every displayed result value.
-- Required rank, winner, team, and departure information must remain explicit in the applicable result detail; color or score-row position alone must not substitute for it.
 - The table must not imply that the highest cumulative rank is the match outcome.
 - Result content must not disclose an endpoint, credential, raw filesystem value, or peer-supplied diagnostic value.
 - Guests see `Waiting for host to return to lobby or end session`; disabled host actions must not appear enabled.
@@ -75,8 +62,8 @@ The same score-column selection and full supporting-field access apply when thes
 
 ## Acceptance
 
-`SUMMARY-VIEW-AC-001`–`SUMMARY-VIEW-AC-005` cover common appearance, result meaning, complete content, permissions, and persistence. `NET-RES-AC-001` retains complete departed and multiwinner coverage. Network round completion must retain its final delay before this screen; shared local appearance must not expose Return to lobby early. End session retains its existing availability during `NET-05`. Waiting players must not gain result rows before participation. A result with no winner must not acquire a winner from cumulative ranking.
+`SUMMARY-VIEW-AC-001`–`SUMMARY-VIEW-AC-005` cover common appearance, result meaning, complete score access, permissions, and persistence. `NET-RES-AC-001` covers complete departed and multiwinner detail in the retained lobby. Network round completion must retain its final delay before this screen; shared local appearance must not expose Return to lobby early. End session retains its existing availability during `NET-05`. Waiting players must not gain result rows before participation.
 
-For score-column parity, verify the exact Local Play columns and formatting, Team aggregates, unchanged cumulative/per-round scope, and complete access to every displaced field in both final and retained results.
+On a fitting completed result, verify the exact score columns and no details or navigation furniture. On a constrained result, verify access to all cumulative rows and full names and values through existing navigation, with feedback only for the overflowing axes. Verify that returning to the lobby preserves its full result detail and readiness reset.
 
 UX owns the coordinated representative coverage, including the [current SS-020 compact final capture](../design/screenshots/README.md#current-ss-020). Earlier visual artifacts do not establish acceptance of the common final-screen appearance.

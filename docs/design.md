@@ -336,9 +336,9 @@ NET-04 and NET-04-R use the bounded [host game-settings mapping](design/screens/
 
 ##### Shared final presentation
 
-This section owns finite final results in OVER-03 and NET-06, including Predator. The [OVER-02 round-end panel](screens/overlay-round-over.md#layout-and-hierarchy) is the appearance reference: a compact, content-sized centered scoreboard, not a table inside an additional large final window. Functional authority remains [SUMMARY-VIEW-001–007 and its acceptance criteria](screens/overlay-game-over.md#common-final-screen-contract), [NET-06](screens/network-summary.md), UI-GAME and SCO-022–023. The owning bindings and SVGs are [OVER-03](design/screens/OVER-03.md) and [NET-06](design/screens/NET-06.md). This section does not apply to between-round screens, active Tab or menus. Retained lobby results use the same score-column selection and supporting-field access under NET-06 without adopting final-screen geometry.
+This section owns finite final results in OVER-03 and NET-06, including Predator. The [OVER-02 round-end panel](screens/overlay-round-over.md#layout-and-hierarchy) is the appearance reference: a compact, content-sized centered scoreboard, not a table inside an additional large final window. Functional authority remains [SUMMARY-VIEW-001–007 and its acceptance criteria](screens/overlay-game-over.md#common-final-screen-contract), [NET-06](screens/network-summary.md), UI-GAME and SCO-022–023. The owning bindings and SVGs are [OVER-03](design/screens/OVER-03.md) and [NET-06](design/screens/NET-06.md). This section does not apply to between-round screens, active Tab, menus, or the [retained lobby result](screens/network-lobby.md#representative-layout).
 
-The score panel uses OVER-02's established padding, single heading strip, table rhythm, colors and separators over the retained final arena and dark-red curtain. Remove the large-window frame, top title bar and descriptive final-screen hierarchy. The minimum local additions to the scoreboard are the existing final counter and exact `End of Game` cue required by UI-GAME; neither adds a summary product or new action. Network result data, session-only communication and role actions remain available without restoring that chrome.
+The score panel uses OVER-02's established padding, single heading strip, table rhythm, colors and separators over the retained final arena and dark-red curtain. Omit the large-window frame, top title bar and descriptive final-screen hierarchy. Keep the final counter and exact `End of Game` cue required by UI-GAME. Network status and role actions remain separate from the scoreboard.
 
 - **UX-FINAL-001** Both final screens must use the complete final arena as their full-client background.
 - **UX-FINAL-002** Both final screens must use the same dark-red winner curtain behind all final-result content.
@@ -346,58 +346,58 @@ The score panel uses OVER-02's established padding, single heading strip, table 
 - **UX-FINAL-004** The main presentation must start directly with the compact score panel, without a surrounding window, top title bar or diagnostic-style scope/outcome/ranking hierarchy.
 - **UX-FINAL-005** The panel must size to the score content using OVER-02's padding and strip-to-panel relationship, with at least 16 px clearance from the client edges, including the strip overhang.
 - **UX-FINAL-006** A fitting panel must be centered horizontally and vertically on the client. It may move upward only to clear required network status and actions; overflow must use a bounded viewport, not restore a fixed-height large window.
-- **UX-FINAL-007** There must be exactly one centered `---SCORE---` strip and no separate `SCORE` title. Network detail traversal must not add another score strip per table.
+- **UX-FINAL-007** There must be exactly one centered `---SCORE---` strip and no separate `SCORE` title.
 - **UX-FINAL-008** The score caption, column headings, and score rows must retain the established 32 px text. Final footer labels follow the [round-status strip](#round-status-strip) text rules.
 - **UX-FINAL-009** Center the complete `Rounds: <completed> | <limit>` label in the left half of the [round-status strip](#round-status-strip).
 - **UX-FINAL-010** Use only the content-sized OVER-02 score-panel surfaces, the `---SCORE---` heading, and the round-status strip around the table; no extra full-window `summary-outer`/`summary-inner` frame, menu canvas or white card is permitted.
 - **UX-FINAL-011** Required network supporting text must use standard 16 px text, not a new title tier.
 - **UX-FINAL-012** Network results must keep `Completed`, `Session only`, and `Not saved to local statistics or Elo` visible in a compact region outside the scrolling table.
 - **UX-FINAL-013** Local results must not show `Local Play`, `Match outcome`, `Last completed round`, `Cumulative ranking`, persistence disclaimers or replacement descriptive captions.
-- **UX-FINAL-014** Network outcome identities must remain readable in result detail after the default cumulative table; the last completed round retains its number/outcome in round detail, without duplicate fixed outcome rows.
-- **UX-FINAL-015** Network multiwinner detail must retain complete identities, outcome scope and departure text through existing navigation. A short winner-count cue may identify that detail; it must not become another fixed outcome header.
-- **UX-FINAL-016** Network result, settings and round detail must remain distinguishable from cumulative scores by compact section/column headings inside the existing result viewport, without tabs or new navigation controls.
+- **UX-FINAL-014** NET-06 must not show match or final-round outcome details, including winner identities.
+- **UX-FINAL-015** The existing [retained lobby result](screens/network-lobby.md#representative-layout) remains the place for complete multiwinner identities, outcome scope, and departure text.
+- **UX-FINAL-016** NET-06 must not show match settings, per-round results, or supplemental cumulative detail.
 - **UX-FINAL-017** A cumulative leader must not receive champion, trophy, winner emphasis, or another cue that substitutes for the outcome.
-- **UX-FINAL-018** Cumulative score tables and equivalent network per-round player-statistics tables must use 32 px column headings, values and player/team rows with a 32 px row pitch. Outcome identities, settings, per-round descriptive detail and navigation feedback must retain standard 16 px text and their existing compact spacing.
+- **UX-FINAL-018** The cumulative score table must use 32 px column headings, values and player/team rows with a 32 px row pitch. Navigation feedback must retain standard 16 px text and its existing compact spacing.
 - **UX-FINAL-019** A final Team table must keep each team row adjacent to its nested player rows with an 8 px separator band containing a centered 2 px `team-group-separator` rule between teams only.
-- **UX-FINAL-020** The single score strip and current table's column headings must remain visible while its rows scroll; compact network detail may retain its own section heading, not another `---SCORE---`.
+- **UX-FINAL-020** The single score strip and the table's column headings must remain visible while its rows scroll.
 - **UX-FINAL-021** Result body overflow must remain inside its viewport without reducing body text size or obscuring the final counter, required network communication/actions or completion notice.
 - **UX-FINAL-022** Every required identity and value must remain accessible without splitting UTF-8 characters or substituting an ellipsis for the only complete value.
-- **UX-FINAL-023** The result viewport must show bounded position feedback and existing navigation affordances only for overflowing content/axes. A fitting local table must not reserve a navigation row or show disabled arrows.
+- **UX-FINAL-023** The result viewport must show bounded position feedback and existing navigation affordances only for overflowing axes. A fitting table must not reserve a navigation row or show disabled arrows or scrollbars.
 - **UX-FINAL-024** Only network results must allocate the existing 40 px role-action row outside the score panel, below the required status/persistence/waiting copy.
 - **UX-FINAL-025** Network actions must retain their grey raised buttons, captions, order and non-color focus keyline; moved pointer bounds must coincide with displayed controls.
 - **UX-FINAL-026** Local results must not reserve an empty network status/action row or add an exit button, instruction panel or confirmation.
 - **UX-FINAL-027** Center exact `End of Game` in the right half of the [round-status strip](#round-status-strip). It must remain distinct from all score rows and must not coexist with a next-round countdown.
 - **UX-FINAL-028** The round-status strip must stay inside the score panel's vertical bounds and outside the scroll viewport and its feedback. Keep the score panel, network supporting text, and network actions at least 16 px apart vertically.
-- **UX-FINAL-029** The same compact rules must support two through 15 local players, permitted network solo results, departed identities and two through four Team groups. Extra history must not force a short primary scoreboard to maximum height.
-- **UX-FINAL-030** Network result/round detail must retain actual `No winner` values. Local caption removal must not create a new winner cue or alter the underlying outcome.
+- **UX-FINAL-029** The same compact rules must support two through 15 local players, permitted network solo results, departed score rows, and two through four Team groups.
+- **UX-FINAL-030** A final scoreboard must not add a winner cue or alter the underlying outcome. The retained lobby result continues to show `No winner` when authoritative.
 - **UX-FINAL-031** Final scores must remain legible over the arena; no live ranking or event text may cross the panel, required supporting text, controls, counter or notice.
 - **UX-FINAL-032** Underlying gameplay indicators must not add duplicate final outcomes or another final counter.
 - **UX-FINAL-033** Network confirmations and reconnect or terminal panels must retain the actual compact result beneath them rather than restore the rejected large final window or retired menu shell.
-- **UX-FINAL-034** Local and network score tables must use the reference score-strip, row-surface, text-color and column treatment below. Supporting result tables must retain white text on the shared score surfaces. Rank must not determine a row's color or imply a winner.
+- **UX-FINAL-034** Local and network score tables must use the reference score-strip, row-surface, text-color and column treatment below. Rank must not determine a row's color or imply a winner.
 
-**Compact geometry.** Use client pixels, not menu scaling. Keep OVER-02's score-column measurement, 16 px side padding and existing heading-to-table spacing. Widen the panel and both strips only when needed to fit the complete footer labels; do not widen the score columns for the footer. Do not add the former 40 px title bar, 88 px section/header allocation, a `Player / team` caption absent from the interim table, or a minimum full-window width/height. Numeric headings, formatting and values retain the actual interim convention. Network supporting detail must not set the primary width.
+**Compact geometry.** Use client pixels, not menu scaling. Keep OVER-02's score-column measurement, 16 px side padding and existing heading-to-table spacing. Widen the panel and both strips only when needed to fit the complete footer labels; do not widen the score columns for the footer. Do not add the former 40 px title bar, 88 px section/header allocation, a `Player / team` caption absent from the interim table, or a minimum full-window width/height. Numeric headings, formatting and values retain the actual interim convention.
 
-Clamp oversized panels to the 16 px client margins and actual network status and actions, if present. Reserve the strip before allocating the body so only the body yields space. Retain the existing horizontal/vertical navigation, sticky column headings and bounded feedback above the strip. A network panel's initial height follows its cumulative score rows, not the total height of settings/history below them; the same viewport exposes those details through existing navigation. A fitting primary table must not become a tall window merely because network history exists. There is no mobile reflow, new tab, expansion control or new result-navigation binding.
+Clamp oversized panels to the 16 px client margins and actual network status and actions, if present. Reserve the strip before allocating the body so only the body yields space. Retain existing navigation and sticky column headings, with bounded feedback above the strip only on overflowing axes. There is no mobile reflow, new tab, expansion control or new result-navigation binding.
 
 **Network-only final regions.** Center the existing action group 16 px above the client bottom. Keep the actual required 16 px status/persistence/waiting lines above that group with 16 px separation. Host keeps `Return to lobby` then `End session`; Guest keeps `Leave` and exact `Waiting for host to return to lobby or end session`. Local Play allocates neither those lines nor an empty action row.
 
 **Table content.** Preserve values, ranking and mode/team semantics. Keep white 32 px column headings, yellow player statistics and `|` separators, blue non-Team rows, named team-color rows with black text, subdued nested player surfaces and the established Team bands. Local identities keep their existing living/dead colors. Retained network identities remain neutral white; never infer life state from rank, winner membership, departure or a live roster.
 
-The default table is cumulative scores with no extra scope caption. Network score-column selection, meanings, formatting and Team totals follow [NET-06's score-column contract](screens/network-summary.md#score-columns-and-supporting-detail). Its first column shows display names or Team names without a heading, as in Local Play; do not append player IDs, owners or rank to those names. Network result identities and supporting player fields follow through the existing continuous result body, with settings and round detail; last-round outcomes remain readable in that round's detail. Required identity, owner, rank, Departed, statistics, seed, settings and round fields remain available without destructive shortening or new controls. Associate supporting values explicitly with their player and scope at 16 px, outside the name-and-score tables. Per-round score tables retain 32 px rows and the same compact columns without repeating the main score strip. Local Play acquires no network-only detail. Retained lobby changes are limited to these score columns and supporting-field placement inside its existing result body; preserve its layout, outcome labels and authoritative data/order.
+The table shows cumulative scores with no extra scope caption. Network score columns, formatting, and Team totals follow the [NET-06 score-column contract](screens/network-summary.md#score-columns). Its first column shows display names or Team names without a heading, as in Local Play; do not append player IDs, owners, or rank. Network outcome identities, settings, per-round results, and supporting metadata remain in the [retained lobby result](screens/network-lobby.md#representative-layout), not in the final score panel.
 
-Acceptance: a short local final must visibly match the actual interim panel's content-sized geometry and score vocabulary, differing only in required final cues and actual data. The network final must apply that same compact treatment with only required network additions. Check one score strip, removed captions, fitting centering, Team/overflow bounds, relocated counter/actions and complete access to network details. Preserve outcome/value/persistence checks through consuming-path assessment; the focused matrix does not require another twelve-round or nonleader-winner acquisition merely to remove the surrounding chrome.
+Acceptance: a short final must show the compact content-sized table and final strip, without an empty navigation row. The network final keeps its required external text and actions. Verify overflow only for the remaining score rows and columns, and preserve full retained-lobby detail access.
 
 ##### NET-06 — Completed summary presentation
 
 Functional authority: [NET-06](screens/network-summary.md), including NET-AC-010, NET-AC-011, and NET-AC-014–018. Structural authority: [NET-06 SVG](design/wireframes/NET-06/NET-06.svg). [Shared final presentation](#shared-final-presentation) owns the common shell; the older legacy diagram is historical for its superseded shell allocation.
 
 - **UX-NET-06-001** NET-06 must use the shared compact arena-backed scoreboard without the large final window, menu canvas or banner.
-- **UX-NET-06-002** NET-06 must keep required result-state/persistence copy visible but must not restore fixed match/last-round outcome rows above the main score table.
-- **UX-NET-06-003** NET-06 must keep complete outcome identities and all required result sections accessible in the existing continuous result body after the primary cumulative table.
-- **UX-NET-06-004** NET-06 must retain supported horizontal and vertical navigation, sticky table headings, and row/column position feedback.
+- **UX-NET-06-002** NET-06 must keep required result-state and persistence copy visible outside the score panel.
+- **UX-NET-06-003** The result body must contain only the cumulative score table under UX-FINAL-014–016.
+- **UX-NET-06-004** NET-06 must retain existing navigation and associated position feedback only for axes where the score table actually overflows. Keep table headings visible during navigation.
 - **UX-NET-06-005** NET-06 must keep its bounded result viewport clear of actual network status/actions, final counter and completion cue.
 - **UX-NET-06-006** The host footer must retain Return to lobby before End session, while the guest presentation retains waiting status and Leave.
-- **UX-NET-06-007** Outcome detail must retain complete scrollable identities at standard text size, including multiwinner/departed cases, without fixed diagnostic-style headers or winner emphasis on ranking rows.
+- **UX-NET-06-007** Complete outcome detail remains accessible in the [retained lobby](screens/network-lobby.md#representative-layout), not in NET-06.
 
 Confirmation uses NET-05-C's shared panel treatment without changing consequence copy, focus order, arming, permissions, or destinations. Dedicated context does not add endpoint or service-type result columns.
 
@@ -456,7 +456,7 @@ Acceptance: an accepted intentional host End notice must produce the representat
 - Trusted diagnostics must not include an invalid path or raw payload.
 - `NET-06` must show the exact label `Session only` near the summary heading or result table.
 - `NET-06` must show result state `Completed`.
-- `NET-06` must keep match outcome and last completed-round outcome readable in result/round detail under the compact final contract, not duplicate them as fixed main-screen captions. Retained NET-04 labeling is unchanged.
+- Match outcome and last completed-round outcome must remain readable in the retained `NET-04` result, not in `NET-06`.
 - A completed match outcome must equal the configured final-round outcome.
 - A retained `NET-04` result must show result state `Completed` or `Interrupted`.
 - An interrupted match outcome must show the exact value `No winner` in `NET-04`.
@@ -676,7 +676,7 @@ Acceptance: an accepted intentional host End notice must produce the representat
 - Starting, cancelling, failure, Retry eligibility, and cleanup status must remain available as persistent text.
 - A disabled Retry control must show a persistent textual reason and preserve its baseline focus behavior.
 - Unsupported actions must not appear enabled; retained NET-05-S position information must follow its explicit non-actionable treatment.
-- Required network phase/timing, result state, and result-specific no-persistence status must remain visible as text. NET-06 outcome and no-winner values remain readable in result/round detail rather than fixed main-screen captions; this does not add local outcome labels or change retained NET-04 labeling.
+- Required network phase/timing, result state, and result-specific no-persistence status must remain visible as text. Outcome and `No winner` values remain readable in the retained `NET-04` result.
 - Result tables must use text headings for ranking criteria and values.
 - Result tables must not rely only on row order or color to communicate rank, team, winner, or departed state.
 - Result tables must not use rank or row emphasis to imply a match champion.
