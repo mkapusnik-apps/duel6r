@@ -4277,9 +4277,10 @@ D6R_TEST_CASE("Non-final score table supersedes retained Tab and keeps fixed foo
             D6R_REQUIRE_EQ(0, f.menu.rankingScroll);
             D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty() && f.menu.runtime.pendingGuestCommands.empty());
         }
-        // The final-round delay intentionally keeps the former compact surface.
+        // The final-round delay keeps its legacy dialog, not the retained Tab overlay.
         state.currentRoundNumber = 2; f.draw();
-        D6R_REQUIRE(f.text(tabTitle));
+        D6R_REQUIRE(!f.text(tabTitle));
+        D6R_REQUIRE(f.menu.scoreOverlay);
         D6R_REQUIRE(!f.text(" K    A   D  K/D  PTS  "));
         state.phase = R::Phase::ActiveRound; f.draw();
         D6R_REQUIRE(f.text(tabTitle));
@@ -4296,12 +4297,28 @@ D6R_TEST_CASE("Network final delay keeps only the session action and legacy rank
     namespace R = Network::Replication;
     using Journey = Client::NetworkJourney;
     using Confirmation = NetworkMenu::Confirmation;
+    constexpr auto tabTitle = "AUTHORITATIVE SCORE • SESSION ONLY";
+    const auto &k6 = f.service.getControlsManager().get(5);
+    D6R_REQUIRE_EQ("K6: /879", k6.getDescription());
+    const auto &shoot = dynamic_cast<const KeyboardButton &>(k6.getShoot());
+    D6R_REQUIRE_EQ(SDLK_PAGEDOWN, shoot.getKeyCode());
+    const auto pageDown = [&](bool down) {
+        SDL_Event event{};
+        event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+        event.key.keysym.sym = SDLK_PAGEDOWN;
+        D6R_REQUIRE_EQ(1, SDL_PushEvent(&event));
+        f.application.processEvents(menu);
+        D6R_REQUIRE_EQ(down, shoot.isPressed());
+        menu.update(0);
+    };
     const auto noAction = [&] {
         D6R_REQUIRE(menu.confirmation == Confirmation::None);
         D6R_REQUIRE(menu.runtime.pendingHostCommands.empty() && menu.runtime.pendingGuestCommands.empty());
     };
     for (bool host : {true, false}) {
         f.lobby(host);
+        menu.localPlayers.front().controls = &k6;
+        menu.runtime.players = menu.localPlayers;
         auto &snap = menu.runtime.current;
         snap.publicSession = true; // Observe attempted host commands without starting a service.
         snap.journey = Journey::Match;
@@ -4313,6 +4330,9 @@ D6R_TEST_CASE("Network final delay keeps only the session action and legacy rank
         state.round->outcome.noWinner = true;
         state.score.winner.noWinner = true;
         menu.update(0);
+        f.key(SDLK_TAB);
+        f.draw();
+        D6R_REQUIRE(f.text(tabTitle) && menu.scoreOverlay);
         controller.setButton(SDL_CONTROLLER_BUTTON_A, true);
         menu.update(0);
         state.phase = R::Phase::RoundSummary;
@@ -4334,6 +4354,7 @@ D6R_TEST_CASE("Network final delay keeps only the session action and legacy rank
             state.roundEndCountdown = sample.first;
             f.draw();
             D6R_REQUIRE(f.text(sample.second) && f.text("Round outcome: No winner") && f.text("Rounds: 2|2"));
+            D6R_REQUIRE(!f.text(tabTitle) && menu.scoreOverlay);
             D6R_REQUIRE(f.text(host ? "End session" : "Leave session"));
             D6R_REQUIRE(!f.text("Advance round") && !f.text("End of Game") && !f.text("Return to lobby"));
             D6R_REQUIRE_EQ(16.0f, reviewTextQuad(f, "---SCORE---").vertices[2].y
@@ -4382,6 +4403,26 @@ D6R_TEST_CASE("Network final delay keeps only the session action and legacy rank
             if (index != 0) state.score.winner.winnerPlayerIds.push_back(player.playerId);
         }
         state.round->outcome = state.score.winner;
+        for (const auto &sample : {std::pair{301u, "World active • 1s"},
+                                   std::pair{300u, "Round frozen • Final results in 5s"}}) {
+            state.roundEndCountdown = sample.first;
+            menu.rankingScroll = 0;
+            f.draw();
+            D6R_REQUIRE(f.text(sample.second) && !f.text(tabTitle) && menu.scoreOverlay);
+            D6R_REQUIRE_EQ(0, menu.focus); // The session action owns focus, not the ranking.
+            pageDown(true);
+            D6R_REQUIRE_EQ(1, menu.rankingScroll);
+            noAction();
+            menu.update(0); // Holding K6 Shoot must not acquire a second meaning.
+            noAction();
+            pageDown(false);
+            pageDown(true);
+            D6R_REQUIRE_EQ(2, menu.rankingScroll);
+            noAction();
+            pageDown(false);
+            menu.mouseWheelEvent(MouseWheelEvent(300, 180, 0, 1));
+            D6R_REQUIRE_EQ(1, menu.rankingScroll);
+        }
         menu.rankingScroll = 0;
         controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
         D6R_REQUIRE_EQ(1, menu.focus);
@@ -4429,6 +4470,43 @@ D6R_TEST_CASE("Network final delay keeps only the session action and legacy rank
             menu.runtime.pendingGuestCommands.clear();
         }
     }
+}
+
+D6R_TEST_CASE("Network final delay drops activation resolved before completed results arrive") {
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    namespace R = Network::Replication;
+    using Journey = Client::NetworkJourney;
+    f.lobby();
+    menu.runtime.current.publicSession = true;
+    auto state = *menu.runtime.current.canonical;
+    state.phase = R::Phase::RoundSummary;
+    state.currentRoundNumber = state.settings.roundLimit = 1;
+    state.roundEndCountdown = 1;
+    menu.runtime.applyCanonical(state);
+    menu.update(0);
+    const auto delay = menu.runtime.snapshot();
+    D6R_REQUIRE(delay.journey == Journey::Match);
+
+    state.phase = R::Phase::FinalSummary;
+    state.completedRounds = 1;
+    state.roundEndCountdown = 0;
+    menu.runtime.applyCanonical(state);
+    D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Summary);
+    f.key(SDLK_RETURN); // Completed snapshot arrived, but the Match focus has not been reset yet.
+    D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
+    menu.update(0);
+
+    // Interleave completion after hit/focus resolution, before dispatch. Both
+    // the old End hit and the old keyboard/controller edge used slot 0.
+    D6R_REQUIRE_EQ(0, menu.focus);
+    menu.activate(SDLK_UNKNOWN, &delay);
+    D6R_REQUIRE(menu.confirmation == NetworkMenu::Confirmation::None);
+    D6R_REQUIRE(menu.runtime.pendingHostCommands.empty() && menu.runtime.pendingGuestCommands.empty());
+    f.key(SDLK_RETURN); // A fresh action in the completed view still returns to lobby.
+    D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingGuestCommands.size());
+    D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::ReturnToLobby),
+                   menu.runtime.pendingGuestCommands.front());
 }
 
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {
