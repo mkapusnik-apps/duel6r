@@ -237,12 +237,15 @@ class ScoreClosureTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError,"expected 4 score group headers"):
                     images.assert_score_overlay(frame,kind,15,4)
 
-    def test_missing_short_thick_and_extra_separator_rules_still_fail(self):
-        for kind in ("missing","short","thick","extra"):
+    def test_missing_misaligned_short_thick_and_extra_separator_rules_still_fail(self):
+        for kind in ("missing","misaligned","short","thick","extra"):
             with self.subTest(kind=kind), observed_subcase(kind=kind):
                 frame, left, width, headers, rules = self.uneven_four_team_frame()
                 if kind=="missing":
                     self.paint_box(frame,left,rules[1],width,2,(210,40,210))
+                elif kind=="misaligned":
+                    self.paint_box(frame,left,rules[1]-3,width,8,(0,0,255))
+                    self.paint_box(frame,left,rules[1]-1,width,2,(200,200,200))
                 elif kind=="short":
                     self.paint_box(frame,left,rules[1],width//2,2,(210,40,210))
                 elif kind=="thick":
@@ -251,6 +254,19 @@ class ScoreClosureTests(unittest.TestCase):
                     self.paint_box(frame,left,headers[0][0]+64,width,2,(200,200,200))
                 with self.assertRaisesRegex(AssertionError,"separator"):
                     images.assert_score_overlay(frame,kind,15,4)
+
+    def test_panel_tinted_scenery_does_not_extend_or_replace_separator(self):
+        frame, left, width, _, rules = self.uneven_four_team_frame()
+        top = rules[1]
+        # A bright arena edge continues past the table. The genuine rule
+        # changes the pixels only across the score table on the next two rows.
+        self.paint_box(frame, left - 1, top - 2, width + 2, 4, (175, 175, 255))
+        self.paint_box(frame, left, top, width, 2, (230, 230, 254))
+        groups, _, _ = images.assert_score_overlay(frame, "scenery-before-rule", 15, 4)
+        self.assertEqual(["Bravo", "Alpha", "Delta", "Charlie"], groups)
+        self.paint_box(frame, left, top, width, 2, (175, 175, 255))
+        with self.assertRaisesRegex(AssertionError, "separator"):
+            images.assert_score_overlay(frame, "scenery-without-rule", 15, 4)
 
     def test_heading_scenery_is_not_an_inter_team_separator(self):
         for ink_offset in (-1, 0, 1):
