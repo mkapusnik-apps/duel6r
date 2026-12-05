@@ -20,7 +20,7 @@ This section is the authoritative source for `SUMMARY-VIEW` requirements. UX own
 - **SUMMARY-VIEW-006** The screen must offer only the actions permitted by the local or network journey.
 - **SUMMARY-VIEW-007** Opening, drawing, navigating, or closing the screen must not duplicate a score award, outcome, or required persistence operation.
 
-Common appearance covers arena/curtain context, the content-sized score panel, score typography, final counter and completion cue. Show `Rounds: <completed> | <limit>` and exact `End of Game` without a next-round countdown. Keep the completion cue legible and visually separate from the score table. Required network information and actions may occupy additional compact regions; Local Play must not reserve empty copies of them. UX owns placement, overflow and focus. Appearance reuse does not require Local Play to acquire network-only history, identities, seed data, connection status, or participant actions.
+Common appearance covers arena/curtain context, the content-sized score panel, score typography, final counter and completion cue. Show the completed-round count and exact `End of Game` without a next-round countdown. Keep the completion cue legible and visually separate from the score table. Required network information and actions may occupy additional compact regions; Local Play must not reserve empty copies of them. UX owns placement, overflow and focus. Appearance reuse does not require Local Play to acquire network-only history, identities, seed data, connection status, or participant actions.
 
 ## Local content and actions
 

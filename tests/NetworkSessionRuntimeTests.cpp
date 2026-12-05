@@ -3686,20 +3686,24 @@ D6R_TEST_CASE("Local resumed round status fits full console limits without scali
     }
 
     endRound(maxRounds - 1, maxRounds);
-    draw(850);
-    D6R_REQUIRE_EQ((std::vector<std::pair<float, float>>(2, {16, 834})), scoreStrips());
-    const auto &rounds = reviewTextQuad(f, "Rounds: 2147483647 | 2147483647");
-    const auto &completion = reviewTextQuad(f, "End of Game");
-    D6R_REQUIRE_EQ(25.0f, rounds.vertices[2].y - rounds.vertices[0].y);
-    D6R_REQUIRE_EQ(387.5f, rounds.vertices[2].x - rounds.vertices[0].x);
-    D6R_REQUIRE(std::abs(rounds.vertices[0].x + rounds.vertices[2].x - 441) <= 1);
-    D6R_REQUIRE(rounds.vertices[0].x >= 24 && rounds.vertices[2].x <= 417);
-    D6R_REQUIRE_EQ(Color::WHITE, rounds.material.getColor());
-    D6R_REQUIRE_EQ(32.0f, completion.vertices[2].y - completion.vertices[0].y);
-    D6R_REQUIRE(std::abs(completion.vertices[0].x + completion.vertices[2].x - 1259) <= 1);
-    D6R_REQUIRE(std::abs(rounds.vertices[0].y + rounds.vertices[2].y -
-                         completion.vertices[0].y - completion.vertices[2].y) <= 1);
-    D6R_REQUIRE(!f.text("Next in 6s"));
+    // The full count fits at the supported minimum; force the same fallback with a narrower client.
+    for (const auto &[width, height, left, right]: {std::tuple{850, 32, 121, 729}, std::tuple{600, 29, 16, 584}}) {
+        draw(width);
+        D6R_REQUIRE_EQ((std::vector<std::pair<float, float>>(2, {left, right})), scoreStrips());
+        const auto &rounds = reviewTextQuad(f, "Rounds: 2147483647");
+        const auto &completion = reviewTextQuad(f, "End of Game");
+        const int midpoint = (left + right) / 2;
+        D6R_REQUIRE_EQ(float(height), rounds.vertices[2].y - rounds.vertices[0].y);
+        D6R_REQUIRE_EQ(float(18 * height) / 2, rounds.vertices[2].x - rounds.vertices[0].x);
+        D6R_REQUIRE(std::abs(rounds.vertices[0].x + rounds.vertices[2].x - (left + midpoint)) <= 1);
+        D6R_REQUIRE(rounds.vertices[0].x >= left + 8 && rounds.vertices[2].x <= midpoint - 8);
+        D6R_REQUIRE_EQ(Color::WHITE, rounds.material.getColor());
+        D6R_REQUIRE_EQ(32.0f, completion.vertices[2].y - completion.vertices[0].y);
+        D6R_REQUIRE(std::abs(completion.vertices[0].x + completion.vertices[2].x - (midpoint + right)) <= 1);
+        D6R_REQUIRE(std::abs(rounds.vertices[0].y + rounds.vertices[2].y -
+                             completion.vertices[0].y - completion.vertices[2].y) <= 1);
+        D6R_REQUIRE(!f.text("Next in 6s"));
+    }
 
     for (const auto limit: {0, -1}) {
         endRound(0, limit);
@@ -4220,7 +4224,8 @@ D6R_TEST_CASE("UX-NET round progress uses current authoritative round during act
     auto &menu = f.menu;
     struct Case { unsigned current, completed, limit, countdown; const char *next; };
     for (const auto &test: {Case{1,0,2,360,"Next in 6s"},Case{1,0,2,300,"Next in 5s"},Case{2,1,3,241,"Next in 5s"},
-                           Case{2,1,3,60,"Next in 1s"},Case{2,1,3,0,"Next in 1s"},Case{2,1,2,1,""}}) {
+                           Case{2,1,3,60,"Next in 1s"},Case{2,1,3,0,"Next in 1s"},Case{2,1,2,1,""},
+                           Case{9,8,10,240,"Next in 4s"}}) {
         auto state = canonical(91,Network::Replication::Phase::RoundSummary);
         state.currentRoundNumber = test.current; state.completedRounds = test.completed;
         state.settings.roundLimit = test.limit; state.roundEndCountdown = test.countdown;
@@ -4276,7 +4281,7 @@ D6R_TEST_CASE("UX-NET round progress uses current authoritative round during act
         menu.scoreOverlay = phase == Network::Replication::Phase::ActiveRound;
         f.draw();
         if (phase == Network::Replication::Phase::FinalSummary) {
-            D6R_REQUIRE(f.text("Rounds: 1 | 1"));
+            D6R_REQUIRE(f.text("Rounds: 1"));
             D6R_REQUIRE(f.text("End of Game") && f.text("Retained"));
             D6R_REQUIRE(!f.text("No winner") && !f.text("ROUND 1") && !f.text("ROUND 2"));
             menu.mouseWheelEvent(MouseWheelEvent(200, 300, 0, -1));
@@ -7843,7 +7848,7 @@ D6R_TEST_CASE("Fitting NET-06 Host and Guest show only cumulative scores and ret
         for (const auto &[y, row]: table) cells.push_back(row);
         D6R_REQUIRE_EQ((std::vector<std::vector<std::string>>{{"K", "A", "D", "K/D", "PTS"},
                 {"Ada", "4", "0", "0", " 4.00", "4"}, {"Bea", "2", "2", "4", " 0.50", "4"}}), cells);
-        std::set<std::string> expected{"---SCORE---", "Rounds: 2 | 2", "End of Game",
+        std::set<std::string> expected{"---SCORE---", "Rounds: 2", "End of Game",
                 "Completed / Session only", "Not saved to local statistics or Elo"};
         if (host) expected.insert({"Return to lobby", "End session"});
         else expected.insert({"Leave", "Waiting for host to return to lobby or end session"});
@@ -7951,7 +7956,7 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
         D6R_REQUIRE_EQ(initial.layout.status.y, p.layout.status.y);
         D6R_REQUIRE_EQ(leave.y, p.actions.front().bounds.y);
         D6R_REQUIRE_EQ(F::Action::Leave, *F::hitAction(p, leave.x + 5, leave.y + 5));
-        const std::set<std::string> fixed{"---SCORE---", "Rounds: 1 | 1", "End of Game", "Completed / Session only",
+        const std::set<std::string> fixed{"---SCORE---", "Rounds: 1", "End of Game", "Completed / Session only",
                 "Not saved to local statistics or Elo", "Waiting for host to return to lobby or end session", "Leave"};
         std::set<std::string> visible;
         Rows rows;

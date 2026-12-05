@@ -11,7 +11,8 @@ namespace {
     Model ordinary(Scope scope = Scope::Local) {
         Model result;
         result.scope = scope;
-        result.completedRounds = result.roundLimit = 123;
+        result.completedRounds = 123;
+        result.roundLimit = 456;
         result.cumulative.columns = {{""}, {"K", true}, {"A", true}, {"D", true},
                                      {"K/D", true}, {"PTS", true}};
         result.cumulative.rows = {{{"1 Cumulative leader", "14", "2", "3", "4.67", "19"}},
@@ -75,7 +76,10 @@ D6R_TEST_CASE("Compact finals have one score heading and a distinct split round-
             D6R_REQUIRE_EQ(p->layout.panel.x - 5, p->layout.title.x);
             D6R_REQUIRE_EQ(p->layout.panel.width + 10, p->layout.title.width);
             D6R_REQUIRE_EQ(36, p->layout.title.height);
-            const auto &counter = findText(*p, "Rounds: 123 | 123");
+            const auto &counter = findText(*p, "Rounds: 123");
+            D6R_REQUIRE_EQ(1, std::count_if(p->commands.begin(), p->commands.end(), [](const auto &c) {
+                return c.text.find("Rounds: ") == 0;
+            }));
             const auto &completion = findText(*p, "End of Game");
             const auto &strip = p->layout.roundStatus;
             D6R_REQUIRE_EQ(p->layout.title.x, strip.x);
@@ -393,30 +397,30 @@ D6R_TEST_CASE("Fitting compact local table has actual interim width no navigatio
     D6R_REQUIRE_EQ(plan.layout.panel.y + 96, findText(plan, "Ada").bounds.y);
     D6R_REQUIRE_EQ(32, findText(plan, "Bea").bounds.y - findText(plan, "Ada").bounds.y);
     model.completedRounds = model.roundLimit = 9999;
-    const auto wider = compose(model, 1280, 900);
-    D6R_REQUIRE_EQ(630, wider.layout.panel.width);
-    D6R_REQUIRE_EQ(640, wider.layout.roundStatus.width);
-    sameRect(plan.layout.body, wider.layout.body);
-    D6R_REQUIRE_EQ(findText(plan, "PTS").bounds.x, findText(wider, "PTS").bounds.x);
-    D6R_REQUIRE_EQ(304, findText(wider, "Rounds: 9999 | 9999").bounds.width);
-    const auto typicalMinimum = compose(model, 850, 700);
+    const auto multiDigit = compose(model, 1280, 900);
+    sameRect(plan.layout.panel, multiDigit.layout.panel);
+    sameRect(plan.layout.roundStatus, multiDigit.layout.roundStatus);
+    D6R_REQUIRE_EQ(192, findText(multiDigit, "Rounds: 9999").bounds.width);
+    const auto constrained = compose(model, 600, 700);
     model.completedRounds = model.roundLimit = 2147483647;
-    const auto limited = compose(model, 850, 700);
-    sameRect(typicalMinimum.layout.body, limited.layout.body);
-    sameRect(findText(typicalMinimum, "PTS").bounds, findText(limited, "PTS").bounds);
-    sameRect(findText(typicalMinimum, "Ada").bounds, findText(limited, "Ada").bounds);
+    const auto limited = compose(model, 600, 700);
+    sameRect(constrained.layout.body, limited.layout.body);
+    sameRect(findText(constrained, "PTS").bounds, findText(limited, "PTS").bounds);
+    sameRect(findText(constrained, "Ada").bounds, findText(limited, "Ada").bounds);
     D6R_REQUIRE_EQ(16, limited.layout.title.x);
-    D6R_REQUIRE_EQ(818, limited.layout.title.width);
+    D6R_REQUIRE_EQ(568, limited.layout.title.width);
     D6R_REQUIRE_EQ(limited.layout.title.x, limited.layout.roundStatus.x);
     D6R_REQUIRE_EQ(limited.layout.title.width, limited.layout.roundStatus.width);
     D6R_REQUIRE_EQ(36, limited.layout.roundStatus.height);
     D6R_REQUIRE_EQ(12, limited.layout.panel.y + limited.layout.panel.height -
                        limited.layout.roundStatus.y - limited.layout.roundStatus.height);
-    D6R_REQUIRE_EQ(25, findText(limited, "Rounds: 2147483647 | 2147483647").size);
+    D6R_REQUIRE_EQ(29, findText(limited, "Rounds: 2147483647").size);
     D6R_REQUIRE_EQ(32, findText(limited, "End of Game").size);
     const auto roomy = compose(model, 1280, 900);
-    D6R_REQUIRE_EQ(1024, roomy.layout.roundStatus.width);
-    D6R_REQUIRE_EQ(32, findText(roomy, "Rounds: 2147483647 | 2147483647").size);
+    D6R_REQUIRE_EQ(608, roomy.layout.roundStatus.width);
+    D6R_REQUIRE_EQ(32, findText(roomy, "Rounds: 2147483647").size);
+    sameRect(plan.layout.body, roomy.layout.body);
+    sameRect(findText(plan, "PTS").bounds, findText(roomy, "PTS").bounds);
     D6R_REQUIRE_EQ(64, findText(plan, "A").bounds.x - findText(plan, "K").bounds.x - 16);
     // Captions are not stripped from real data by a text-based filter.
     model.cumulative.rows.front().cells[0] = "Match outcome";

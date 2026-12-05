@@ -8,7 +8,7 @@ Local content retains the available cumulative K, A, D, K/D and PTS values and T
 
 ## Approved local result navigation
 
-Final counter values, completion timing, local result fields, established outcomes, ranking and persistence stay unchanged. Caption removal is not outcome removal or winner inference. Local Play has no network status/action allocation, exit button, replacement outcome panel or guidance copy. Overflow feedback appears only when needed.
+The completed-round count, completion timing, local result fields, established outcomes, ranking and persistence stay unchanged. Caption removal is not outcome removal or winner inference. Local Play has no network status/action allocation, exit button, replacement outcome panel or guidance copy. Overflow feedback appears only when needed.
 
 The approved [local completed-result navigation contract](../../screens/overlay-game-over.md#local-completed-result-navigation), SUMMARY-LOCAL-NAV-001–005, supplies the input binding for UX-FINAL-020–026. SUMMARY-VIEW-AC-006–007 own overflow access and input-isolation acceptance. The functional decision is closed; specification and coverage are ready for implementation.
 

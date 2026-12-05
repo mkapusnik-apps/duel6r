@@ -237,12 +237,15 @@ class ScoreClosureTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError,"expected 4 score group headers"):
                     images.assert_score_overlay(frame,kind,15,4)
 
-    def test_missing_short_thick_and_extra_separator_rules_still_fail(self):
-        for kind in ("missing","short","thick","extra"):
+    def test_missing_misaligned_short_thick_and_extra_separator_rules_still_fail(self):
+        for kind in ("missing","misaligned","short","thick","extra"):
             with self.subTest(kind=kind), observed_subcase(kind=kind):
                 frame, left, width, headers, rules = self.uneven_four_team_frame()
                 if kind=="missing":
                     self.paint_box(frame,left,rules[1],width,2,(210,40,210))
+                elif kind=="misaligned":
+                    self.paint_box(frame,left,rules[1]-3,width,8,(0,0,255))
+                    self.paint_box(frame,left,rules[1]-1,width,2,(200,200,200))
                 elif kind=="short":
                     self.paint_box(frame,left,rules[1],width//2,2,(210,40,210))
                 elif kind=="thick":
@@ -251,6 +254,19 @@ class ScoreClosureTests(unittest.TestCase):
                     self.paint_box(frame,left,headers[0][0]+64,width,2,(200,200,200))
                 with self.assertRaisesRegex(AssertionError,"separator"):
                     images.assert_score_overlay(frame,kind,15,4)
+
+    def test_panel_tinted_scenery_does_not_extend_or_replace_separator(self):
+        frame, left, width, _, rules = self.uneven_four_team_frame()
+        top = rules[1]
+        # A bright arena edge continues past the table. The genuine rule
+        # changes the pixels only across the score table on the next two rows.
+        self.paint_box(frame, left - 1, top - 2, width + 2, 4, (175, 175, 255))
+        self.paint_box(frame, left, top, width, 2, (230, 230, 254))
+        groups, _, _ = images.assert_score_overlay(frame, "scenery-before-rule", 15, 4)
+        self.assertEqual(["Bravo", "Alpha", "Delta", "Charlie"], groups)
+        self.paint_box(frame, left, top, width, 2, (175, 175, 255))
+        with self.assertRaisesRegex(AssertionError, "separator"):
+            images.assert_score_overlay(frame, "scenery-without-rule", 15, 4)
 
     def test_heading_scenery_is_not_an_inter_team_separator(self):
         for ink_offset in (-1, 0, 1):
@@ -336,9 +352,8 @@ class SharedFinalTests(unittest.TestCase):
             offset = ((top + row) * images.WIDTH + left) * 3
             frame[offset:offset + width * 3] = raw[row * width * 3:(row + 1) * width * 3]
 
-    def completed_frame(self, played=5, total=5):
+    def completed_frame(self, text="Rounds: 5"):
         frame = self.frame(3, 0, name_characters=self.predator_name_characters)
-        text = f"Rounds: {played} | {total}"
         notice = "End of Game"
         g = images.compact_final_geometry(3, 0, name_characters=self.predator_name_characters)
         strip = images.round_status_geometry(g["left"], g["width"], g["top"] + g["height"], text, notice)
@@ -349,20 +364,21 @@ class SharedFinalTests(unittest.TestCase):
         return frame
 
     def test_completed_summary_requires_compact_score_and_exact_footer_count(self):
-        for played, total, accepted in ((5, 5, True), (4, 5, False), (5, 6, False), (1, 1, False)):
-            with self.subTest(played=played, total=total):
-                frame = self.completed_frame(played, total)
+        for text, accepted in (("Rounds: 5", True), ("Rounds: 4", False), ("Rounds: 1", False),
+                               ("Rounds: 5 | 5", False), ("Rounds: 5 | 6", False)):
+            with self.subTest(text=text):
+                frame = self.completed_frame(text)
                 matched, diagnostic = summaries.summary_state_evidence(frame, 5, 5, str(images.FONT))
                 self.assertEqual(accepted, matched, diagnostic)
 
     def test_final_counter_supports_multi_digit_completion(self):
-        images.assert_final_status_strip(self.completed_frame(12, 12), "12/12", str(images.FONT), 3, 0, 12, 12,
+        images.assert_final_status_strip(self.completed_frame("Rounds: 12"), "12 rounds", str(images.FONT), 3, 0, 12,
                                          name_characters=self.predator_name_characters)
 
     def test_final_classifier_rejects_missing_notice_rows_and_nonfinal_shell(self):
         geometry = images.compact_final_geometry(3, 0, name_characters=self.predator_name_characters)
         strip = images.round_status_geometry(geometry["left"], geometry["width"],
-                                             geometry["top"] + geometry["height"], "Rounds: 5 | 5", "End of Game")
+                                             geometry["top"] + geometry["height"], "Rounds: 5", "End of Game")
         notice_left = images.round_status_label_left(strip, "End of Game", right_half=True)
         for missing, box in (("notice", (notice_left, strip[1] + 2, 176, 32)),
                               ("row", (geometry["left"], geometry["first"], geometry["name_width"], 32)),

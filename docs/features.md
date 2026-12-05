@@ -403,7 +403,7 @@ The [NET-05-R presentation contract](design/screens/NET-05.md#non-final-round-su
 - **UI-GAME-002** A final limited Deathmatch or Team game summary must show the exact text `End of Game`.
 - **UI-GAME-003** The `End of Game` notification must be clearly legible and visually separate from the final score table.
 - **UI-GAME-004** The `End of Game` notification must not obscure or replace final score content.
-- **UI-GAME-005** A final limited Deathmatch or Team game summary must show the completed round count and configured round limit.
+- **UI-GAME-005** A final limited Deathmatch or Team game summary must show the completed-round count without the configured round limit in its final counter.
 - **UI-GAME-006** The final round counter must remain complete and readable.
 - **UI-GAME-007** The final game summary must keep required score content accessible without obscuring the final round counter or completion notice.
 
@@ -606,7 +606,7 @@ Each weapon definition in `source/weapon/impl` is the maintainable source for it
 - **AC-069** The refinement keeps person-list content, person actions, roster-order actions, and controller-detection behavior unchanged.
 - **AC-070** A final limited Team summary keeps each team identifiable with its player rows. Two through four teams and up to 15 players remain supported.
 - **AC-071** A final limited Deathmatch or Team game summary shows `End of Game`. The notification is legible and separate from the score table. It does not obscure score content.
-- **AC-072** A final limited Deathmatch or Team game summary shows the complete completed-round count and configured limit. Required score content remains accessible without obscuring the counter or completion notice, including at the supported maximum roster and with a multi-digit round limit.
+- **AC-072** The final counter for a limited Deathmatch or Team game summary shows the number of completed rounds in full and omits the configured limit. Required score content remains accessible without obscuring the counter or completion notice, including at the supported maximum roster and with a multi-digit completed-round count.
 
 ## Source traceability
 

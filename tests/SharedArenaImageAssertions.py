@@ -226,7 +226,10 @@ def score_geometry(players, teams, team_separators=True):
 
 def team_rule_fraction(data, left, width, y):
     values = region_pixels(data, left, y, left + width, y + 1)
-    return fraction(values, lambda rgb: min(rgb) >= 165 and max(rgb) - min(rgb) <= 85)
+    # The panel's 80-alpha blue tint caps red and green at 175, even over
+    # white scenery. A 178-alpha white rule contributes at least 178 to
+    # every channel. Use that distinction across the whole table scanline.
+    return fraction(values, lambda rgb: min(rgb) >= 178 and max(rgb) - min(rgb) <= 85)
 
 
 def assert_team_separators(data, label, left, width, separators):
@@ -320,8 +323,7 @@ def final_counter_mask(font_path, text):
     return [value >= 64 for value in raw]
 
 
-def assert_final_round_counter(data, label, font_path, strip, played=1, rounds=1):
-    text = f"Rounds: {played} | {rounds}"
+def assert_final_round_counter(data, label, font_path, strip, text):
     text_width = len(text) * 16
     text_height = 32
     text_left = round_status_label_left(strip, text)
@@ -338,7 +340,7 @@ def assert_final_round_counter(data, label, font_path, strip, played=1, rounds=1
     similarity = 2.0 * overlap / total if total else 0.0
     if similarity < 0.42:
         fail(f"{label}: final round counter text is missing or illegible: similarity={similarity:.3f}")
-    # Shared label glyphs must not hide a stale or incorrect played/total digit.
+    # Shared label glyphs must not hide a stale or incorrect completed-round digit.
     for index, digit in enumerate(text):
         if not digit.isdigit():
             continue
@@ -364,10 +366,10 @@ def assert_final_round_counter(data, label, font_path, strip, played=1, rounds=1
     return similarity
 
 
-def assert_final_status_strip(data, label, font_path, players, teams, played=1, rounds=1,
+def assert_final_status_strip(data, label, font_path, players, teams, completed=1,
                               client_height=HEIGHT, name_characters=3):
     geometry = compact_final_geometry(players, teams, client_height, name_characters)
-    text, notice = f"Rounds: {played} | {rounds}", "End of Game"
+    text, notice = f"Rounds: {completed}", "End of Game"
     strip = round_status_geometry(geometry["left"], geometry["width"], geometry["top"] + geometry["height"],
                                   text, notice)
     left_ink = round_status_label_left(strip, text)
@@ -381,7 +383,7 @@ def assert_final_status_strip(data, label, font_path, players, teams, played=1, 
     gap = region_pixels(data, strip[0], strip[1] - 12, strip[2], strip[1])
     if fraction(gap, lambda rgb: rgb == (0, 0, 255)) >= .85:
         fail(f"{label}: final round-status strip has no separate 12px gap")
-    return (strip, assert_final_round_counter(data, label, font_path, strip, played, rounds),
+    return (strip, assert_final_round_counter(data, label, font_path, strip, text),
             assert_end_of_game_notice(data, label, font_path, strip))
 
 
@@ -530,6 +532,12 @@ def assert_score_overlay(data, label, players, teams, team_separators=True):
         groups = [band[2] for band in parent_rows]
         if len(groups) != teams or len(set(groups)) != teams:
             fail(f"{label}: expected {teams} score group headers, got {groups}")
+        for index, (top, (next_top, _, _)) in enumerate(zip(separators, parent_rows[1:]), 1):
+            # Anchor the 3/2/3 gutter to the next full team backing, not the
+            # detected rule itself or the best alignment of the title glyphs.
+            if top + 5 != next_top:
+                fail(f"{label}: team separator {index} is not centered before the next team row: "
+                     f"rule={top}, team row={next_top}")
 
     header = region_median(data, WIDTH // 2 - 80, header_y - 8,
                            WIDTH // 2 + 80, header_y + 8)
