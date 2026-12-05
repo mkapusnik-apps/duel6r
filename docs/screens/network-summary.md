@@ -18,7 +18,7 @@ UX owns the common whole-screen appearance in [design.md](../design.md) and [NET
 
 - Use the common final-screen presentation under `SUMMARY-VIEW-001`–`SUMMARY-VIEW-007`.
 - Show result state `Completed`.
-- Show one cumulative scoreboard under the single `---SCORE---` strip and keep the final `Rounds: <completed> | <limit>` and `End of Game` footer. Do not show a separate `SCORE` title, `Cumulative ranking` caption, winner or outcome detail, match settings, per-round results, or supplemental cumulative player or team detail.
+- Show one cumulative scoreboard under the single `---SCORE---` strip. Keep the completed-round count and `End of Game` in the [shared final round-status strip](../design.md#shared-final-presentation). Do not show a separate `SCORE` title, `Cumulative ranking` caption, winner or outcome detail, match settings, per-round results, or supplemental cumulative player or team detail.
 - Keep exact `Session only` and `Not saved to local statistics or Elo` copy in the compact network supporting region outside the scrolling table.
 - Show host-only `Return to lobby` and `End session`; guests see a waiting status and `Leave`.
 - Keep status, the final footer, and role actions visible while the score table scrolls.

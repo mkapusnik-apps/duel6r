@@ -320,8 +320,7 @@ def final_counter_mask(font_path, text):
     return [value >= 64 for value in raw]
 
 
-def assert_final_round_counter(data, label, font_path, strip, played=1, rounds=1):
-    text = f"Rounds: {played} | {rounds}"
+def assert_final_round_counter(data, label, font_path, strip, text):
     text_width = len(text) * 16
     text_height = 32
     text_left = round_status_label_left(strip, text)
@@ -338,7 +337,7 @@ def assert_final_round_counter(data, label, font_path, strip, played=1, rounds=1
     similarity = 2.0 * overlap / total if total else 0.0
     if similarity < 0.42:
         fail(f"{label}: final round counter text is missing or illegible: similarity={similarity:.3f}")
-    # Shared label glyphs must not hide a stale or incorrect played/total digit.
+    # Shared label glyphs must not hide a stale or incorrect completed-round digit.
     for index, digit in enumerate(text):
         if not digit.isdigit():
             continue
@@ -364,10 +363,10 @@ def assert_final_round_counter(data, label, font_path, strip, played=1, rounds=1
     return similarity
 
 
-def assert_final_status_strip(data, label, font_path, players, teams, played=1, rounds=1,
+def assert_final_status_strip(data, label, font_path, players, teams, completed=1,
                               client_height=HEIGHT, name_characters=3):
     geometry = compact_final_geometry(players, teams, client_height, name_characters)
-    text, notice = f"Rounds: {played} | {rounds}", "End of Game"
+    text, notice = f"Rounds: {completed}", "End of Game"
     strip = round_status_geometry(geometry["left"], geometry["width"], geometry["top"] + geometry["height"],
                                   text, notice)
     left_ink = round_status_label_left(strip, text)
@@ -381,7 +380,7 @@ def assert_final_status_strip(data, label, font_path, players, teams, played=1, 
     gap = region_pixels(data, strip[0], strip[1] - 12, strip[2], strip[1])
     if fraction(gap, lambda rgb: rgb == (0, 0, 255)) >= .85:
         fail(f"{label}: final round-status strip has no separate 12px gap")
-    return (strip, assert_final_round_counter(data, label, font_path, strip, played, rounds),
+    return (strip, assert_final_round_counter(data, label, font_path, strip, text),
             assert_end_of_game_notice(data, label, font_path, strip))
 
 

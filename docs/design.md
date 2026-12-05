@@ -348,7 +348,7 @@ The score panel uses OVER-02's established padding, single heading strip, table 
 - **UX-FINAL-006** A fitting panel must be centered horizontally and vertically on the client. It may move upward only to clear required network status and actions; overflow must use a bounded viewport, not restore a fixed-height large window.
 - **UX-FINAL-007** There must be exactly one centered `---SCORE---` strip and no separate `SCORE` title.
 - **UX-FINAL-008** The score caption, column headings, and score rows must retain the established 32 px text. Final footer labels follow the [round-status strip](#round-status-strip) text rules.
-- **UX-FINAL-009** Center the complete `Rounds: <completed> | <limit>` label in the left half of the [round-status strip](#round-status-strip).
+- **UX-FINAL-009** Center the complete `Rounds: <completed>` label in the left half of the [round-status strip](#round-status-strip).
 - **UX-FINAL-010** Use only the content-sized OVER-02 score-panel surfaces, the `---SCORE---` heading, and the round-status strip around the table; no extra full-window `summary-outer`/`summary-inner` frame, menu canvas or white card is permitted.
 - **UX-FINAL-011** Required network supporting text must use standard 16 px text, not a new title tier.
 - **UX-FINAL-012** Network results must keep `Completed`, `Session only`, and `Not saved to local statistics or Elo` visible in a compact region outside the scrolling table.

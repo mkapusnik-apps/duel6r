@@ -139,7 +139,7 @@ namespace Duel6::FinalSummaryPresentation {
         auto &layout = plan.layout;
         layout.width = clientWidth; layout.height = clientHeight;
         const bool network = model.scope != Scope::Local;
-        const std::string counter = "Rounds: " + std::to_string(model.completedRounds) + " | " + std::to_string(model.roundLimit);
+        const std::string counter = "Rounds: " + std::to_string(model.completedRounds);
         const std::string completion = "End of Game";
         const std::vector<Action> allowed = model.scope == Scope::NetworkHost
                 ? std::vector<Action>{Action::ReturnToLobby, Action::EndSession}

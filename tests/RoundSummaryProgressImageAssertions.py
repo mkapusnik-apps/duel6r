@@ -287,11 +287,11 @@ def summary_state_evidence(image, played, total, font_path):
                 image, "final", players=3, teams=0, name_characters=PREDATOR_NAME_CHARACTERS
             )
             final_images.assert_final_status_strip(
-                image, "final", font_path, 3, 0, played, total, name_characters=PREDATOR_NAME_CHARACTERS
+                image, "final", font_path, 3, 0, played, name_characters=PREDATOR_NAME_CHARACTERS
             )
         except AssertionError as error:
             return False, str(error)
-        return True, f"shared final shell, three result rows, Rounds: {played} | {total}, End of Game"
+        return True, f"shared final shell, three result rows, Rounds: {played}, End of Game"
     bands = blue_strip_bands(image)
     non_final_limited = total > 0 and played < total
     expected_strip = PANEL_STRIP

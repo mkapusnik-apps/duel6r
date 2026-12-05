@@ -336,9 +336,8 @@ class SharedFinalTests(unittest.TestCase):
             offset = ((top + row) * images.WIDTH + left) * 3
             frame[offset:offset + width * 3] = raw[row * width * 3:(row + 1) * width * 3]
 
-    def completed_frame(self, played=5, total=5):
+    def completed_frame(self, text="Rounds: 5"):
         frame = self.frame(3, 0, name_characters=self.predator_name_characters)
-        text = f"Rounds: {played} | {total}"
         notice = "End of Game"
         g = images.compact_final_geometry(3, 0, name_characters=self.predator_name_characters)
         strip = images.round_status_geometry(g["left"], g["width"], g["top"] + g["height"], text, notice)
@@ -349,20 +348,21 @@ class SharedFinalTests(unittest.TestCase):
         return frame
 
     def test_completed_summary_requires_compact_score_and_exact_footer_count(self):
-        for played, total, accepted in ((5, 5, True), (4, 5, False), (5, 6, False), (1, 1, False)):
-            with self.subTest(played=played, total=total):
-                frame = self.completed_frame(played, total)
+        for text, accepted in (("Rounds: 5", True), ("Rounds: 4", False), ("Rounds: 1", False),
+                               ("Rounds: 5 | 5", False), ("Rounds: 5 | 6", False)):
+            with self.subTest(text=text):
+                frame = self.completed_frame(text)
                 matched, diagnostic = summaries.summary_state_evidence(frame, 5, 5, str(images.FONT))
                 self.assertEqual(accepted, matched, diagnostic)
 
     def test_final_counter_supports_multi_digit_completion(self):
-        images.assert_final_status_strip(self.completed_frame(12, 12), "12/12", str(images.FONT), 3, 0, 12, 12,
+        images.assert_final_status_strip(self.completed_frame("Rounds: 12"), "12 rounds", str(images.FONT), 3, 0, 12,
                                          name_characters=self.predator_name_characters)
 
     def test_final_classifier_rejects_missing_notice_rows_and_nonfinal_shell(self):
         geometry = images.compact_final_geometry(3, 0, name_characters=self.predator_name_characters)
         strip = images.round_status_geometry(geometry["left"], geometry["width"],
-                                             geometry["top"] + geometry["height"], "Rounds: 5 | 5", "End of Game")
+                                             geometry["top"] + geometry["height"], "Rounds: 5", "End of Game")
         notice_left = images.round_status_label_left(strip, "End of Game", right_half=True)
         for missing, box in (("notice", (notice_left, strip[1] + 2, 176, 32)),
                               ("row", (geometry["left"], geometry["first"], geometry["name_width"], 32)),
