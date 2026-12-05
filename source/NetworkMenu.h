@@ -61,6 +61,8 @@ namespace Duel6 {
         std::string address = "127.0.0.1";
         std::string playerHostedAddress = "127.0.0.1";
         std::string playerHostedPort = std::to_string(Network::DefaultServerPort);
+        std::string hostCompatiblePort = std::to_string(Network::DefaultServerPort);
+        std::optional<std::string> suspendedDirectPort;
         std::string sessionName;
         bool sessionNameRejected = false;
         bool hostPortRejected = false;

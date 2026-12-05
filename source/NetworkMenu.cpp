@@ -42,6 +42,9 @@ namespace Duel6 {
         constexpr Int32 HostFirstBottom = 514, HostNameWidth = 292;
         constexpr Int32 HostPortLeft = 584, HostPortWidth = 72;
         constexpr std::size_t MaxHostPortDigits = 5;
+        bool hostPortDraftFormat(std::string_view value) {
+            return value.size() <= MaxHostPortDigits && value.find_first_not_of("0123456789") == std::string_view::npos;
+        }
         constexpr Int32 PasswordBottom = EndpointFirstBottom - 2 * EndpointPitch;
         constexpr Int32 HostPasswordRemoveWidth = 104, HostPasswordGap = EndpointPitch - EndpointHeight;
         constexpr Int32 HostPasswordRemoveLeft = EndpointLeft + EndpointWidth - HostPasswordRemoveWidth;
@@ -918,6 +921,11 @@ namespace Duel6 {
         if (joinFromBrowser) {
             address = playerHostedAddress; port = playerHostedPort;
         }
+        if (hostPortDraftFormat(port)) hostCompatiblePort = port;
+        if (suspendedDirectPort) {
+            port = std::move(*suspendedDirectPort);
+            suspendedDirectPort.reset();
+        }
         joinFromBrowser = false;
         setupScreen = SetupScreen::Join; focus = 0;
     }
@@ -1669,6 +1677,12 @@ namespace Duel6 {
                 if (focus == 0) {
                     clearSessionName();
                     hostPortRejected = false;
+                    // Direct Join intentionally retains malformed text for correction.
+                    // Suspend only drafts incompatible with the Host editor.
+                    if (!hostPortDraftFormat(port)) {
+                        suspendedDirectPort = std::move(port);
+                        port = hostCompatiblePort;
+                    }
                     setupScreen = SetupScreen::Host;
                 }
                 else if (focus == 1) {
@@ -2140,8 +2154,7 @@ namespace Duel6 {
         }
         if (setupScreen == SetupScreen::Host) {
             if (text.empty()) return;
-            if (text.size() > MaxHostPortDigits || port.size() > MaxHostPortDigits - text.size()
-                || text.find_first_not_of("0123456789") != std::string_view::npos) {
+            if (!hostPortDraftFormat(text) || port.size() > MaxHostPortDigits - text.size()) {
                 hostPortRejected = true;
                 return;
             }
