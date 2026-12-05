@@ -1,40 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1110" viewBox="0 0 1280 1110" role="img" aria-labelledby="title desc">
   <title id="title">NET-06 — Compact final scoreboard, network role variants</title>
-  <desc id="desc">1280 by 900 client. A short completed network result uses Local Play's display-name column followed by K, A, D, K/D and PTS. Inside the panel below the scroll viewport and its feedback, the fixed footer centers final progress in its left half and End of Game in its right half. Network detail remains accessible through existing navigation. Host actions are shown; Guest substitutes its existing Leave and waiting text. There is no countdown, large final window or new control.</desc>
-  <defs><clipPath id="result-viewport"><rect x="384" y="390" width="512" height="104"/></clipPath></defs>
+  <desc id="desc">1280 by 900 client. A fitting completed network result shows only a cumulative table with names and K, A, D, K/D and PTS, with no scroll controls or feedback. The fixed footer below the rows centers final progress in its left half and End of Game in its right half. The Host actions are shown; Guest substitutes Leave and waiting text. Full result detail remains in the retained lobby.</desc>
   <rect width="1280" height="1110" fill="white"/>
   <g fill="none" stroke="black" stroke-width="2">
     <rect x="1" y="1" width="1278" height="898"/>
-    <rect x="368" y="322" width="544" height="256"/>
-    <rect x="370" y="324" width="540" height="252"/>
-    <rect x="363" y="354" width="554" height="36"/>
-    <rect x="898" y="390" width="8" height="104"/><rect x="898" y="390" width="8" height="24"/>
+    <rect x="368" y="338" width="544" height="224"/>
+    <rect x="370" y="340" width="540" height="220"/>
+    <rect x="363" y="366" width="554" height="36"/>
     <rect x="420" y="842" width="224" height="44"/>
     <rect x="422" y="844" width="220" height="40"/><rect x="658" y="844" width="200" height="40"/>
   </g>
-  <text x="640" y="382" text-anchor="middle" font-family="monospace" font-size="32">---SCORE---</text>
-  <g clip-path="url(#result-viewport)" font-family="monospace" font-size="32" fill="black">
-    <text x="560" y="416">K</text><text x="624" y="416">A</text><text x="688" y="416">D</text><text x="752" y="416">K/D</text><text x="848" y="416">PTS</text>
-    <text x="384" y="448">Ada</text><text x="384" y="480">Bea</text>
-    <text x="528" y="448">| 0| 0| 0| 0.00| 1</text><text x="528" y="480">| 0| 0| 1| 0.00|-1</text>
+  <text x="640" y="392" text-anchor="middle" font-family="monospace" font-size="32">---SCORE---</text>
+  <g font-family="monospace" font-size="32" fill="black">
+    <text x="560" y="426">K</text><text x="624" y="426">A</text><text x="688" y="426">D</text><text x="752" y="426">K/D</text><text x="848" y="426">PTS</text>
+    <text x="384" y="458">Ada</text><text x="384" y="490">Bea</text>
+    <text x="528" y="458">| 0| 0| 0| 0.00| 1</text><text x="528" y="490">| 0| 0| 1| 0.00|-1</text>
   </g>
   <g font-family="sans-serif" font-size="16" fill="black">
-    <text x="384" y="514">Rows 1–2 / total</text>
     <text x="640" y="806" text-anchor="middle">Completed / Session only</text>
     <text x="640" y="822" text-anchor="middle">Not saved to local statistics or Elo</text>
     <text x="532" y="870" text-anchor="middle">Return to lobby</text><text x="758" y="870" text-anchor="middle">End session</text>
   </g>
   <g font-family="monospace" font-size="32">
-    <rect x="363" y="530" width="554" height="36" fill="black"/>
-    <text x="501.5" y="556" text-anchor="middle" fill="white">Rounds: 1 | 1</text>
-    <text x="778.5" y="556" text-anchor="middle" fill="white">End of Game</text>
+    <rect x="363" y="514" width="554" height="36" fill="black"/>
+    <text x="501.5" y="540" text-anchor="middle" fill="white">Rounds: 1 | 1</text>
+    <text x="778.5" y="540" text-anchor="middle" fill="white">End of Game</text>
   </g>
   <g font-family="sans-serif" font-size="18" fill="black">
-    <text x="20" y="932">ANNOTATIONS — not UI. Local Play names and K/A/D/K/D/PTS; primary width/height follow score content, not supporting detail.</text>
-    <text x="20" y="960">Identity/owner/rank and other statistics remain in existing 16 px result/round detail, associated with each player and scope.</text>
-    <text x="20" y="988">One SCORE heading. Per-round tables reuse the five columns at 32 px. Navigation/feedback exposes actual overflow only.</text>
+    <text x="20" y="932">ANNOTATIONS — not UI. Names and K/A/D/K/D/PTS match Local Play. No winner badge or detail sections.</text>
+    <text x="20" y="960">Complete outcome, settings, per-round and supporting detail remains in the retained lobby.</text>
+    <text x="20" y="988">The fitting table has no navigation row. Show controls and position feedback only for axes that overflow.</text>
     <text x="20" y="1016">Guest: replace Host actions with centered Leave; add Waiting for host to return to lobby or end session above status lines.</text>
-    <text x="20" y="1044">The blue footer matches SCORE and stays fixed below scroll feedback. The network status and action stack stays outside the panel.</text>
-    <text x="20" y="1072">Names remain neutral white; values/pipes yellow, Team fills and grouping unchanged. New pointer bounds must match moved controls.</text>
+    <text x="20" y="1044">The blue footer matches SCORE and stays fixed below the body. Network status and actions stay outside the panel.</text>
+    <text x="20" y="1072">Names remain neutral white; values/pipes yellow. Team fills, grouping, and role actions are unchanged.</text>
   </g>
 </svg>

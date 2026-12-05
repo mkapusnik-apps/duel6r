@@ -11,9 +11,7 @@ namespace {
     Model ordinary(Scope scope = Scope::Local) {
         Model result;
         result.scope = scope;
-        result.completedRounds = result.lastRoundNumber = result.roundLimit = 123;
-        result.matchOutcome = {false, "", {{"Final winner"}}};
-        result.lastRoundOutcome = result.matchOutcome;
+        result.completedRounds = result.roundLimit = 123;
         result.cumulative.columns = {{""}, {"K", true}, {"A", true}, {"D", true},
                                      {"K/D", true}, {"PTS", true}};
         result.cumulative.rows = {{{"1 Cumulative leader", "14", "2", "3", "4.67", "19"}},
@@ -57,8 +55,6 @@ namespace {
                 model.cumulative.rows.push_back(player);
             }
         }
-        model.matchOutcome = {false, "Bravo", {}};
-        model.lastRoundOutcome = model.matchOutcome;
         return model;
     }
 }
@@ -107,12 +103,13 @@ D6R_TEST_CASE("Compact finals have one score heading and a distinct split round-
             }));
             D6R_REQUIRE_EQ(Color(128, 0, 0, 200), p->commands.front().color);
             D6R_REQUIRE_EQ(32, findText(*p, "---SCORE---").size);
+            D6R_REQUIRE_EQ(224, p->layout.panel.height); // OVER-02: 160 + two 32px rows.
+            D6R_REQUIRE_EQ(0, p->bounds.vertical); D6R_REQUIRE_EQ(0, p->bounds.horizontal);
+            D6R_REQUIRE_EQ(0, p->layout.navigation.height);
+            D6R_REQUIRE_EQ((size.second - p->layout.panel.height) / 2, p->layout.panel.y);
         }
         D6R_REQUIRE_EQ(0, local.layout.footer.height);
         D6R_REQUIRE_EQ(0, local.layout.status.height);
-        D6R_REQUIRE_EQ(0, local.layout.navigation.height);
-        D6R_REQUIRE_EQ((size.second - local.layout.panel.height) / 2, local.layout.panel.y);
-        D6R_REQUIRE_EQ(224, local.layout.panel.height); // Actual OVER-02:160 + two32px rows.
         D6R_REQUIRE_EQ(16, size.second - host.layout.footer.y - host.layout.footer.height);
         D6R_REQUIRE_EQ(16, size.second - guest.layout.footer.y - guest.layout.footer.height);
         D6R_REQUIRE_EQ(16, guest.layout.footer.y - guest.layout.status.y - guest.layout.status.height);
@@ -120,14 +117,13 @@ D6R_TEST_CASE("Compact finals have one score heading and a distinct split round-
     }
 }
 
-D6R_TEST_CASE("Compact local captions disappear without mutating outcomes and network detail retains No winner") {
+D6R_TEST_CASE("A solo completed network result uses one score row and keeps external status") {
     auto model = ordinary();
     const auto local = compose(model, 1280, 720);
     for (const auto *removed: {"Local Play", "Match outcome: Final winner",
                               "Last completed round: 123 / Final winner", "Cumulative ranking", "Player / team"})
         D6R_REQUIRE(!hasText(local, removed));
     D6R_REQUIRE(hasText(local, "1 Cumulative leader"));
-    D6R_REQUIRE_EQ("Final winner", model.matchOutcome.winners.front().name);
     for (const auto &command: local.commands) {
         D6R_REQUIRE(command.text.find("Session only") == std::string::npos);
         D6R_REQUIRE(command.text.find("saved") == std::string::npos);
@@ -135,16 +131,15 @@ D6R_TEST_CASE("Compact local captions disappear without mutating outcomes and ne
             D6R_REQUIRE_EQ(Color(255), command.color);
     }
     model.scope = Scope::NetworkGuest;
-    model.matchOutcome = {}; model.lastRoundOutcome = {};
     model.cumulative.rows.resize(1); // permitted solo result, not a new winner
     const auto solo = compose(model, 850, 700);
     D6R_REQUIRE(hasText(solo, "Completed / Session only"));
     D6R_REQUIRE(hasText(solo, "Waiting for host to return to lobby or end session"));
     D6R_REQUIRE(hasText(solo, "Not saved to local statistics or Elo"));
-    D6R_REQUIRE(!hasText(solo, "No winner")); // Cumulative scores remain the initial view.
-    const auto detail = compose(model, 850, 700, {INT_MAX, 0});
-    D6R_REQUIRE(hasText(detail, "No winner"));
-    D6R_REQUIRE_EQ(std::size_t(2), solo.bounds.totalRows);
+    D6R_REQUIRE(!hasText(solo, "No winner"));
+    D6R_REQUIRE_EQ(std::size_t(1), solo.bounds.totalRows);
+    D6R_REQUIRE_EQ(192, solo.layout.panel.height);
+    D6R_REQUIRE_EQ(0, solo.layout.navigation.height);
 }
 
 D6R_TEST_CASE("Final role actions retain order permission focus geometry and disabled hit testing") {
@@ -212,32 +207,6 @@ D6R_TEST_CASE("Four team final nesting keeps fifteen profiles and exactly three 
     D6R_REQUIRE(hasText(bottom, "---SCORE---"));
     sameRect(minimum.layout.footer, bottom.layout.footer);
     sameRect(minimum.layout.roundStatus, bottom.layout.roundStatus);
-}
-
-D6R_TEST_CASE("Fourteen departed Predator winners remain complete in outcome detail after cumulative scores") {
-    auto model = ordinary(Scope::NetworkGuest);
-    model.matchOutcome = {false, "", {}};
-    for (int i = 1; i <= 14; ++i)
-        model.matchOutcome.winners.push_back({"Marine " + std::to_string(i), std::to_string(100 + i), "", i == 14});
-    model.lastRoundOutcome = model.matchOutcome;
-    const auto plan = compose(model, 1280, 720);
-    D6R_REQUIRE(hasText(plan, "1 Cumulative leader"));
-    D6R_REQUIRE(!hasText(plan, "Outcome identities"));
-    D6R_REQUIRE_EQ(std::size_t(16), plan.bounds.totalRows);
-    std::set<std::string> seen;
-    for (int y = 0; y <= plan.bounds.vertical + 18; y += 18) {
-        const auto page = compose(model, 1280, 720, {y, 0});
-        for (const auto &command: page.commands) if (command.kind == Command::Kind::Text) seen.insert(command.text);
-        D6R_REQUIRE(hasText(page, "---SCORE---"));
-        D6R_REQUIRE(hasText(page, "Not saved to local statistics or Elo"));
-    }
-    for (int i = 1; i <= 14; ++i) {
-        D6R_REQUIRE(seen.count("Marine " + std::to_string(i)));
-        D6R_REQUIRE(seen.count(std::to_string(100 + i)));
-    }
-    D6R_REQUIRE(seen.count("Departed"));
-    D6R_REQUIRE(seen.count("Match"));
-    D6R_REQUIRE(seen.count("Outcome identities"));
 }
 
 D6R_TEST_CASE("Final body exposes long UTF8 values intact with no ellipsis and numeric cells aligned right") {
@@ -314,52 +283,6 @@ D6R_TEST_CASE("Final completed-only local navigation isolates console wait wheel
     D6R_REQUIRE_EQ(0, scroll.vertical); D6R_REQUIRE_EQ(0, scroll.horizontal);
 }
 
-D6R_TEST_CASE("Network required details stay after cumulative results and keep current table headings visible") {
-    auto model = ordinary(Scope::NetworkHost);
-    model.settings = {{"Match settings", {{"Setting"}, {"Value"}},
-                       {{{"Mode", "Predator"}}, {{"Seed", "123456"}}}}};
-    Table round{"Per-round results", {{"Round"}, {"Player identity"}, {"Damage", true}, {"Assisted damage", true}}, {}};
-    for (int i = 1; i <= 50; ++i) round.rows.push_back({{std::to_string(i), "Player 17", "999", "11"}});
-    model.rounds.push_back(round);
-    const auto top = compose(model, 1280, 720);
-    const auto bottom = compose(model, 1280, 720, {INT_MAX, 0});
-    D6R_REQUIRE(hasText(top, "1 Cumulative leader"));
-    D6R_REQUIRE(hasText(bottom, "Per-round results"));
-    D6R_REQUIRE(hasText(bottom, "Assisted damage"));
-    D6R_REQUIRE(hasText(bottom, "50"));
-    D6R_REQUIRE_EQ(top.layout.body.y + 42, findText(bottom, "Assisted damage").bounds.y);
-    D6R_REQUIRE(hasText(bottom, "Completed / Session only"));
-    D6R_REQUIRE(!hasText(bottom, "Match outcome: Final winner"));
-    D6R_REQUIRE_EQ(std::size_t(55), bottom.bounds.totalRows);
-}
-
-D6R_TEST_CASE("Final supporting table retains every supplied identity ownership and statistic across horizontal navigation") {
-    auto model = ordinary(Scope::NetworkGuest);
-    Table detail{"CUMULATIVE PLAYER 18446744073709551614",
-        {{"Rank", true}, {"Display name"}, {"Player identity"}, {"Owner participant"},
-            {"Team"}, {"Departure"}, {"Rounds played", true}, {"Shots", true}, {"Hits", true},
-            {"Kills", true}, {"Deaths", true}, {"Assists", true}, {"Wins", true}, {"Penalties", true},
-            {"Survival ticks", true}, {"Damage", true}, {"Assisted damage", true}, {"Points", true}}, {}};
-    const std::vector<std::string> values{"1", "Retained identity", "18446744073709551614",
-            "18446744073709551613", "Bravo", "Departed", "100", "101", "102", "103", "104",
-            "105", "106", "107", "108", "109", "110", "207"};
-    model.cumulative.rows = {{{"Retained identity", "103", "105", "104", "0.99", "207"}}};
-    detail.rows = {{values}};
-    model.settings.push_back(detail);
-    const auto initial = compose(model, 1280, 720);
-    std::set<std::string> observed;
-    for (int x = 0; x <= initial.bounds.horizontal + 8; x += 8) {
-        const auto plan = compose(model, 1280, 720, {initial.bounds.vertical, x});
-        for (const auto &command: plan.commands)
-            if (command.kind == Command::Kind::Text) observed.insert(command.text);
-        D6R_REQUIRE(hasText(plan, "---SCORE---"));
-    }
-    for (const auto &value: values) D6R_REQUIRE(observed.count(value));
-    for (const auto &column: detail.columns) D6R_REQUIRE(observed.count(column.heading));
-    D6R_REQUIRE_EQ(values, model.settings.front().rows.front().cells);
-    D6R_REQUIRE_EQ(std::size_t(3), initial.bounds.totalRows);
-}
-
 D6R_TEST_CASE("Final reference score tables center measured content and preserve supplied local life colors") {
     auto model = ordinary();
     model.cumulative.rows[0].identityColor = Color::RED; // Leader is not the surviving winner.
@@ -421,65 +344,33 @@ D6R_TEST_CASE("Final Team score rows use complete named fills subdued children a
     D6R_REQUIRE(parentSurface); D6R_REQUIRE(childSurface);
 }
 
-D6R_TEST_CASE("Final mixed score and supporting tables retain independent sticky heights and bounded glyphs") {
-    auto model = ordinary(Scope::NetworkGuest);
-    model.matchOutcome = {false, "", {}};
-    for (int i = 0; i < 14; ++i) model.matchOutcome.winners.push_back({std::string(32, 'z') + "žž", std::to_string(i)});
-    model.settings = {{"Match settings", {{"Setting"}, {"Value"}}, {{{"Mode", "Predator"}}}}};
-    Table statistics{"Round 123 player statistics", model.cumulative.columns, model.cumulative.rows, true};
-    statistics.rows.resize(30, model.cumulative.rows.front());
-    model.rounds = {{"Round details", {{"Field"}, {"Value"}}, {{{"Level", "Duel 16"}}}}, statistics};
-    for (const auto size: {std::pair{850, 700}, std::pair{1280, 720}, std::pair{1280, 900},
-                          std::pair{1920, 1080}}) {
-        const auto first = compose(model, size.first, size.second);
-        std::set<std::string> seen;
-        for (int y = 0; y <= first.bounds.vertical + 18; y += 18) {
-            for (int x: {0, first.bounds.horizontal}) {
-                const auto plan = compose(model, size.first, size.second, {y, x});
-                for (const auto &command: plan.commands) {
-                    if (command.kind != Command::Kind::Text) continue;
-                    seen.insert(command.text);
-                    if (command.bounds.y < plan.layout.body.y
-                        || command.bounds.y >= plan.layout.body.y + plan.layout.body.height) continue;
-                    D6R_REQUIRE(command.bounds.x >= plan.layout.rows.x);
-                    D6R_REQUIRE(command.bounds.x + command.bounds.width <= plan.layout.rows.x + plan.layout.rows.width);
-                    D6R_REQUIRE(command.bounds.y + command.bounds.height <= plan.layout.body.y + plan.layout.body.height);
-                    if (command.text == "Mode" || command.text == "Predator" || command.text == "Duel 16")
-                        D6R_REQUIRE_EQ(16, command.size);
-                    if (command.text == "19") D6R_REQUIRE_EQ(32, command.size);
-                }
-                sameRect(first.layout.roundStatus, plan.layout.roundStatus);
-                sameRect(first.layout.footer, plan.layout.footer);
-                D6R_REQUIRE_EQ(1, std::count_if(plan.commands.begin(), plan.commands.end(), [](const auto &c) {
-                    return c.text == "---SCORE---";
-                }));
-            }
-        }
-        D6R_REQUIRE(seen.count("Mode")); D6R_REQUIRE(seen.count("Duel 16"));
-        const auto bottom = compose(model, size.first, size.second, {INT_MAX, 0});
-        D6R_REQUIRE(hasText(bottom, "Round 123 player statistics"));
-        D6R_REQUIRE(hasText(bottom, "---SCORE---"));
-        D6R_REQUIRE_EQ(bottom.layout.body.y + 24, findText(bottom, "PTS").bounds.y);
-        D6R_REQUIRE_EQ(Color::WHITE, findText(bottom, "1 Cumulative leader").color);
-    }
-}
-
-D6R_TEST_CASE("Short network panel height follows primary rows not hidden outcome settings or history") {
-    for (const auto scope: {Scope::NetworkHost, Scope::NetworkGuest}) {
-        auto model = ordinary(scope);
-        const auto shortPlan = compose(model, 1280, 900);
-        model.settings = {{"Settings", {{"Field"}, {"Value"}}, {}}};
-        model.settings.front().rows.resize(100, Row{{"Seed", "123456789"}});
-        model.rounds = {{"Round 99 player results", model.cumulative.columns, {}, true}};
-        model.rounds.front().rows.resize(150, model.cumulative.rows.front());
-        model.matchOutcome.winners.resize(14, Identity{std::string(64, 'x'), "123"});
-        const auto withHistory = compose(model, 1280, 900);
-        sameRect(shortPlan.layout.panel, withHistory.layout.panel);
-        D6R_REQUIRE(withHistory.bounds.vertical > shortPlan.bounds.vertical);
-        D6R_REQUIRE_EQ((900 - shortPlan.layout.panel.height) / 2, shortPlan.layout.panel.y);
-        model.cumulative.rows.push_back(model.cumulative.rows.front());
-        D6R_REQUIRE_EQ(shortPlan.layout.panel.height + 32, compose(model, 1280, 900).layout.panel.height);
-    }
+D6R_TEST_CASE("Network score navigation exposes furniture only for the overflowing axis") {
+    auto wide = ordinary(Scope::NetworkGuest);
+    wide.cumulative.rows.front().cells.front() = std::string(64, 'x');
+    const auto horizontal = compose(wide, 850, 700);
+    D6R_REQUIRE_EQ(0, horizontal.bounds.vertical);
+    D6R_REQUIRE(horizontal.bounds.horizontal > 0);
+    D6R_REQUIRE(hasText(horizontal, "<") && hasText(horizontal, ">"));
+    D6R_REQUIRE(std::any_of(horizontal.commands.begin(), horizontal.commands.end(), [](const auto &c) {
+        return c.text.find("Position ") == 0;
+    }));
+    D6R_REQUIRE(std::none_of(horizontal.commands.begin(), horizontal.commands.end(), [](const auto &c) {
+        return c.text.find("Rows ") == 0 || (c.kind == Command::Kind::Fill && c.bounds.width == 8);
+    }));
+    auto tall = teams();
+    tall.scope = Scope::NetworkGuest;
+    const auto vertical = compose(tall, 850, 700);
+    D6R_REQUIRE(vertical.bounds.vertical > 0);
+    D6R_REQUIRE_EQ(0, vertical.bounds.horizontal);
+    D6R_REQUIRE_EQ(0, vertical.layout.horizontalBack.width);
+    D6R_REQUIRE_EQ(0, vertical.layout.horizontalForward.width);
+    D6R_REQUIRE(!hasText(vertical, "<") && !hasText(vertical, ">"));
+    D6R_REQUIRE(std::any_of(vertical.commands.begin(), vertical.commands.end(), [](const auto &c) {
+        return c.text.find("Rows ") == 0;
+    }));
+    D6R_REQUIRE(std::none_of(vertical.commands.begin(), vertical.commands.end(), [](const auto &c) {
+        return c.text.find("Position ") != std::string::npos;
+    }));
 }
 
 D6R_TEST_CASE("Fitting compact local table has actual interim width no navigation and no reserved network rows") {

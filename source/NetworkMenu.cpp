@@ -433,83 +433,80 @@ namespace Duel6 {
             return out.str();
         }
 
-        FinalSummaryPresentation::Model finalResultModel(const Network::Replication::CanonicalState &state, bool host) {
+        std::string resultTeamName(unsigned team) {
+            static const char *teams[] = {"", "Alpha", "Bravo", "Charlie", "Delta"};
+            return team <= 4 ? teams[team] : "";
+        }
+
+        const Network::Replication::RetainedResultPlayer *resultPlayer(
+                const Network::Replication::RetainedResultView &result, Network::Replication::Identity id) {
+            const auto found = std::find_if(result.players.begin(), result.players.end(),
+                    [id](const auto &p) { return p.playerId == id; });
+            return found == result.players.end() ? nullptr : &*found;
+        }
+
+        const Network::Replication::RetainedResultStatistics *resultStatistics(
+                const Network::Replication::RetainedResultPlayer &player, unsigned round) {
+            if (!round) return player.cumulative.roundsPlayed ? &player.cumulative : nullptr;
+            return round <= player.rounds.size() && player.rounds[round - 1].roundsPlayed
+                    ? &player.rounds[round - 1] : nullptr;
+        }
+
+        FinalSummaryPresentation::Table resultScoreTable(
+                const Network::Replication::RetainedResultView &result, unsigned round = 0) {
             namespace F = FinalSummaryPresentation;
             namespace R = Network::Replication;
-            F::Model model;
-            model.scope = host ? F::Scope::NetworkHost : F::Scope::NetworkGuest;
-            const auto result = R::retainedResultView(state.result);
-            if (!result) return model;
-            model.completedRounds = result->completedRounds; model.roundLimit = result->roundLimit;
-            model.lastRoundNumber = result->completedRounds;
-            static const char *teams[] = {"", "Alpha", "Bravo", "Charlie", "Delta"};
-            const auto teamName = [&](unsigned team) { return std::string(team <= 4 ? teams[team] : ""); };
-            const auto playerFor = [&](R::Identity id) -> const R::RetainedResultPlayer * {
-                const auto found = std::find_if(result->players.begin(), result->players.end(),
-                        [id](const auto &p) { return p.playerId == id; });
-                return found == result->players.end() ? nullptr : &*found;
-            };
-            const auto identity = [&](const R::RetainedResultPlayer &player) {
-                return F::Identity{player.displayName, std::to_string(player.playerId),
-                                   teamName(player.team), player.departed};
-            };
-            const auto outcome = [&](const R::RoundOutcomeState &source) {
-                F::Outcome value; value.noWinner = source.noWinner;
-                value.winningTeam = teamName(source.winningTeam);
-                for (const auto id: source.winnerPlayerIds)
-                    if (const auto *player = playerFor(id)) value.winners.push_back(identity(*player));
-                return value;
-            };
-            model.matchOutcome = outcome(result->outcome);
-            if (!result->rounds.empty()) model.lastRoundOutcome = outcome(result->rounds.back().outcome);
-            model.cumulative.title = "CUMULATIVE RANKING";
-            model.cumulative.columns = {{""}, {"K", true}, {"A", true}, {"D", true}, {"K/D", true}, {"PTS", true}};
-            const auto playerRow = [&](const R::RetainedResultPlayer &player,
+            F::Table table{{{""}, {"K", true}, {"A", true}, {"D", true}, {"K/D", true}, {"PTS", true}}, {}};
+            const auto playerRow = [](const R::RetainedResultPlayer &player,
                                         const R::RetainedResultStatistics &s, bool nested) {
                 return F::Row{{player.displayName, std::to_string(s.kills), std::to_string(s.assists),
                     std::to_string(s.deaths), resultRatio(float(s.kills), float(s.deaths)), std::to_string(s.totalPoints)}, nested};
             };
-            const auto statisticsFor = [](const R::RetainedResultPlayer &player, unsigned round)
-                    -> const R::RetainedResultStatistics * {
-                if (!round) return player.cumulative.roundsPlayed ? &player.cumulative : nullptr;
-                return round <= player.rounds.size() && player.rounds[round - 1].roundsPlayed
-                        ? &player.rounds[round - 1] : nullptr;
-            };
-            const auto appendScores = [&](F::Table &table, unsigned round) {
-                if (result->teams.empty()) {
-                    for (const auto &player: result->players)
-                        if (const auto *s = statisticsFor(player, round)) table.rows.push_back(playerRow(player, *s, false));
-                    return;
-                }
-                static const Color colors[] = {Color::WHITE, Color(255,0,0), Color(0,255,0), Color(255,255,0), Color(255,0,255)};
-                for (const auto &team: result->teams) {
-                    std::vector<F::Row> children;
-                    ResultScoreTotal kills, assists, deaths, positive, negative;
-                    for (const auto id: team.rankedPlayerIds) if (const auto *player = playerFor(id))
-                        if (const auto *s = statisticsFor(*player, round)) {
-                            children.push_back(playerRow(*player, *s, true));
-                            kills.add(s->kills); assists.add(s->assists); deaths.add(s->deaths);
-                            if (s->totalPoints >= 0) positive.add(static_cast<std::uint64_t>(s->totalPoints));
-                            else negative.add(static_cast<std::uint64_t>(-(s->totalPoints + 1)) + 1);
-                        }
-                    F::Row row{{teamName(team.team), kills.text(), assists.text(), deaths.text(),
-                            resultRatio(kills.asFloat(), deaths.asFloat()), resultPoints(positive, negative)}};
-                    row.teamColor = colors[team.team]; row.teamSeparatorBefore = !table.rows.empty();
-                    table.rows.push_back(std::move(row));
-                    table.rows.insert(table.rows.end(), children.begin(), children.end());
-                }
-            };
-            appendScores(model.cumulative, 0);
-            const auto appendPlayerDetails = [&](std::vector<F::Table> &tables, unsigned round) {
-                for (const auto &player: result->players) if (const auto *s = statisticsFor(player, round)) {
+            if (result.teams.empty()) {
+                for (const auto &player: result.players)
+                    if (const auto *s = resultStatistics(player, round)) table.rows.push_back(playerRow(player, *s, false));
+                return table;
+            }
+            static const Color colors[] = {Color::WHITE, Color(255,0,0), Color(0,255,0), Color(255,255,0), Color(255,0,255)};
+            for (const auto &team: result.teams) {
+                std::vector<F::Row> children;
+                ResultScoreTotal kills, assists, deaths, positive, negative;
+                for (const auto id: team.rankedPlayerIds) if (const auto *player = resultPlayer(result, id))
+                    if (const auto *s = resultStatistics(*player, round)) {
+                        children.push_back(playerRow(*player, *s, true));
+                        kills.add(s->kills); assists.add(s->assists); deaths.add(s->deaths);
+                        if (s->totalPoints >= 0) positive.add(static_cast<std::uint64_t>(s->totalPoints));
+                        else negative.add(static_cast<std::uint64_t>(-(s->totalPoints + 1)) + 1);
+                    }
+                F::Row row{{resultTeamName(team.team), kills.text(), assists.text(), deaths.text(),
+                        resultRatio(kills.asFloat(), deaths.asFloat()), resultPoints(positive, negative)}};
+                row.teamColor = colors[team.team]; row.teamSeparatorBefore = !table.rows.empty();
+                table.rows.push_back(std::move(row));
+                table.rows.insert(table.rows.end(), children.begin(), children.end());
+            }
+            return table;
+        }
+
+        struct RetainedResultTable {
+            std::string title;
+            FinalSummaryPresentation::Table table;
+            bool score = false;
+        };
+
+        std::vector<RetainedResultTable> retainedResultTables(const Network::Replication::RetainedResultView &result) {
+            namespace F = FinalSummaryPresentation;
+            std::vector<RetainedResultTable> tables{{"CUMULATIVE RANKING", resultScoreTable(result), true}};
+            const auto appendPlayerDetails = [&](unsigned round) {
+                for (const auto &player: result.players) if (const auto *s = resultStatistics(player, round)) {
                     // The sticky scope + stable player ID owns every field even
                     // when the display-name row is outside the viewport.
-                    F::Table detail{(round ? "ROUND " + std::to_string(round) : "CUMULATIVE")
-                            + " PLAYER " + std::to_string(player.playerId), {{"Field"}, {"Value"}}, {}};
+                    const std::string title = (round ? "ROUND " + std::to_string(round) : "CUMULATIVE")
+                            + " PLAYER " + std::to_string(player.playerId);
+                    F::Table detail{{{"Field"}, {"Value"}}, {}};
                     detail.rows = {{{"Display name", player.displayName}},
                         {{"Player identity", std::to_string(player.playerId)}},
                         {{"Owner participant", std::to_string(player.participantId)}},
-                        {{"Team", player.team ? teamName(player.team) : "No team"}},
+                        {{"Team", player.team ? resultTeamName(player.team) : "No team"}},
                         {{"Result departure", player.departed ? "Departed" : "Retained"}}};
                     if (!round) detail.rows.push_back({{"Rank", std::to_string(player.rank)}});
                     for (const auto &[field, value]: std::vector<std::pair<std::string, std::uint64_t>>{
@@ -517,41 +514,39 @@ namespace Duel6 {
                             {"Wins", s->wins}, {"Penalties", s->penalties}, {"Survival ticks", s->survivalTicks},
                             {"Damage", s->damage}, {"Assisted damage", s->assistedDamage}})
                         detail.rows.push_back({{field, std::to_string(value)}});
-                    tables.push_back(std::move(detail));
+                    tables.push_back({title, std::move(detail)});
                 }
             };
-            appendPlayerDetails(model.settings, 0);
-            for (const auto &team: result->teams)
-                model.settings.push_back({"CUMULATIVE TEAM " + teamName(team.team), {{"Field"}, {"Value"}},
-                        {{{"Rank", std::to_string(team.rank)}}}});
-            F::Table settings{"MATCH SETTINGS", {{"Setting"}, {"Value"}}, {}};
-            settings.rows = {{{"Mode", result->mode}}, {{"Teams", std::to_string(result->teamCount)}},
-                {{"Friendly fire", onOff(result->friendlyFire)}}, {{"Assistance", onOff(result->assistance)}},
-                {{"Quick Liquid", onOff(result->quickLiquid)}}, {{"Burnable Trees", onOff(result->burnableTrees)}},
-                {{"Level plan", result->levelPlan}}, {{"Round limit", std::to_string(result->roundLimit)}},
-                {{"Seed", std::to_string(result->seed)}}, {{"Optional scripts", "Disabled"}}};
-            model.settings.push_back(std::move(settings));
-            for (const auto &round: result->rounds) {
+            appendPlayerDetails(0);
+            for (const auto &team: result.teams)
+                tables.push_back({"CUMULATIVE TEAM " + resultTeamName(team.team),
+                        {{{"Field"}, {"Value"}}, {{{"Rank", std::to_string(team.rank)}}}}});
+            F::Table settings{{{"Setting"}, {"Value"}}, {}};
+            settings.rows = {{{"Mode", result.mode}}, {{"Teams", std::to_string(result.teamCount)}},
+                {{"Friendly fire", onOff(result.friendlyFire)}}, {{"Assistance", onOff(result.assistance)}},
+                {{"Quick Liquid", onOff(result.quickLiquid)}}, {{"Burnable Trees", onOff(result.burnableTrees)}},
+                {{"Level plan", result.levelPlan}}, {{"Round limit", std::to_string(result.roundLimit)}},
+                {{"Seed", std::to_string(result.seed)}}, {{"Optional scripts", "Disabled"}}};
+            tables.push_back({"MATCH SETTINGS", std::move(settings)});
+            for (const auto &round: result.rounds) {
                 const std::string title = "ROUND " + std::to_string(round.number);
-                F::Table details{title, {{"Field"}, {"Value"}}, {}};
+                F::Table details{{{"Field"}, {"Value"}}, {}};
                 details.rows.push_back({{"Level", levelDisplayName(round.level)}});
                 details.rows.push_back({{"Orientation", round.mirrored ? "Mirrored" : "Normal"}});
-                const auto selected = outcome(round.outcome);
+                const auto &selected = round.outcome;
                 if (selected.noWinner) details.rows.push_back({{"Outcome", "No winner"}});
-                if (!selected.winningTeam.empty()) details.rows.push_back({{"Winning team", selected.winningTeam}});
-                for (const auto &winner: selected.winners)
-                    details.rows.push_back({{"Winner", winner.name + " / Player " + winner.player
-                            + (winner.departed ? " / Departed" : "")}});
-                for (const auto id: round.rosterOrder) if (const auto *player = playerFor(id))
+                const auto winningTeam = resultTeamName(selected.winningTeam);
+                if (!winningTeam.empty()) details.rows.push_back({{"Winning team", winningTeam}});
+                for (const auto id: selected.winnerPlayerIds) if (const auto *winner = resultPlayer(result, id))
+                    details.rows.push_back({{"Winner", winner->displayName + " / Player " + std::to_string(id)
+                            + (winner->departed ? " / Departed" : "")}});
+                for (const auto id: round.rosterOrder) if (const auto *player = resultPlayer(result, id))
                     details.rows.push_back({{"Roster", player->displayName + " / Player " + std::to_string(id)}});
-                model.rounds.push_back(std::move(details));
-                F::Table statistics{title + " PLAYER RESULTS", model.cumulative.columns, {}};
-                statistics.score = true;
-                appendScores(statistics, round.number);
-                model.rounds.push_back(std::move(statistics));
-                appendPlayerDetails(model.rounds, round.number);
+                tables.push_back({title, std::move(details)});
+                tables.push_back({title + " PLAYER RESULTS", resultScoreTable(result, round.number), true});
+                appendPlayerDetails(round.number);
             }
-            return model;
+            return tables;
         }
 
         struct ResultLine {
@@ -573,13 +568,12 @@ namespace Duel6 {
                     + (row.team ? " / Team " + std::to_string(row.team) : "")
                     + (row.departed ? " / Departed" : " / Retained") : " • No winner"), outcomeSection, outcomeColumns});
             }
-            // The lobby's compact retained-result view uses the same bounded,
-            // integer-preserving projection as the full final overlay.
-            const auto model = finalResultModel(state, false);
-            const auto append = [&](const FinalSummaryPresentation::Table &table) {
+            const auto result = Network::Replication::retainedResultView(state.result);
+            if (!result) return lines;
+            for (const auto &[title, table, score]: retainedResultTables(*result)) {
                 std::string headings;
                 std::vector<std::size_t> widths(table.columns.size());
-                if (table.score || &table == &model.cumulative) {
+                if (score) {
                     widths = {0, 4, 4, 4, 6, 5};
                     for (const auto &row: table.rows)
                         for (std::size_t c = 0; c < row.cells.size(); ++c)
@@ -590,23 +584,20 @@ namespace Duel6 {
                                 + table.columns[c].heading;
                     }
                 } else for (const auto &column: table.columns) headings += column.heading + "  ";
-                lines.push_back({table.title, table.title, headings, true});
-                lines.push_back({headings, table.title, headings});
+                lines.push_back({title, title, headings, true});
+                lines.push_back({headings, title, headings});
                 for (const auto &row: table.rows) {
                     std::string text = row.nested ? "    " : "";
                     for (std::size_t c = 0; c < row.cells.size(); ++c) {
                         const auto &cell = row.cells[c];
-                        if (table.score || &table == &model.cumulative) {
+                        if (score) {
                             if (c) text += "|" + std::string(widths[c] - utf8Length(cell), ' ') + cell;
                             else text += cell + std::string(widths[c] - utf8Length(text) - utf8Length(cell), ' ');
                         } else text += cell + "  ";
                     }
-                    lines.push_back({std::move(text), table.title, headings});
+                    lines.push_back({std::move(text), title, headings});
                 }
-            };
-            append(model.cumulative);
-            for (const auto &table: model.settings) append(table);
-            for (const auto &table: model.rounds) append(table);
+            }
             return lines;
         }
 
@@ -1225,7 +1216,8 @@ namespace Duel6 {
             }
             if (plan.layout.horizontalBack.contains(x, y)) moveFinalSummary(snap, 0, -8);
             else if (plan.layout.horizontalForward.contains(x, y)) moveFinalSummary(snap, 0, 8);
-            if (plan.layout.body.contains(x, y)) focus = snap.host ? 2 : 1;
+            if (plan.layout.navigation.height && plan.layout.body.contains(x, y))
+                focus = snap.host ? 2 : 1;
             return;
         }
         const Float32 scale = canvasScale(width, height);
@@ -1550,7 +1542,10 @@ namespace Duel6 {
             if (snap.canonical->phase == Network::Replication::Phase::RoundSummary)
                 count = snap.host ? 3 : 2;
             else count = 1;
-        } else if (snap.journey == Client::NetworkJourney::Summary) count = snap.host ? 3 : 2;
+        } else if (snap.journey == Client::NetworkJourney::Summary) {
+            count = snap.host ? 2 : 1;
+            if (finalSummaryPlan(snap).layout.navigation.height) ++count;
+        }
         else if (snap.journey == Client::NetworkJourney::Failure) {
             std::string reason;
             count = snap.selectedSessionChanged ? 1 : retryEligible(snap, reason) ? 3 : 2;
@@ -2139,6 +2134,9 @@ namespace Duel6 {
             finalSession = currentSnapshot.canonical->sessionId;
             finalMatch = currentSnapshot.canonical->matchId;
         }
+        if (confirmation == Confirmation::None && currentSnapshot.journey == Client::NetworkJourney::Summary
+            && focus == resultFocusIndex(currentSnapshot, localPlayers.size())
+            && !finalSummaryPlan(currentSnapshot).layout.navigation.height) focus = 0;
         clearConfirmedPassword();
         if (confirmation == Confirmation::None && currentSnapshot.journey == Client::NetworkJourney::Lobby
             && currentSnapshot.host && currentSnapshot.canonical
@@ -3098,7 +3096,15 @@ namespace Duel6 {
 
     FinalSummaryPresentation::Plan NetworkMenu::finalSummaryPlan(const Client::NetworkRuntimeSnapshot &snap) const {
         using namespace FinalSummaryPresentation;
-        auto model = snap.canonical ? finalResultModel(*snap.canonical, snap.host) : Model{};
+        Model model;
+        model.scope = snap.host ? Scope::NetworkHost : Scope::NetworkGuest;
+        if (snap.canonical) {
+            if (const auto result = Network::Replication::retainedResultView(snap.canonical->result)) {
+                model.completedRounds = result->completedRounds;
+                model.roundLimit = result->roundLimit;
+                model.cumulative = resultScoreTable(*result);
+            }
+        }
         const bool enabled = snap.journey == Client::NetworkJourney::Summary && confirmation == Confirmation::None;
         if (snap.host) model.actions = {{Action::ReturnToLobby, enabled, enabled && focus == 0},
                                        {Action::EndSession, enabled, enabled && focus == 1}};

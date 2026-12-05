@@ -8,7 +8,7 @@
 
 namespace Duel6::FinalSummaryPresentation {
     namespace {
-        constexpr int Glyph = 8, Pitch = 18, HeaderHeight = 64, NavigationHeight = 36;
+        constexpr int Glyph = 8, Pitch = 18, ScoreHeight = 32, NavigationHeight = 36;
         const Color White(255), Black(0), Header(0, 0, 255);
 
         std::vector<std::size_t> boundaries(const std::string &text) {
@@ -72,60 +72,30 @@ namespace Duel6::FinalSummaryPresentation {
         }
 
         struct MeasuredTable {
-            const Table *table = nullptr;
             std::vector<int> widths;
             std::vector<int> rowTops;
-            int top = 0, height = 0, width = 0, header = HeaderHeight, textHeight = 16, pitch = Pitch;
+            int height = ScoreHeight, width = 0;
         };
 
-        std::vector<MeasuredTable> measure(const std::vector<Table> &tables, int availableWidth,
-                                            ScrollBounds &bounds) {
-            std::vector<MeasuredTable> result;
-            for (std::size_t index = 0; index < tables.size(); ++index) {
-                const auto &table = tables[index];
-                MeasuredTable measured;
-                measured.table = &table;
-                measured.top = bounds.contentHeight;
-                if (table.score) {
-                    measured.header = index == 0 ? 32 : 56;
-                    measured.textHeight = measured.pitch = 32;
-                }
-                measured.height = measured.header;
-                for (std::size_t i = 0; i < table.columns.size(); ++i) {
-                    const auto &column = table.columns[i];
-                    measured.widths.push_back(std::max({column.minimumWidth,
-                            table.score && column.numeric ? scoreColumnWidth(column.heading) : 0,
-                            textWidth(column.heading, measured.textHeight)
-                                + (table.score && i == 0 ? 48 : 16)}));
-                }
-                for (const auto &row: table.rows) {
-                    if (row.teamSeparatorBefore) measured.height += 8;
-                    measured.rowTops.push_back(measured.height);
-                    measured.height += measured.pitch;
-                    for (std::size_t i = 0; i < row.cells.size() && i < measured.widths.size(); ++i) {
-                        const int inset = table.score && i == 0 ? 32
-                                : !table.score && i == 0 && row.teamColor ? 20 : 0;
-                        measured.widths[i] = std::max(measured.widths[i],
-                                textWidth(row.cells[i], measured.textHeight) + 16 + inset);
-                    }
-                }
-                for (int width: measured.widths) measured.width += width;
-                // Identity receives remaining width AFTER all numeric columns.
-                if (!table.score && !measured.widths.empty() && measured.width < availableWidth) {
-                    auto identity = std::find_if(table.columns.begin(), table.columns.end(),
-                            [](const Column &column) { return !column.numeric; });
-                    const auto index = identity == table.columns.end() ? 0 : identity - table.columns.begin();
-                    measured.widths[index] += availableWidth - measured.width;
-                    measured.width = availableWidth;
-                }
-                measured.width = std::max(measured.width, textWidth(table.title) + 16);
-                if (table.score) measured.width = std::max(measured.width, textWidth("---SCORE---", 32));
-                bounds.contentWidth = std::max(bounds.contentWidth, measured.width);
-                bounds.contentHeight += measured.height;
-                bounds.totalRows += table.rows.size();
-                result.push_back(std::move(measured));
+        MeasuredTable measure(const Table &table) {
+            MeasuredTable measured;
+            for (std::size_t i = 0; i < table.columns.size(); ++i) {
+                const auto &column = table.columns[i];
+                measured.widths.push_back(std::max(column.numeric ? scoreColumnWidth(column.heading) : 0,
+                        textWidth(column.heading, ScoreHeight) + (i == 0 ? 48 : 16)));
             }
-            return result;
+            for (const auto &row: table.rows) {
+                if (row.teamSeparatorBefore) measured.height += 8;
+                measured.rowTops.push_back(measured.height);
+                measured.height += ScoreHeight;
+                for (std::size_t i = 0; i < row.cells.size() && i < measured.widths.size(); ++i) {
+                    measured.widths[i] = std::max(measured.widths[i],
+                            textWidth(row.cells[i], ScoreHeight) + (i == 0 ? 48 : 16));
+                }
+            }
+            for (int width: measured.widths) measured.width += width;
+            measured.width = std::max(measured.width, textWidth("---SCORE---", ScoreHeight));
+            return measured;
         }
 
         const char *caption(Action action) {
@@ -187,45 +157,23 @@ namespace Duel6::FinalSummaryPresentation {
             clearBottom = layout.status.y - 16;
         }
 
-        std::vector<Table> tables{model.cumulative};
-        tables.back().score = true;
-        if (network) {
-            // Keep the established match outcome after cumulative scores. Last
-            // round scope/number remains in the adapter's existing round detail.
-            Table outcomes{"Outcome identities", {{"Outcome scope"}, {"Complete display name"}, {"Player identity"},
-                                                  {"Team"}, {"Departure"}}, {}};
-            const auto &outcome = model.matchOutcome;
-            if (outcome.noWinner) outcomes.rows.push_back({{"Match", "No winner", "", "", ""}});
-            if (!outcome.winningTeam.empty())
-                outcomes.rows.push_back({{"Match", outcome.winningTeam, "", outcome.winningTeam, ""}});
-            for (const auto &winner: outcome.winners)
-                outcomes.rows.push_back({{"Match", winner.name, winner.player, winner.team,
-                                          winner.departed ? "Departed" : ""}});
-            if (!outcomes.rows.empty()) tables.push_back(std::move(outcomes));
-            tables.insert(tables.end(), model.settings.begin(), model.settings.end());
-            tables.insert(tables.end(), model.rounds.begin(), model.rounds.end());
-        }
-        // Measure content before allocating its frame. Hidden network history
-        // changes scroll bounds, never the primary score panel's desired height.
+        const auto &table = model.cumulative;
+        const auto measured = measure(table);
         const int maximumWidth = std::max(1, G::maximumStatusContentWidth(clientWidth));
-        auto measured = measure(tables, maximumWidth, plan.bounds);
-        const int viewportWidth = std::min(maximumWidth, measured.front().width);
-        plan.bounds = {};
-        measured = measure(tables, viewportWidth, plan.bounds);
-        const int primaryHeight = measured.front().height;
-        // A solo network result still needs one complete row under the tallest
-        // supporting header. This minimum is independent of history length.
-        const int desiredViewport = network ? std::max(primaryHeight, 88) : primaryHeight;
+        const int viewportWidth = std::min(maximumWidth, measured.width);
+        plan.bounds.contentHeight = measured.height;
+        plan.bounds.contentWidth = measured.width;
+        plan.bounds.totalRows = table.rows.size();
+        const int frameHeight = G::BaseHeight - ScoreHeight;
         const int maximumHeight = std::max(1, clearBottom - 16);
-        const bool navigation = plan.bounds.contentHeight > desiredViewport
-                || plan.bounds.contentWidth > viewportWidth || desiredViewport + 128 > maximumHeight;
+        const bool navigation = measured.width > viewportWidth || measured.height + frameHeight > maximumHeight;
         const int navHeight = navigation ? NavigationHeight : 0;
         const int statusContentWidth = G::statusContentWidth(
                 std::max(textWidth(counter, G::StatusTextHeight), textWidth(completion, G::StatusTextHeight)));
         const int panelContentWidth = std::max(viewportWidth,
                 network ? statusContentWidth : std::min(statusContentWidth, maximumWidth));
         auto geometry = G::centered(panelContentWidth,
-                desiredViewport - 32 + navHeight, clientWidth, clientHeight);
+                 measured.height - ScoreHeight + navHeight, clientWidth, clientHeight);
         geometry.height = std::min(geometry.height, maximumHeight);
         geometry.top = std::min((clientHeight - geometry.height) / 2, clearBottom - geometry.height);
         layout.panel = {geometry.left, geometry.top, geometry.width, geometry.height};
@@ -238,20 +186,16 @@ namespace Duel6::FinalSummaryPresentation {
                               layout.title.width, G::StripHeight};
         layout.body = {clientWidth / 2 - viewportWidth / 2,
                        panel.y + ScoreSummaryGeometry::ColumnsTop, viewportWidth,
-                       std::max(0, panel.height - 128)};
+                        std::max(0, panel.height - frameHeight)};
         const int documentViewportHeight = std::max(0, layout.body.height - navHeight);
         if (navigation) layout.navigation = {layout.body.x, layout.body.y + documentViewportHeight,
                                             layout.body.width, 24};
         plan.bounds.vertical = std::max(0, plan.bounds.contentHeight - documentViewportHeight);
         plan.bounds.horizontal = std::max(0, plan.bounds.contentWidth - layout.body.width);
-        // Fixed 18px steps can skip the entire visibility interval of a 32px
-        // row under a 56px sticky header in a compact 96px viewport. Retain the
-        // normal step size but visit each row's exact alignment in both
-        // directions, without enlarging the panel or drawing partial rows.
+        // Keep 18px steps but include complete-row alignments in both directions.
         std::vector<int> alignments{0, plan.bounds.vertical};
-        for (const auto &table: measured)
-            for (const int rowTop: table.rowTops)
-                alignments.push_back(clampedOffset(table.top + rowTop - table.header, plan.bounds.vertical));
+        for (const int rowTop: measured.rowTops)
+            alignments.push_back(clampedOffset(rowTop - ScoreHeight, plan.bounds.vertical));
         std::sort(alignments.begin(), alignments.end());
         for (const int alignment: alignments)
             while (plan.bounds.verticalPositions.back() < alignment)
@@ -263,23 +207,8 @@ namespace Duel6::FinalSummaryPresentation {
         }
         plan.scroll = {clampedOffset(requested.vertical, plan.bounds.vertical),
                         clampedOffset(requested.horizontal, plan.bounds.horizontal)};
-        std::size_t stickyIndex = 0;
-        for (std::size_t i = 0; i < measured.size(); ++i)
-            if (measured[i].top <= plan.scroll.vertical) stickyIndex = i;
-        const auto hasVisibleRow = [&](const MeasuredTable &table) {
-            return std::any_of(table.rowTops.begin(), table.rowTops.end(), [&](int rowTop) {
-                const int y = table.top + rowTop - plan.scroll.vertical;
-                return y >= table.header && y + table.textHeight <= documentViewportHeight;
-            });
-        };
-        // A following section can expose a complete row before its document
-        // origin reaches the top. Once the old section has no visible rows,
-        // that row's own section and columns must own the sticky header.
-        if (!hasVisibleRow(measured[stickyIndex]))
-            for (std::size_t i = stickyIndex + 1; i < measured.size(); ++i)
-                if (hasVisibleRow(measured[i])) { stickyIndex = i; break; }
-        layout.rows = {layout.body.x, layout.body.y + measured[stickyIndex].header, layout.body.width,
-                       std::max(0, documentViewportHeight - measured[stickyIndex].header)};
+        layout.rows = {layout.body.x, layout.body.y + ScoreHeight, layout.body.width,
+                        std::max(0, documentViewportHeight - ScoreHeight)};
 
         fill(plan, {0, 0, clientWidth, clientHeight}, Color(128, 0, 0, model.curtainAlpha));
         fill(plan, panel, Color(255, 255, 255, 80));
@@ -290,84 +219,44 @@ namespace Duel6::FinalSummaryPresentation {
         for (std::size_t i = 0; i < status.size(); ++i)
             text(plan, (clientWidth - textWidth(status[i])) / 2, layout.status.y + int(i) * Pitch, status[i]);
 
-        const auto tableLeft = [&](const MeasuredTable &table) {
-            const int overflow = std::max(0, table.width - layout.rows.width);
-            const int centered = table.table->score ? std::max(0, (layout.rows.width - table.width) / 2) : 0;
-            return layout.rows.x + centered - std::min(plan.scroll.horizontal, overflow);
-        };
-
-        auto drawHeading = [&](const MeasuredTable &table, int top, const Rect &clip) {
-            const bool score = table.table->score;
-            const int originX = tableLeft(table);
-            const bool primary = table.table == &tables.front();
-            if (!primary) {
-                if (!score) fill(plan, intersection({layout.rows.x, top + 4, layout.rows.width, 28}, clip), Header);
-                clippedText(plan, layout.rows.x + 8, top + (score ? 0 : 10), table.table->title, clip);
-            }
-            int x = originX;
-            for (std::size_t c = 0; c < table.widths.size(); ++c) {
-                const auto &column = table.table->columns[c];
-                const int standard = score && column.numeric ? scoreColumnWidth(column.heading) : 0;
-                const int tx = standard ? x + table.widths[c] - standard + scoreHeadingInset(column.heading)
-                        : column.numeric ? x + table.widths[c] - 8 - textWidth(column.heading, table.textHeight)
-                        : x + (score ? 5 : 8);
-                clippedText(plan, tx, top + (primary ? 0 : score ? 24 : 42), column.heading, clip, table.textHeight);
-                x += table.widths[c];
-            }
-        };
-        const Rect headerClip{layout.rows.x, layout.body.y, layout.rows.width, measured[stickyIndex].header};
-        drawHeading(measured[stickyIndex], layout.body.y, headerClip);
-        std::size_t rowNumber = 0, firstVisible = 0, lastVisible = 0;
-        for (std::size_t t = 0; t < measured.size(); ++t) {
-            const auto &table = measured[t];
-            const bool score = table.table->score;
-            const int top = layout.body.y + table.top - plan.scroll.vertical;
-            // Never show a section's rows beneath another section's headings.
-            // Nonsticky sections retain continuous inline presentation only
-            // when their complete header allocation is inside the row viewport.
-            if (t < stickyIndex || (t != stickyIndex
-                    && (top < layout.rows.y || top + table.header > layout.rows.y + layout.rows.height))) {
-                rowNumber += table.table->rows.size();
-                continue;
-            }
-            if (t != stickyIndex) drawHeading(table, top, layout.rows);
-            std::optional<Color> teamSurface;
-            for (std::size_t r = 0; r < table.table->rows.size(); ++r) {
-                ++rowNumber;
-                const auto &row = table.table->rows[r];
-                if (row.teamColor) teamSurface = row.teamColor->withAlpha(178);
-                const int y = top + table.rowTops[r];
-                if (row.teamSeparatorBefore) fill(plan,
-                        intersection({score ? tableLeft(table) : layout.rows.x, y - 6,
-                                      score ? table.width : layout.rows.width, 2}, layout.rows), Color(255, 255, 255, 178));
-                if (y < layout.rows.y || y + table.textHeight > layout.rows.y + layout.rows.height) continue;
-                if (!firstVisible) firstVisible = rowNumber;
-                lastVisible = rowNumber;
-                int x = tableLeft(table);
-                if (score) {
-                    const Color surface = row.teamColor ? *teamSurface : row.nested && teamSurface
-                            ? teamSurface->scale(0.2f) : Color(0, 0, 255, 178);
-                    const Rect surfaceClip{layout.rows.x, layout.rows.y - 1, layout.rows.width, layout.rows.height + 1};
-                    fill(plan, intersection({x, y - 1, table.width, table.textHeight}, surfaceClip), surface);
+        const int tableLeft = layout.rows.x - plan.scroll.horizontal;
+        const Rect headerClip{layout.rows.x, layout.body.y, layout.rows.width, ScoreHeight};
+        int headingX = tableLeft;
+        for (std::size_t c = 0; c < measured.widths.size(); ++c) {
+            const auto &column = table.columns[c];
+            const int standard = column.numeric ? scoreColumnWidth(column.heading) : 0;
+            const int tx = standard ? headingX + measured.widths[c] - standard + scoreHeadingInset(column.heading)
+                    : column.numeric ? headingX + measured.widths[c] - 8 - textWidth(column.heading, ScoreHeight)
+                    : headingX + 5;
+            clippedText(plan, tx, layout.body.y, column.heading, headerClip, ScoreHeight);
+            headingX += measured.widths[c];
+        }
+        std::size_t firstVisible = 0, lastVisible = 0;
+        std::optional<Color> teamSurface;
+        const Rect surfaceClip{layout.rows.x, layout.rows.y - 1, layout.rows.width, layout.rows.height + 1};
+        for (std::size_t r = 0; r < table.rows.size(); ++r) {
+            const auto &row = table.rows[r];
+            if (row.teamColor) teamSurface = row.teamColor->withAlpha(178);
+            const int y = layout.body.y + measured.rowTops[r] - plan.scroll.vertical;
+            if (row.teamSeparatorBefore) fill(plan,
+                    intersection({tableLeft, y - 6, measured.width, 2}, layout.rows), Color(255, 255, 255, 178));
+            if (y < layout.rows.y || y + ScoreHeight > layout.rows.y + layout.rows.height) continue;
+            if (!firstVisible) firstVisible = r + 1;
+            lastVisible = r + 1;
+            const Color surface = row.teamColor ? *teamSurface : row.nested && teamSurface
+                    ? teamSurface->scale(0.2f) : Color(0, 0, 255, 178);
+            fill(plan, intersection({tableLeft, y - 1, measured.width, ScoreHeight}, surfaceClip), surface);
+            int x = tableLeft;
+            for (std::size_t c = 0; c < measured.widths.size(); ++c) {
+                if (c < row.cells.size()) {
+                    const bool numeric = table.columns[c].numeric;
+                    const Color color = row.teamColor ? Black : numeric ? Color::YELLOW : row.identityColor;
+                    if (c > 0) clippedText(plan, x, y, "|", layout.rows, ScoreHeight, row.teamColor ? Black : Color::YELLOW);
+                    const int tx = numeric ? x + measured.widths[c] - textWidth(row.cells[c], ScoreHeight)
+                            : x + (c == 0 ? row.teamColor ? 0 : 5 : 16);
+                    clippedText(plan, tx, y, row.cells[c], layout.rows, ScoreHeight, color);
                 }
-                for (std::size_t c = 0; c < table.widths.size(); ++c) {
-                    if (c < row.cells.size()) {
-                        int inset = score ? (c == 0 ? row.teamColor ? 0 : 5 : 16) : 8;
-                        if (!score && c == 0 && row.teamColor) {
-                            fill(plan, intersection({x + inset, y + 3, 12, 10}, layout.rows), *row.teamColor);
-                            inset += 20;
-                        }
-                        const Color color = !score ? White : row.teamColor ? Black
-                                : table.table->columns[c].numeric ? Color::YELLOW : row.identityColor;
-                        if (score && c > 0) {
-                            clippedText(plan, x, y, "|", layout.rows, 32, row.teamColor ? Black : Color::YELLOW);
-                        }
-                        const int tx = table.table->columns[c].numeric
-                                ? x + table.widths[c] - (score ? 0 : 8) - textWidth(row.cells[c], table.textHeight) : x + inset;
-                        clippedText(plan, tx, y, row.cells[c], layout.rows, table.textHeight, color);
-                    }
-                    x += table.widths[c];
-                }
+                x += measured.widths[c];
             }
         }
         if (plan.bounds.vertical) {

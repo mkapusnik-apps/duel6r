@@ -141,21 +141,7 @@ namespace Duel6 {
         Model model;
         model.completedRounds = game.getCurrentRound() + 1;
         model.roundLimit = game.getSettings().getMaxRounds();
-        model.lastRoundNumber = model.completedRounds;
         model.curtainAlpha = getGameOverOverlay().getAlpha();
-        const auto &outcome = game.getRound().getEstablishedOutcome();
-        model.lastRoundOutcome.noWinner = outcome.kind == MatchResultRules::OutcomeKind::NoWinner;
-        static const char *teams[] = {"", "Alpha", "Bravo", "Charlie", "Delta"};
-        if (outcome.team > 0 && outcome.team <= 4) model.lastRoundOutcome.winningTeam = teams[outcome.team];
-        for (const auto id: outcome.winners) {
-            const auto player = std::find_if(game.getPlayers().begin(), game.getPlayers().end(),
-                    [id](const auto &value) { return value.getRosterSlot() + 1 == id; });
-            if (player != game.getPlayers().end())
-                model.lastRoundOutcome.winners.push_back({player->getPerson().getName(), {},
-                        model.lastRoundOutcome.winningTeam, false});
-        }
-        model.matchOutcome = model.lastRoundOutcome;
-        model.cumulative.title = "CUMULATIVE RANKING";
         model.cumulative.columns = {{""}, {"K", true}, {"A", true}, {"D", true},
                                     {"K/D", true}, {"PTS", true}};
         const Ranking ranking = game.getMode().getRanking(game.getPlayers());
