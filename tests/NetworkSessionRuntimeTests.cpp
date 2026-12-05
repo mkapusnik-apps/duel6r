@@ -4477,7 +4477,7 @@ D6R_TEST_CASE("Network final delay keeps only the session action and legacy rank
     }
 }
 
-D6R_TEST_CASE("Network final delay drops activation resolved before completed results arrive") {
+D6R_TEST_CASE("Network final delay cannot dispatch completed actions before NET-06 is rendered") {
     ReviewMenuFixture f;
     ReviewController controller(f);
     auto &menu = f.menu;
@@ -4487,7 +4487,7 @@ D6R_TEST_CASE("Network final delay drops activation resolved before completed re
         D6R_REQUIRE(menu.confirmation == NetworkMenu::Confirmation::None);
         D6R_REQUIRE(menu.runtime.pendingHostCommands.empty() && menu.runtime.pendingGuestCommands.empty());
     };
-    for (bool host : {true, false}) {
+    for (bool host : {true, false}) for (bool armedDialog : {false, true}) {
         f.lobby(host);
         menu.runtime.current.publicSession = true;
         auto state = *menu.runtime.current.canonical;
@@ -4498,18 +4498,48 @@ D6R_TEST_CASE("Network final delay drops activation resolved before completed re
         menu.update(0);
         const auto delay = menu.runtime.snapshot();
         D6R_REQUIRE(delay.journey == Journey::Match);
+        f.draw();
+        D6R_REQUIRE(f.text("Round frozen • Final results in 1s") && !f.text("End of Game"));
+        const auto sessionConfirmation = host ? NetworkMenu::Confirmation::End : NetworkMenu::Confirmation::Leave;
+        if (armedDialog) {
+            f.click(750, 94); f.click(750, 94, false);
+            menu.update(0);
+            D6R_REQUIRE(menu.confirmation == sessionConfirmation && menu.confirmationInputArmed);
+            f.draw();
+            D6R_REQUIRE(f.text(host ? "End session for everyone?" : "Leave session?"));
+        }
 
         state.phase = R::Phase::FinalSummary;
         state.completedRounds = 1;
         state.roundEndCountdown = 0;
         menu.runtime.applyCanonical(state);
         D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Summary);
-        f.key(SDLK_RETURN); // Completion arrived, but Match focus has not reset yet.
+        f.key(SDLK_RETURN); // The new snapshot must not accept the old confirmation.
+        D6R_REQUIRE(menu.confirmation == (armedDialog ? sessionConfirmation : NetworkMenu::Confirmation::None));
+        D6R_REQUIRE(menu.runtime.pendingHostCommands.empty() && menu.runtime.pendingGuestCommands.empty());
+        menu.update(0); // As in Application, update follows render and precedes the next input.
+        noAction(); // Update dismissed the modal, but did not change the visible frame.
+        for (auto key : {SDLK_RETURN, SDLK_SPACE, SDLK_ESCAPE}) {
+            f.key(key);
+            noAction();
+        }
+        const auto plan = menu.finalSummaryPlan(menu.runtime.snapshot());
+        const auto button = plan.actions.front().bounds;
+        const auto clickCompleted = [&] {
+            const int x = button.x + 5, y = plan.layout.height - button.y - 5;
+            f.click(x, y); f.click(x, y, false);
+        };
+        clickCompleted();
+        noAction();
+        controller.pulse(SDL_CONTROLLER_BUTTON_B);
         noAction();
         controller.setButton(SDL_CONTROLLER_BUTTON_A, true);
         menu.update(0);
+        noAction();
+        f.draw();
+        D6R_REQUIRE(f.text("End of Game"));
         menu.update(0);
-        noAction(); // A press on arrival cannot acquire a completed action while held.
+        noAction(); // Rendering must not replay a held confirm edge.
         controller.setButton(SDL_CONTROLLER_BUTTON_A, false);
         menu.update(0);
 
@@ -4517,7 +4547,9 @@ D6R_TEST_CASE("Network final delay drops activation resolved before completed re
         D6R_REQUIRE_EQ(0, menu.focus);
         menu.activate(SDLK_UNKNOWN, &delay);
         noAction();
-        f.key(SDLK_RETURN); // A fresh press uses the completed view's action set.
+        if (armedDialog) clickCompleted(); // A fresh click uses the displayed action bounds.
+        else if (host) f.key(SDLK_RETURN);
+        else controller.pulse(SDL_CONTROLLER_BUTTON_A);
         if (host) {
             D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingGuestCommands.size());
             D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::ReturnToLobby),
@@ -8244,6 +8276,7 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
     D6R_REQUIRE_EQ(F::Action::Leave, initial.actions.front().state.action);
     const auto &leave = initial.actions.front().bounds;
     const auto click = [&](const F::Rect &rect) { f.click(rect.x + 5, initial.layout.height - rect.y - 5); };
+    f.draw();
     f.key(SDLK_TAB);
     D6R_REQUIRE_EQ(1, f.menu.focus); // Overflow retains a navigation focus target.
     click(initial.layout.horizontalForward);
@@ -8380,7 +8413,7 @@ D6R_TEST_CASE("NET-04-R keeps completed and interrupted result details under sti
     f.menu.runtime.current.publicSession = true;
     f.menu.runtime.current.journey = Client::NetworkJourney::Summary;
     f.video.screen = ScreenParameters(850, 700, 24, 24, 0, false);
-    f.menu.focus = 0; f.key(SDLK_RETURN);
+    f.menu.focus = 0; f.draw(); f.key(SDLK_RETURN);
     D6R_REQUIRE_EQ(1u, f.menu.runtime.pendingGuestCommands.size());
     const auto command = Network::HostComposition::deserialize(f.menu.runtime.pendingGuestCommands.front());
     D6R_REQUIRE(command && command->kind == Network::HostComposition::Kind::ReturnToLobby);

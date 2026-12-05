@@ -40,6 +40,16 @@ namespace Duel6 {
     private:
         enum class SetupScreen { Entry, Host, Join, Browser };
         enum class Confirmation { None, Leave, End };
+        struct FinalActionView {
+            Client::NetworkJourney journey;
+            Network::Replication::Identity session, match;
+            bool host;
+            Confirmation confirmation;
+            bool operator==(const FinalActionView &other) const {
+                return journey == other.journey && session == other.session && match == other.match
+                    && host == other.host && confirmation == other.confirmation;
+            }
+        };
         AppService &service;
         Renderer &renderer;
         Font &font;
@@ -113,9 +123,12 @@ namespace Duel6 {
         Confirmation pointerConfirmation = Confirmation::None;
         Client::NetworkJourney pointerJourney = Client::NetworkJourney::Inactive;
         mutable Client::NetworkJourney renderingJourney = Client::NetworkJourney::Inactive;
+        mutable std::optional<FinalActionView> renderedFinalActions;
 
         void beforeStart(Context *) override;
         void beforeClose(Context *) override;
+        std::optional<FinalActionView> finalActionView(const Client::NetworkRuntimeSnapshot &snapshot) const;
+        bool finalActionsWereRendered(const Client::NetworkRuntimeSnapshot &snapshot) const;
         void activate(SDL_Keycode keyboardSource = SDLK_UNKNOWN,
                       const Client::NetworkRuntimeSnapshot *inputSnapshot = nullptr);
         void showConfirmation(Confirmation value);
