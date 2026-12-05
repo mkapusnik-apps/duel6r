@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="850" viewBox="0 0 900 850">
   <title>NET-02-LA — Listening popup, wildcard mode</title>
-  <desc>NET-02-listening-popup with NET-02-listen-all. Name and Port share a visible row above the popup and cannot be edited while it is open. Popup geometry, mode row, help, scrolling disabled address list and Close remain unchanged. The popup overlays the local-player header and its right-aligned count. No count or capacity line is repeated below the panels. Underlying panels/list bodies and conditional feedback retain their allocation. Bottom-left logical action bounds are Start session (117,38,300,32) and Back (433,38,300,32), translated exactly to canvas origin (25,20). The NET-02 geometry table owns exact bounds. No listing/direct-play help or idle readiness text. Annotations are outside the canvas.</desc>
+  <desc>NET-02-listening-popup with NET-02-listen-all. Name and Port share a visible row above the popup and cannot be edited while it is open. The popup meets the bottom edge of the Interface field and matches its width. Five complete checked, disabled address rows fit above Close. Static popup help is absent; list-position feedback appears when needed. The popup overlays the local-player header and its right-aligned count. No count or capacity line is repeated below the panels. Underlying panels/list bodies and conditional feedback retain their allocation. Bottom-left logical action bounds are Start session (117,38,300,32) and Back (433,38,300,32), translated exactly to canvas origin (25,20). The NET-02 specification owns exact bounds. No listing/direct-play help or idle readiness text. Annotations are outside the canvas.</desc>
   <rect width="900" height="850" fill="white"/>
   <g fill="none" stroke="black">
     <rect x="25" y="20" width="850" height="700"/>
@@ -25,31 +25,33 @@
     <text x="819" y="349" text-anchor="end" textLength="128" lengthAdjust="spacingAndGlyphs">Local players: 1</text>
     <text x="292" y="672" text-anchor="middle">Start session</text><text x="608" y="672" text-anchor="middle">Back</text>
   </g>
-  <rect x="285" y="271" width="540" height="249" fill="white" stroke="black"/>
+  <rect x="285" y="263" width="540" height="255" fill="white" stroke="black"/>
   <g fill="none" stroke="black">
-    <path d="M285 297H825"/>
-    <rect x="295" y="305" width="520" height="28" stroke-width="2"/>
-    <rect x="301" y="311" width="16" height="16"/>
-    <rect x="295" y="385" width="520" height="78"/>
-    <rect x="303" y="391" width="16" height="16"/>
+    <path d="M285 289H825"/>
+    <rect x="295" y="297" width="520" height="28" stroke-width="2"/>
+    <rect x="301" y="303" width="16" height="16"/>
+    <rect x="295" y="336" width="520" height="128"/>
+    <rect x="303" y="344" width="16" height="16"/>
+    <rect x="303" y="368" width="16" height="16"/>
+    <rect x="303" y="392" width="16" height="16"/>
     <rect x="303" y="416" width="16" height="16"/>
-    <rect x="303" y="441" width="16" height="16"/>
-    <rect x="715" y="480" width="100" height="28"/>
+    <rect x="303" y="440" width="16" height="16"/>
+    <rect x="715" y="478" width="100" height="28"/>
   </g>
   <g fill="black" font-family="sans-serif" font-size="16">
-    <text x="297" y="290">LISTENING INTERFACE</text>
-    <text x="302" y="325">✓</text><text x="327" y="325">Listen on all</text>
-    <text x="297" y="352">Uses 0.0.0.0. The operating system controls coverage.</text>
-    <text x="297" y="376">Turn off Listen on all to choose individual addresses.</text>
-    <text x="304" y="405">✓</text><text x="329" y="405">127.0.0.1 — Same machine (disabled)</text>
-    <text x="304" y="430">✓</text><text x="329" y="430">192.168.1.24 — Private LAN (disabled)</text>
-    <text x="304" y="455">✓</text><text x="329" y="455">10.0.0.8 — Private LAN (disabled)</text>
-    <text x="297" y="499">Changes are kept when closed.</text><text x="744" y="499">Close</text>
+    <text x="297" y="282">LISTENING INTERFACE</text>
+    <text x="302" y="317">✓</text><text x="327" y="317">Listen on all</text>
+    <text x="304" y="358">✓</text><text x="329" y="358">127.0.0.1 — Same machine (disabled)</text>
+    <text x="304" y="382">✓</text><text x="329" y="382">192.168.1.24 — Private LAN (disabled)</text>
+    <text x="304" y="406">✓</text><text x="329" y="406">10.0.0.8 — Private LAN (disabled)</text>
+    <text x="304" y="430">✓</text><text x="329" y="430">10.0.0.9 — Private LAN (disabled)</text>
+    <text x="304" y="454">✓</text><text x="329" y="454">10.0.0.10 — Private LAN (disabled)</text>
+    <text x="297" y="497">Addresses 1–5 of 6</text><text x="744" y="497">Close</text>
   </g>
   <g fill="black" font-family="sans-serif" font-size="14">
     <text x="25" y="755">ANNOTATIONS — structural allocation only. Address literals are example assigned inputs.</text>
-    <text x="25" y="779">Read heading → focused mode → help → address list → Close. Disabled rows cannot toggle.</text>
-    <text x="25" y="803">Only address rows scroll. Mode/help/Close and the underlying validation/footer stay fixed.</text>
+    <text x="25" y="779">Read heading → focused mode → address list → Close. Disabled rows cannot toggle.</text>
+    <text x="25" y="803">Only address rows scroll. Mode and Close stay fixed, as do the underlying validation and footer.</text>
     <text x="25" y="827">Popup owns focus/pointer input. Back closes and retains changes. No service starts here.</text>
   </g>
 </svg>

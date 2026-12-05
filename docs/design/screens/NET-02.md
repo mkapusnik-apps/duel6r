@@ -11,7 +11,7 @@ The [shared visual baseline](../../design.md#unified-network-presentation) appli
 - **UX-NET-02-001** The host task must keep a fixed title and endpoint region above two equal-height setup panels.
 - **UX-NET-02-002** The first setup row must show `Name:` with its framed text field, then `Port:` with a separate framed text field on the same baseline. The Name field must align with the Listening interface and Password value areas; their labels remain in the left column.
 - **UX-NET-02-003** The Port field must provide room for about eight standard text characters after padding, keeping all five digits and its existing focus cue visible without horizontal scrolling.
-- **UX-NET-02-004** The collapsed listening interface selector must show the label `Interface:` and the existing listening mode and selection summary. Use this label in editable setup and behind the open popup. This replaces the older collapsed caption in the shared design system for NET-02 only; keep `LISTENING INTERFACE` as the popup title and retain all help and feedback copy.
+- **UX-NET-02-004** The collapsed listening interface selector must show the label `Interface:` and the existing listening mode and selection summary. Use this label in editable setup and behind the open popup. This replaces the older collapsed caption in the shared design system for NET-02 only; keep `LISTENING INTERFACE` as the popup title and retain live feedback. Static popup help must follow UX-NET-02-024, UX-NET-02-025, and UX-NET-02-032.
 - **UX-NET-02-005** Persons and Local players and controls must each have a title strip and an independently contained white list body. Both panels and list bodies must extend downward by 44 logical px without moving their top edges, headings, or first rows. Both lists must use the additional height for ten complete visible rows instead of eight at their existing row pitches; further entries must remain accessible through existing scrolling.
 - **UX-NET-02-006** Each player row must keep its existing control-assignment target separate from its Remove button.
 - **UX-NET-02-007** The setup lists must give remaining horizontal space to person and control values after row-action bounds are reserved.
@@ -41,7 +41,7 @@ These exact bounds use the existing 850 × 700 logical canvas and bottom-left or
 
 Keep an 8-logical-pixel vertical gap from the bottom of the Name/Port fields to the top of the Interface selector, matching the gap from the bottom of the selector to the top of either Password state. Measure between the unfocused control borders, excluding focus outlines. Move the Name and Port labels, values, focus outlines, pointer bounds, and inline Port input feedback with the first row. Keep `Name:` at x=50 and `Port:` at x=532. Keep both focus outlines clear of the title strip and neighboring controls. The row stays visible above the listening popup.
 
-Keep the first row at y=364 and the existing 18 px Persons / 22 px local-player row pitches. Keep control-assignment and Remove bounds separate. Keep conditional feedback at (50,94) in the existing 16 px text. Retain blank idle feedback, readable conditional reasons, focus clearance and existing wrapping without covering lists or actions. Do not enlarge or move the listening popup into the added list area; its lower edge remains y=202. Other SVG positions remain structural approximations; the action bounds and this allocation table define the exact geometry.
+Keep the first row at y=364 and the existing 18 px Persons / 22 px local-player row pitches. Keep control-assignment and Remove bounds separate. Keep conditional feedback at (50,94) in the existing 16 px text. Retain blank idle feedback, readable conditional reasons, focus clearance and existing wrapping without covering lists or actions. The listening popup's lower edge remains y=202; its top edge adjoins the field as specified below. Other SVG positions remain structural approximations; the action bounds and this allocation table define the exact geometry.
 
 ## Hierarchy and controls
 
@@ -78,23 +78,25 @@ These requirements apply to `NET-02-listen-all`, `NET-02-listen-explicit`, `NET-
 - **UX-NET-02-015** Empty explicit selection must use `Explicit: no addresses selected`.
 - **UX-NET-02-016** Invalid explicit selection must use `Explicit: selection unavailable` and retain a readable validation reason below the setup panels.
 - **UX-NET-02-017** The collapsed selector must keep its existing full field width and a persistent popup affordance.
-- **UX-NET-02-018** The popup must align with the selector's value region and start below that field with at least 8 logical px of clearance.
-- **UX-NET-02-019** The popup must keep a fixed heading, `Listen on all` row, mode help, and closing-action region around a flexible address-list viewport.
-- **UX-NET-02-020** The address-list viewport must reduce visible rows before it reduces text size or covers the fixed footer.
+- **UX-NET-02-018** The popup's top edge must meet the bottom edge of the framed `Interface:` field with no gap or overlap. Their left and right edges must align. Keep the shared clearance for actionable controls.
+- **UX-NET-02-019** The popup must use the same layout in both modes, with a fixed heading, `Listen on all` row, and `Close` around the scrollable address-list viewport.
+- **UX-NET-02-020** The address-list viewport must show five complete rows without scrolling when the list contains at least five rows. Keep the 24-logical-pixel row pitch and 4-logical-pixel inset above and below the rows. A constrained viewport must reduce visible rows before it reduces text size or covers the fixed footer.
 - **UX-NET-02-021** Each address row must show one checkbox, its complete IPv4 literal, and a scope label such as `Same machine`, `Private LAN`, or `Public IPv4`.
 - **UX-NET-02-022** Long interface descriptions must clip after the IPv4 literal and scope label inside the row.
 - **UX-NET-02-023** Wildcard mode must show eligible address checkboxes checked with a flat disabled frame and readable text.
-- **UX-NET-02-024** Wildcard help must say `Uses 0.0.0.0. The operating system controls coverage.` and `Turn off Listen on all to choose individual addresses.`.
-- **UX-NET-02-025** Explicit help must say `Only checked addresses will listen on the selected port.` and `Every selected bind must succeed.`.
+- **UX-NET-02-024** Wildcard mode must omit `Uses 0.0.0.0. The operating system controls coverage.` and `Turn off Listen on all to choose individual addresses.` without replacement help.
+- **UX-NET-02-025** Explicit mode must omit `Only checked addresses will listen on the selected port.` and `Every selected bind must succeed.` without replacement help.
 - **UX-NET-02-026** An unavailable selected address must retain its complete literal, checked checkbox, and textual `Unavailable` marker in the explicit list.
 - **UX-NET-02-027** An unavailable selected address must remain clearable rather than appear as a disabled checked choice.
 - **UX-NET-02-028** Enumeration failure must show `Individual addresses could not be listed.` in the list region without disabling the wildcard checkbox or presenting wildcard setup as invalid.
 - **UX-NET-02-029** Empty explicit selection must show `Select at least one listening interface.` in the persistent validation region.
 - **UX-NET-02-030** A stale explicit selection must show the product's exact `Selected listening interface is no longer available. Choose another interface.` reason in the persistent validation region.
 - **UX-NET-02-031** Unknown current eligibility in explicit mode must show `Listening interfaces could not be verified. Use Listen on all or correct the selection.` without claiming that a specific address has disappeared.
-- **UX-NET-02-032** The popup must provide a framed `Close` action and visible `Changes are kept when closed.` help rather than Apply or Cancel actions.
+- **UX-NET-02-032** The popup must provide a framed `Close` action without `Changes are kept when closed.` or replacement help. It must not add Apply or Cancel actions.
 - **UX-NET-02-033** The popup must contain pointer interaction and focus while it is open so that covered setup controls and Start session cannot activate.
 - **UX-NET-02-034** The popup must use the existing network panel, inset list, checkbox, disabled-state, and non-color focus treatments without new visual tokens.
+
+On the 850 × 700 logical canvas, keep the popup at (224,202), with width 586 and top edge at y=462. Keep the listbox width. The 128-logical-pixel listbox spans y=256 to y=384. Its top edge is 20 logical px below the bottom edge of the `Listen on all` row; its bottom edge is 14 logical px above the top edge of `Close`. Keep the overflow and enumeration feedback readable in their existing regions.
 
 The mode row is separate from the individual-address list. A checked wildcard row is not a select-all shortcut for explicit mode. The wildcard list illustrates OS coverage; it is not a complete interface-coverage guarantee. Do not add refresh, discovery, per-address ports, publication-address selection, or network-configuration actions.
 
@@ -110,7 +112,7 @@ The mode row is separate from the individual-address list. A checked wildcard ro
 - **UX-NET-02-042** A focus retained on a row that becomes disabled must remain visible under the shared disabled-focus rule.
 - **UX-NET-02-043** Mode changes must keep focus on Listen on all so that enabling address choices does not trigger an address toggle.
 - **UX-NET-02-044** The popup must reserve space for readable list-position feedback when its address rows overflow.
-- **UX-NET-02-045** The popup must keep its fixed controls and wrapped help inside the existing 850 × 700 logical canvas at every supported desktop scale.
+- **UX-NET-02-045** The popup must keep its fixed controls and live feedback inside the existing 850 × 700 logical canvas at every supported desktop scale.
 
 The popup ends above the validation region. It can cover Password and the roster panels, including the local-player count in the underlying header. Closing it restores their visibility without changing their allocation. The diagrams show approximate space allocation, not production typography or appearance. No mobile presentation is introduced.
 
@@ -121,7 +123,7 @@ The popup ends above the validation region. It can cover Password and the roster
 - **UX-NET-02-AC-003** Keyboard, controller, and pointer input must permit an independent explicit subset and popup closure without starting a service or leaving NET-02.
 - **UX-NET-02-AC-004** Empty, stale, and unknown-eligibility explicit states must show a disabled Start reason and a discoverable recovery path through Listening interface.
 - **UX-NET-02-AC-005** Enumeration failure in wildcard mode must preserve the wildcard summary and enabled listening-mode control without adding a listening-validation blocker.
-- **UX-NET-02-AC-006** Overflow and maximum-length descriptions must preserve full addresses, focus bounds, fixed mode help, Close, and the underlying status/footer.
+- **UX-NET-02-AC-006** Overflow and maximum-length descriptions must preserve full addresses, focus bounds, readable list-position feedback, Close, and the underlying status/footer.
 
 Focused QA must also cover first explicit initialization, later mode restoration, a newly eligible unchecked address, stale-selection clearing, return focus, popup opening-input protection, maximum local slots, long names/control labels, invalid Port, and Cancel/Edit setup retention. Product criteria NET-HOST-IF-AC-001–007 and HSL-AC-019 own bind success, atomic cleanup, and reset behavior; screenshots alone cannot prove them. NET-04 owns publication-unavailable feedback and keeps its existing wireframes.
 

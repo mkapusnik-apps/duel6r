@@ -39,18 +39,35 @@ namespace Duel6 {
         constexpr int SetupVisibleRows = 8, SetupFirstRow = 364, SetupHeading = 386;
         constexpr Int32 EndpointFirstBottom = 494, EndpointPitch = 32, EndpointHeight = 24;
         constexpr Int32 EndpointLeft = 224, EndpointWidth = 586;
+        constexpr Int32 EndpointSecondBottom = EndpointFirstBottom - EndpointPitch;
         constexpr Int32 HostNameWidth = 292;
         constexpr Int32 HostPortLeft = 584, HostPortWidth = 72;
         constexpr std::size_t MaxHostPortDigits = 5;
         bool hostPortDraftFormat(std::string_view value) {
             return value.size() <= MaxHostPortDigits && value.find_first_not_of("0123456789") == std::string_view::npos;
         }
-        constexpr Int32 PasswordBottom = EndpointFirstBottom - 2 * EndpointPitch;
+        constexpr Int32 PasswordBottom = EndpointSecondBottom - EndpointPitch;
         constexpr Int32 HostPasswordRemoveWidth = 104, HostPasswordGap = EndpointPitch - EndpointHeight;
         constexpr Int32 HostPasswordRemoveLeft = EndpointLeft + EndpointWidth - HostPasswordRemoveWidth;
         constexpr Int32 HostPasswordEditorWidth = HostPasswordRemoveLeft - HostPasswordGap - EndpointLeft;
-        constexpr Int32 InterfaceFirstOption = 326;
-        constexpr std::size_t InterfaceVisibleRows = 3;
+        // The popup shares the Interface field's side edges and starts at its bottom.
+        constexpr Int32 InterfacePopupBottom = 202;
+        constexpr Int32 InterfaceRowLeft = EndpointLeft + 10, InterfaceRowWidth = EndpointWidth - 20;
+        constexpr Int32 InterfaceRowHeight = 24, InterfaceModeBottom = EndpointSecondBottom - 58;
+        constexpr Int32 InterfaceCloseWidth = 108, InterfaceCloseHeight = 28;
+        constexpr Int32 InterfaceCloseLeft = EndpointLeft + EndpointWidth - 12 - InterfaceCloseWidth;
+        constexpr Int32 InterfaceCloseBottom = InterfacePopupBottom + 12;
+        constexpr std::size_t InterfaceVisibleRows = 5;
+        constexpr Int32 InterfaceListInset = 4;
+        constexpr Int32 InterfaceListHeight = InterfaceVisibleRows * InterfaceRowHeight + 2 * InterfaceListInset;
+        constexpr Int32 InterfaceListBottom = InterfaceCloseBottom + InterfaceCloseHeight + 14;
+        constexpr Int32 InterfaceListTop = InterfaceListBottom + InterfaceListHeight;
+        constexpr Int32 InterfaceEmptyFeedbackY = 336;
+
+        constexpr Int32 interfaceOptionBottom(std::size_t row) {
+            return InterfaceListTop - InterfaceListInset - (static_cast<Int32>(row) + 1) * InterfaceRowHeight;
+        }
+
         constexpr Int32 LobbyReadyLeft = 40, LobbyReadyHeight = 24;
         constexpr Int32 LobbyReadyBottom = 164, LobbyRetainedReadyBottom = 54;
         constexpr char LobbyReadinessReasonSuffix[] = " to be ready.";
@@ -1270,17 +1287,18 @@ namespace Duel6 {
         } else if (snap.journey == Client::NetworkJourney::Inactive) {
             const int fields = setupFields();
             if (setupScreen == SetupScreen::Host && hostAddressSelectorOpen) {
-                if (pointerInside(x, y, 234, 396, 566, 24)) {
+                if (pointerInside(x, y, InterfaceRowLeft, InterfaceModeBottom, InterfaceRowWidth, InterfaceRowHeight)) {
                     hostAddressHighlight = 0; activateListeningChoice(); return;
                 }
-                if (pointerInside(x, y, 690, 214, 108, 28)) {
+                if (pointerInside(x, y, InterfaceCloseLeft, InterfaceCloseBottom, InterfaceCloseWidth, InterfaceCloseHeight)) {
                     hostAddressSelectorOpen = false; focus = 1; return;
                 }
                 const std::size_t visible = std::min(InterfaceVisibleRows, hostAddresses.size());
                 const std::size_t maximumFirst = hostAddresses.size() > visible ? hostAddresses.size() - visible : 0;
                 const std::size_t first = std::min(hostAddressScroll, maximumFirst);
                 for (std::size_t row = 0; row < visible; ++row) {
-                    if (!listening.all && pointerInside(x, y, 234, InterfaceFirstOption - static_cast<Int32>(row) * 24, 566, 24)) {
+                    if (!listening.all && pointerInside(x, y, InterfaceRowLeft, interfaceOptionBottom(row),
+                                                        InterfaceRowWidth, InterfaceRowHeight)) {
                         hostAddressHighlight = first + row + 1;
                         activateListeningChoice();
                         return;
@@ -1313,7 +1331,7 @@ namespace Duel6 {
                 && pointerInside(x, y, HostPasswordRemoveLeft, PasswordBottom, HostPasswordRemoveWidth, EndpointHeight)) {
                 selectSetup(HostPasswordRemoveFocus); activate(); return;
             }
-            if (!boundSelection() && pointerInside(x, y, EndpointLeft, EndpointFirstBottom - EndpointPitch, EndpointWidth, EndpointHeight)) {
+            if (!boundSelection() && pointerInside(x, y, EndpointLeft, EndpointSecondBottom, EndpointWidth, EndpointHeight)) {
                 selectSetup(1);
                 if (host) activate();
                 return;
@@ -3420,9 +3438,11 @@ namespace Duel6 {
                 ? "Selected session: " + browserSelection->endpoint.host + ":" + std::to_string(browserSelection->endpoint.port)
                 : "Direct connection", 94);
             for (int field = host ? 1 : 0; field < PasswordFocus; ++field) {
+                const auto bottom = field == 0 ? EndpointFirstBottom : EndpointSecondBottom;
                 if (boundSelection())
-                    drawButton(EndpointLeft, EndpointFirstBottom - field * EndpointPitch, EndpointWidth, EndpointHeight, "", false, false);
-                else drawField(EndpointLeft, EndpointFirstBottom - field * EndpointPitch, EndpointWidth, EndpointHeight, focus == field);
+                    drawButton(EndpointLeft, bottom, EndpointWidth, EndpointHeight, "", false, false);
+                else drawField(EndpointLeft, bottom, EndpointWidth, EndpointHeight,
+                               focus == field && !(host && hostAddressSelectorOpen));
             }
             Int32 y = EndpointFirstBottom + 4;
             if (setupScreen == SetupScreen::Join) {
@@ -3433,7 +3453,7 @@ namespace Duel6 {
                 drawText(50, y, boundSelection() ? "Port (locked):" : "Port:");
                 drawText(228, y, port + (focus == 1 && !boundSelection() ? " <" : ""));
             } else {
-                y -= EndpointPitch;
+                y = EndpointSecondBottom + 4;
                 drawText(50, y, "Interface:");
                 drawClippedText(228, y, listeningSummary(), 64);
                 drawText(786, y, "v");
@@ -3525,34 +3545,34 @@ namespace Duel6 {
                        host ? "Start session" : "Connect", focus == footer, valid);
             drawButton(bounds.backX, bounds.backY, 300, 32, "Back", focus == footer + 1);
             if (host && hostAddressSelectorOpen) {
-                drawPanel(224, 202, 586, 252, "LISTENING INTERFACE");
+                drawPanel(EndpointLeft, InterfacePopupBottom, EndpointWidth,
+                          EndpointSecondBottom - InterfacePopupBottom, "LISTENING INTERFACE");
                 const auto checkbox = [&](Int32 bottom, const std::string &label, bool checked, bool selected, bool enabled) {
-                    drawButton(238, bottom + 4, 16, 16, checked ? "x" : "", false, enabled);
-                    if (enabled && checked) drawBevel(238, bottom + 4, 16, 16, true);
-                    drawClippedText(264, bottom + 4, label, 66);
-                    drawFocusKeyline(234, bottom, 566, 24, selected);
+                    drawButton(InterfaceRowLeft + 4, bottom + 4, 16, 16, checked ? "x" : "", false, enabled);
+                    if (enabled && checked) drawBevel(InterfaceRowLeft + 4, bottom + 4, 16, 16, true);
+                    drawClippedText(InterfaceRowLeft + 30, bottom + 4, label, 66);
+                    drawFocusKeyline(InterfaceRowLeft, bottom, InterfaceRowWidth, InterfaceRowHeight, selected);
                 };
-                checkbox(396, "Listen on all", listening.all, hostAddressHighlight == 0, true);
-                drawText(234, 376, listening.all ? "Uses 0.0.0.0. The operating system controls coverage."
-                        : "Only checked addresses will listen on the selected port.");
-                drawText(234, 354, listening.all ? "Turn off Listen on all to choose individual addresses."
-                        : "Every selected bind must succeed.");
-                drawField(232, 276, 570, 76);
+                checkbox(InterfaceModeBottom, "Listen on all", listening.all, hostAddressHighlight == 0, true);
+                drawField(InterfaceRowLeft - 2, InterfaceListBottom, InterfaceRowWidth + 4, InterfaceListHeight);
                 const std::size_t visible = std::min(InterfaceVisibleRows, hostAddresses.size());
                 const std::size_t maximumFirst = hostAddresses.size() > visible ? hostAddresses.size() - visible : 0;
                 const std::size_t first = std::min(hostAddressScroll, maximumFirst);
                 for (std::size_t row = 0; row < visible; ++row) {
                     const std::size_t index = first + row;
-                    const Int32 optionY = InterfaceFirstOption - static_cast<Int32>(row) * 24;
                     const bool unavailable = listening.available && !listening.eligible(hostAddresses[index]);
-                    checkbox(optionY, listeningAddressLabel(hostAddresses[index]) + (unavailable ? " • Unavailable" : ""),
-                            listening.all || listening.contains(hostAddresses[index]), index + 1 == hostAddressHighlight, !listening.all);
+                    checkbox(interfaceOptionBottom(row),
+                             listeningAddressLabel(hostAddresses[index]) + (unavailable ? " • Unavailable" : ""),
+                             listening.all || listening.contains(hostAddresses[index]), index + 1 == hostAddressHighlight, !listening.all);
                 }
-                if (!listening.available) drawText(234, 256, "Individual addresses could not be listed.");
-                else if (hostAddresses.size() > visible) drawText(234, 256, "Addresses " + std::to_string(first + 1)
+                constexpr Int32 feedbackY = InterfaceCloseBottom + (InterfaceCloseHeight - 16) / 2;
+                if (!listening.available)
+                    drawText(InterfaceRowLeft, visible ? feedbackY : InterfaceEmptyFeedbackY,
+                             "Individual addresses could not be listed.");
+                else if (hostAddresses.size() > visible) drawText(InterfaceRowLeft, feedbackY, "Addresses " + std::to_string(first + 1)
                         + "–" + std::to_string(first + visible) + " of " + std::to_string(hostAddresses.size()));
-                drawText(234, 220, "Changes are kept when closed.");
-                drawButton(690, 214, 108, 28, "Close", hostAddressHighlight == hostAddresses.size() + 1);
+                drawButton(InterfaceCloseLeft, InterfaceCloseBottom, InterfaceCloseWidth, InterfaceCloseHeight,
+                           "Close", hostAddressHighlight == hostAddresses.size() + 1);
             }
         } else if (snap.journey == Client::NetworkJourney::Starting || snap.journey == Client::NetworkJourney::Cancelling) {
             if (snap.journey == Client::NetworkJourney::Starting
