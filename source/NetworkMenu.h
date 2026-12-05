@@ -63,6 +63,7 @@ namespace Duel6 {
         std::string playerHostedPort = std::to_string(Network::DefaultServerPort);
         std::string sessionName;
         bool sessionNameRejected = false;
+        bool hostPortRejected = false;
         std::string password;
         std::string passwordFeedback;
         bool hostPasswordEditorOpen = false;

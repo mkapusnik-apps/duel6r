@@ -39,7 +39,9 @@ namespace Duel6 {
         constexpr int SetupVisibleRows = 8, SetupFirstRow = 364, SetupHeading = 386;
         constexpr Int32 EndpointFirstBottom = 494, EndpointPitch = 32, EndpointHeight = 24;
         constexpr Int32 EndpointLeft = 224, EndpointWidth = 586;
-        constexpr Int32 SessionNameBottom = 526, SessionNameHeight = 20;
+        constexpr Int32 HostFirstBottom = 514, HostNameWidth = 292;
+        constexpr Int32 HostPortLeft = 584, HostPortWidth = 72;
+        constexpr std::size_t MaxHostPortDigits = 5;
         constexpr Int32 PasswordBottom = EndpointFirstBottom - 2 * EndpointPitch;
         constexpr Int32 HostPasswordRemoveWidth = 104, HostPasswordGap = EndpointPitch - EndpointHeight;
         constexpr Int32 HostPasswordRemoveLeft = EndpointLeft + EndpointWidth - HostPasswordRemoveWidth;
@@ -859,6 +861,7 @@ namespace Duel6 {
         SDL_StopTextInput(); runtime.reset();
         clearPassword();
         clearSessionName();
+        hostPortRejected = false;
     }
 
     void NetworkMenu::clearSessionName() {
@@ -1277,49 +1280,59 @@ namespace Duel6 {
                 }
                 return;
             }
-            if (!boundSelection() && pointerInside(x, y, EndpointLeft, EndpointFirstBottom, EndpointWidth, EndpointHeight)) { focus = 0; return; }
             const bool host = setupScreen == SetupScreen::Host;
-            if (host && pointerInside(x, y, EndpointLeft, SessionNameBottom, EndpointWidth, SessionNameHeight)) {
-                focus = HostSessionNameFocus; return;
+            const auto selectSetup = [&](int target) {
+                if (host && target != 0) hostPortRejected = false;
+                focus = target;
+            };
+            if (host) {
+                if (pointerInside(x, y, EndpointLeft, HostFirstBottom, HostNameWidth, EndpointHeight)) {
+                    selectSetup(HostSessionNameFocus); return;
+                }
+                if (pointerInside(x, y, HostPortLeft, HostFirstBottom, HostPortWidth, EndpointHeight)) {
+                    selectSetup(0); return;
+                }
+            } else if (!boundSelection() && pointerInside(x, y, EndpointLeft, EndpointFirstBottom, EndpointWidth, EndpointHeight)) {
+                focus = 0; return;
             }
             const auto passwordWidth = host && hostPasswordEditorOpen ? HostPasswordEditorWidth : EndpointWidth;
             if (pointerInside(x, y, EndpointLeft, PasswordBottom, passwordWidth, EndpointHeight)) {
-                focus = PasswordFocus;
+                selectSetup(PasswordFocus);
                 if (host && !hostPasswordEditorOpen) activate();
                 return;
             }
             if (host && hostPasswordEditorOpen
                 && pointerInside(x, y, HostPasswordRemoveLeft, PasswordBottom, HostPasswordRemoveWidth, EndpointHeight)) {
-                focus = HostPasswordRemoveFocus; activate(); return;
+                selectSetup(HostPasswordRemoveFocus); activate(); return;
             }
             if (!boundSelection() && pointerInside(x, y, EndpointLeft, EndpointFirstBottom - EndpointPitch, EndpointWidth, EndpointHeight)) {
-                focus = 1;
+                selectSetup(1);
                 if (host) activate();
                 return;
             }
             const std::size_t firstPerson = static_cast<std::size_t>(setupPersonsScroll);
             for (std::size_t index = firstPerson; index < availablePersons.size() && index < firstPerson + setupVisibleRows(); ++index)
                 if (pointerInside(x, y, 50, setupFirstRow() - 1 - static_cast<Int32>(index - firstPerson) * 18, 350, 18)) {
-                    focus = fields + static_cast<int>(index); activate(); return;
+                    selectSetup(fields + static_cast<int>(index)); activate(); return;
                 }
             const int playerBase = fields + static_cast<int>(availablePersons.size());
             const std::size_t firstPlayer = static_cast<std::size_t>(setupPlayersScroll);
             for (std::size_t index = firstPlayer; index < localPlayers.size() && index < firstPlayer + setupVisibleRows(); ++index) {
                 const Int32 rowY = setupFirstRow() - 2 - static_cast<Int32>(index - firstPlayer) * 22;
                 if (pointerInside(x, y, 430, rowY, 290, 18)) {
-                    focus = playerBase + static_cast<int>(index) * 2; activate(); return;
+                    selectSetup(playerBase + static_cast<int>(index) * 2); activate(); return;
                 }
                 if (pointerInside(x, y, 724, rowY, 96, 18)) {
-                    focus = playerBase + static_cast<int>(index) * 2 + 1; activate(); return;
+                    selectSetup(playerBase + static_cast<int>(index) * 2 + 1); activate(); return;
                 }
             }
             const int footer = playerBase + static_cast<int>(localPlayers.size()) * 2;
             const auto &bounds = host ? HostSetupFooter : JoinSetupFooter;
             std::string reason;
             if (setupValid(reason) && pointerInside(x, y, bounds.primaryX, bounds.primaryY, 300, 32)) {
-                focus = footer; activate(); return;
+                selectSetup(footer); activate(); return;
             }
-            if (pointerInside(x, y, bounds.backX, bounds.backY, 300, 32)) { focus = footer + 1; activate(); return; }
+            if (pointerInside(x, y, bounds.backX, bounds.backY, 300, 32)) { selectSetup(footer + 1); activate(); return; }
         } else if (snap.journey == Client::NetworkJourney::Starting) {
             const Int32 cancelY = !snap.host && setupScreen == SetupScreen::Join ? 38 : 300;
             if (pointerInside(x, y, 275, cancelY, 300, 32)) { focus = 0; activate(); return; }
@@ -1562,6 +1575,7 @@ namespace Duel6 {
             && setupScreen == SetupScreen::Host) {
             const int hostFocusCount = count + 1;
             focus = (focus + 1 + direction + hostFocusCount) % hostFocusCount - 1;
+            if (focus != 0) hostPortRejected = false;
         } else focus = (focus + direction + count) % count;
         if (snap.journey == Client::NetworkJourney::Inactive && boundSelection())
             while (focus < 2) focus = (focus + direction + count) % count;
@@ -1654,6 +1668,7 @@ namespace Duel6 {
                 joinFromBrowser = false; browserSelection.reset();
                 if (focus == 0) {
                     clearSessionName();
+                    hostPortRejected = false;
                     setupScreen = SetupScreen::Host;
                 }
                 else if (focus == 1) {
@@ -1881,6 +1896,7 @@ namespace Duel6 {
         else if (snap.journey == Client::NetworkJourney::Inactive) {
             clearPassword();
             clearSessionName();
+            hostPortRejected = false;
             if (setupScreen == SetupScreen::Entry) close();
             else { setupScreen = setupScreen == SetupScreen::Join && joinFromBrowser ? SetupScreen::Browser : SetupScreen::Entry; focus = 0; }
         } else if (snap.journey == Client::NetworkJourney::Failure) {
@@ -1955,7 +1971,8 @@ namespace Duel6 {
         if (editingEndpoint(snap)) consumeKey();
         const bool ctrl = event.hasModifier(SysEvent::KeyModifier::CTRL);
         if (editingEndpoint(snap) && event.getCode() == SDLK_v
-            && ((editingPassword() && ctrl) || (editingSessionName() && (ctrl || (event.getModifiers() & KMOD_GUI))))) {
+            && ((editingPassword() && ctrl) || ((editingSessionName() || (setupScreen == SetupScreen::Host && focus == 0))
+                && (ctrl || (event.getModifiers() & KMOD_GUI))))) {
             char *text = SDL_GetClipboardText();
             if (text) { enterText(text); Network::Trust::secureEraseMemory(text, std::strlen(text)); SDL_free(text); }
             return;
@@ -2080,7 +2097,11 @@ namespace Duel6 {
                     field->resize(begin);
                     passwordFeedback.clear();
                     if (setupScreen == SetupScreen::Host && password.empty()) hostSetup.password.reset();
-                } else { field->pop_back(); clearPassword(); }
+                } else {
+                    field->pop_back();
+                    if (setupScreen == SetupScreen::Host) hostPortRejected = false;
+                    clearPassword();
+                }
             }
         }
     }
@@ -2115,6 +2136,18 @@ namespace Duel6 {
                 return;
             }
             password.append(text); passwordFeedback.clear();
+            return;
+        }
+        if (setupScreen == SetupScreen::Host) {
+            if (text.empty()) return;
+            if (text.size() > MaxHostPortDigits || port.size() > MaxHostPortDigits - text.size()
+                || text.find_first_not_of("0123456789") != std::string_view::npos) {
+                hostPortRejected = true;
+                return;
+            }
+            port.append(text);
+            hostPortRejected = false;
+            clearPassword();
             return;
         }
         const bool addressField = setupScreen == SetupScreen::Join && focus == 0;
@@ -3353,19 +3386,27 @@ namespace Duel6 {
             const int fields = setupFields();
             const bool host = setupScreen == SetupScreen::Host;
             if (host) {
-                const bool selected = editingSessionName() && !hostAddressSelectorOpen;
-                drawText(50, SessionNameBottom + 2, "Session name");
-                drawField(EndpointLeft, SessionNameBottom, EndpointWidth, SessionNameHeight);
-                // The top edge of the usual outer stroke would enter the title strip.
-                if (selected) renderer.frame(Vector(EndpointLeft - 2, SessionNameBottom - 2),
-                    Vector(EndpointWidth + 4, SessionNameHeight + 2), 2.0f, Color::BLACK);
-                drawText(EndpointLeft + 4, SessionNameBottom + 2, sessionName + (selected ? "_" : ""));
+                const bool nameFocused = editingSessionName() && !hostAddressSelectorOpen;
+                const bool portFocused = focus == 0 && !hostAddressSelectorOpen;
+                constexpr Int32 textY = HostFirstBottom + 4;
+                drawText(50, textY, "Name:");
+                drawField(EndpointLeft, HostFirstBottom, HostNameWidth, EndpointHeight, nameFocused);
+                const auto columns = static_cast<std::size_t>((HostNameWidth - 8) / font.getCharWidth());
+                const auto length = utf8Length(sessionName);
+                const auto name = nameFocused
+                    ? (length < columns ? sessionName : "…" + utf8Slice(sessionName, length - (columns - 2), columns - 2)) + "_"
+                    : utf8Clipped(sessionName, columns);
+                drawText(EndpointLeft + 4, textY, name);
+                drawText(532, textY, "Port:");
+                drawField(HostPortLeft, HostFirstBottom, HostPortWidth, EndpointHeight, portFocused);
+                drawText(HostPortLeft + 4, textY, port + (portFocused ? " <" : ""));
+                if (portFocused && hostPortRejected) drawText(668, textY, "Use 1–5 digits.");
             } else if (boundSelection()) drawText(50, 524, boundDedicated()
                 ? "Dedicated service • Selected from browser" : "Player-hosted session • Selected from browser");
             else drawClippedText(50, 524, browserSelection
                 ? "Selected session: " + browserSelection->endpoint.host + ":" + std::to_string(browserSelection->endpoint.port)
                 : "Direct connection", 94);
-            for (int field = 0; field < PasswordFocus; ++field) {
+            for (int field = host ? 1 : 0; field < PasswordFocus; ++field) {
                 if (boundSelection())
                     drawButton(EndpointLeft, EndpointFirstBottom - field * EndpointPitch, EndpointWidth, EndpointHeight, "", false, false);
                 else drawField(EndpointLeft, EndpointFirstBottom - field * EndpointPitch, EndpointWidth, EndpointHeight, focus == field);
@@ -3379,8 +3420,6 @@ namespace Duel6 {
                 drawText(50, y, boundSelection() ? "Port (locked):" : "Port:");
                 drawText(228, y, port + (focus == 1 && !boundSelection() ? " <" : ""));
             } else {
-                drawText(50, y, "Port:");
-                drawText(228, y, port + (focus == 0 ? " <" : ""));
                 y -= EndpointPitch;
                 drawText(50, y, "Listening interface:");
                 drawClippedText(228, y, listeningSummary(), 64);

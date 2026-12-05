@@ -25,6 +25,12 @@ Entry is `NET-01` → Host. Successful confirmed startup enters `NET-04`; startu
 - Start session must finalize the name for that attempt. Starting and Cancelling must not allow edits. Completed Cancel and Edit setup must retain the draft; eligible Retry must use the retained name. Back discards the draft, and a fresh Host setup must not inherit it from an earlier session. Do not save it as a local preference or offer in-session renaming.
 - [NET-DIR-039](../network-host-directory.md#public-session-name) owns publication, validation, and fallback. The name is public listing text, not a player name, credential, or session identity.
 
+## Port input
+
+- Editable Host Port must accept typing and paste containing only ASCII digits `0`–`9`, with at most five digits in the resulting value. Reject an insertion as a whole if it contains any other character or would exceed five digits; do not strip, truncate, or partially apply it. Keep the prior value and other setup unchanged. Show input feedback without echoing the rejected text; clear it after a successful edit or when Port loses focus.
+- Keep Backspace editing, allow a blank draft, and preserve leading zeros within the five-digit limit. Only a value in `1–65535` is valid for Start session. A blank or out-of-range value must keep Start disabled with `Enter a valid port (1–65535).` Rejecting an insertion alone must not change Start eligibility or start a session. An accepted port edit retains the existing Password context rules under NET-PASS-013.
+- These input rules apply only to editable `NET-02`. Direct Join, the port used for the listening selection, and host startup and recovery rules remain unchanged.
+
 ## Password setup
 
 - Fresh Host setup must offer `Configure` with no active or focusable Password editor or password `Remove` action. `Configure` must replace itself with the existing Password editor and a separate `Remove` action.
@@ -68,7 +74,6 @@ The current linked UX specification owns unified host settings, control grouping
 - Let each setup list scroll vertically without moving its title or actions.
 - Keep each person and control assignment on one row.
 - Clip an overlong row value inside its column.
-- Keep the Port field wide enough for five digits and keep the full value visible.
 - Keep the persistent validation or lifecycle status above the footer actions.
 - Wrap a long status at word boundaries and grow the status region upward without covering setup controls.
 
