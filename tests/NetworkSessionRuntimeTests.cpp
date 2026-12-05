@@ -2606,7 +2606,7 @@ D6R_TEST_CASE("NET-02 lower row and taller host lists retain ten rows scrolling 
             D6R_REQUIRE(fill(428, bottom + 4, 394, 378 - bottom, Color::WHITE));
             if (host) {
                 const auto &count = requireHostRosterCount(f, 15);
-                D6R_REQUIRE(f.text("26660 <") && f.frame(222, 492, 590, 28, 2));
+                D6R_REQUIRE(f.text("26660 <") && f.frame(582, 512, 76, 28, 2));
                 click(800, 394); // The header count does not take focus or change the roster.
                 D6R_REQUIRE_EQ(0, menu.focus);
                 D6R_REQUIRE_EQ(std::size_t(15), menu.localPlayers.size());
@@ -2734,15 +2734,15 @@ D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves inde
     f.key(SDLK_RETURN);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
     f.draw();
-    D6R_REQUIRE(f.text("Session name") && f.text(menu.port + " <"));
+    D6R_REQUIRE(f.text("Name:") && f.text(menu.port + " <"));
     D6R_REQUIRE(!f.text("LAN-first") && !f.text("LAN-first • Linux/Windows x86-64"));
     menu.keyEvent(KeyPressEvent(SDLK_TAB, SysEvent::ButtonState::PRESSED, KMOD_SHIFT));
     D6R_REQUIRE(menu.editingSessionName());
     f.draw();
-    D6R_REQUIRE(f.frame(222, 524, 590, 22, 2));
+    D6R_REQUIRE(f.frame(222, 512, 296, 28, 2));
     // Centerline plus half the painted width must stay below the title strip (y=548).
     const auto painted = std::find_if(f.recorder.frames.begin(), f.recorder.frames.end(), [](const auto &frame) {
-        return frame.position.x == 222 && frame.position.y == 524 && frame.width == 2;
+        return frame.position.x == 222 && frame.position.y == 512 && frame.width == 2;
     });
     D6R_REQUIRE(painted != f.recorder.frames.end());
     D6R_REQUIRE(painted->position.y + painted->size.y + painted->width / 2 < 548);
@@ -2750,29 +2750,36 @@ D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves inde
     f.key(SDLK_TAB); D6R_REQUIRE_EQ(0, menu.focus);
     f.draw(); // Unfocused BOM-only text may have no renderable surface.
     D6R_REQUIRE(f.text(menu.port + " <") && menu.sessionName == u8"\ufeff");
-    f.click(300, 536); D6R_REQUIRE(menu.editingSessionName());
+    f.click(300, 526); D6R_REQUIRE(menu.editingSessionName());
     f.key(SDLK_BACKSPACE); D6R_REQUIRE(menu.sessionName.empty());
     const auto paste = [&](const std::string &text) {
         D6R_REQUIRE_EQ(0, SDL_SetClipboardText(text.c_str()));
         menu.keyEvent(KeyPressEvent(SDLK_v, SysEvent::ButtonState::PRESSED, KMOD_CTRL));
         D6R_REQUIRE_EQ(0, SDL_SetClipboardText(""));
     };
-    const std::string name = " " + std::string(60, 'x') + u8"é ";
+    const std::string name = " " + std::string(30, 'x') + u8"é" + std::string(28, 'x') + u8"é ";
     std::string reason;
     paste(name);
     D6R_REQUIRE_EQ(name, menu.sessionName);
     f.draw();
-    const auto &value = reviewTextQuad(f, name + "_");
-    D6R_REQUIRE(value.vertices[0].x >= 224 && value.vertices[2].x <= 810);
+    const auto &value = reviewTextQuad(f, std::string(u8"…xxé") + std::string(28, 'x') + u8"é _");
+    D6R_REQUIRE(value.vertices[0].x == 228 && value.vertices[2].x <= 512);
+    f.key(SDLK_TAB);
+    f.draw();
+    const auto &leading = reviewTextQuad(f, " " + std::string(30, 'x') + u8"éxx…");
+    D6R_REQUIRE(leading.vertices[0].x == 228 && leading.vertices[2].x <= 512);
+    D6R_REQUIRE_EQ(name, menu.sessionName);
+    f.key(SDLK_UP);
     f.key(SDLK_BACKSPACE); f.key(SDLK_BACKSPACE);
-    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    const auto prefix = name.substr(0, name.size() - 3);
+    D6R_REQUIRE_EQ(prefix, menu.sessionName);
     paste(u8"é XX");
-    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    D6R_REQUIRE_EQ(prefix, menu.sessionName);
     D6R_REQUIRE(menu.setupValid(reason));
     paste("text\n");
-    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    D6R_REQUIRE_EQ(prefix, menu.sessionName);
     menu.textInputEvent(TextInputEvent(u8"\u202e"));
-    D6R_REQUIRE_EQ(name.substr(0, 61), menu.sessionName);
+    D6R_REQUIRE_EQ(prefix, menu.sessionName);
     f.draw();
     D6R_REQUIRE(f.text("Session name is too long or contains unsupported characters."));
     const auto port = menu.port;
@@ -2801,6 +2808,63 @@ D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves inde
     f.key(SDLK_RETURN);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.sessionName.empty());
     D6R_REQUIRE(Network::Trust::validSessionName(u8" \u00a0\u3000") && !Network::Trust::validPublicSessionName(u8" \u00a0\u3000"));
+}
+
+D6R_TEST_CASE("NET-02 editable Port accepts ASCII digits and rejects invalid text and paste atomically") {
+    using Journey = Client::NetworkJourney;
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    f.key(SDLK_RETURN);
+    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
+    menu.sessionName = "Retained";
+    const auto paste = [&](const std::string &text) {
+        D6R_REQUIRE_EQ(0, SDL_SetClipboardText(text.c_str()));
+        menu.keyEvent(KeyPressEvent(SDLK_v, SysEvent::ButtonState::PRESSED, KMOD_CTRL));
+        D6R_REQUIRE_EQ(0, SDL_SetClipboardText(""));
+    };
+    const auto type = [&](const std::string &text) { menu.textInputEvent(TextInputEvent(text)); };
+    const auto clear = [&] { for (int i = 0; i < 5; ++i) f.key(SDLK_BACKSPACE); };
+    const std::string feedback = "Use 1–5 digits.";
+    std::string reason;
+    Network::Endpoint endpoint;
+    clear();
+    D6R_REQUIRE(!menu.setupValid(reason) && reason == "Enter a valid port (1–65535).");
+    type("0"); paste("001");
+    D6R_REQUIRE(menu.port == "0001" && menu.setupValid(reason));
+    D6R_REQUIRE(menu.endpoint(endpoint) && endpoint.host == "0.0.0.0" && endpoint.port == 1);
+    f.key(SDLK_TAB); f.key(SDLK_TAB); f.key(SDLK_RETURN); type("retained password");
+    f.key(SDLK_UP); f.key(SDLK_UP);
+    D6R_REQUIRE_EQ(0, menu.focus);
+    for (const auto *invalid : {"3a", "12", u8"３", " ", "+1", "3\n"}) {
+        paste(invalid);
+        D6R_REQUIRE(menu.port == "0001" && menu.password == "retained password" && menu.hostPasswordEditorOpen);
+        D6R_REQUIRE(menu.setupValid(reason) && menu.runtime.snapshot().journey == Journey::Inactive);
+        f.draw(); D6R_REQUIRE(f.text(feedback));
+    }
+    type("x"); D6R_REQUIRE_EQ(std::string("0001"), menu.port);
+    type("2"); D6R_REQUIRE(menu.port == "00012" && menu.password.empty() && !menu.hostPasswordEditorOpen);
+    f.draw(); D6R_REQUIRE(!f.text(feedback));
+    type("6"); D6R_REQUIRE_EQ(std::string("00012"), menu.port);
+    f.click(300, 526); f.click(650, 526);
+    f.draw(); D6R_REQUIRE(!f.text(feedback));
+    type("6"); f.key(SDLK_UP); f.key(SDLK_TAB);
+    f.draw(); D6R_REQUIRE(!f.text(feedback));
+    clear(); paste("65536"); type("x");
+    D6R_REQUIRE(!menu.setupValid(reason) && reason == "Enter a valid port (1–65535).");
+    f.draw(); D6R_REQUIRE(f.text(reason) && f.text(feedback));
+    f.key(SDLK_BACKSPACE); type("5");
+    D6R_REQUIRE(menu.endpoint(endpoint) && endpoint.host == "0.0.0.0" && endpoint.port == 65535);
+    f.draw(); D6R_REQUIRE(!f.text(feedback));
+    menu.runtime.current.host = true; menu.runtime.current.journey = Journey::Starting;
+    type("6"); paste("7"); f.key(SDLK_BACKSPACE); f.key(SDLK_ESCAPE);
+    D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Cancelling);
+    Client::HostServiceSnapshot stopped{};
+    stopped.state = Client::HostServiceState::NoService;
+    menu.runtime.observeHostLifecycle(stopped);
+    D6R_REQUIRE(menu.port == "65535" && menu.sessionName == "Retained" && menu.setupValid(reason));
+    menu.runtime.current.host = true; menu.runtime.current.journey = Journey::Failure;
+    menu.focus = 0; f.key(SDLK_RETURN);
+    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0 && menu.port == "65535");
 }
 
 D6R_TEST_CASE("PA-NET-02-01 popup checked enabled frames remain reversed while disabled coverage stays flat") {
@@ -2906,8 +2970,10 @@ D6R_TEST_CASE("UX-NET geometry keeps endpoint gaps Host password controls Join h
             }
             menu.focus = 2; menu.enterText("masked");
             f.draw();
-            for (int y: {494,462}) D6R_REQUIRE(fill(224,y,586,24,Color::WHITE));
-            D6R_REQUIRE_EQ(8,494-(462+24)); D6R_REQUIRE_EQ(8,462-(430+24));
+            D6R_REQUIRE(fill(224,462,586,24,Color::WHITE));
+            if (host) D6R_REQUIRE(fill(224,514,292,24,Color::WHITE) && fill(584,514,72,24,Color::WHITE));
+            else D6R_REQUIRE(fill(224,494,586,24,Color::WHITE));
+            D6R_REQUIRE_EQ(8,462-(430+24));
             D6R_REQUIRE(f.text("******_") && !f.text("masked"));
             D6R_REQUIRE_EQ(!host, f.text("Password required"));
             if (!host) {
@@ -2933,8 +2999,25 @@ D6R_TEST_CASE("UX-NET geometry keeps endpoint gaps Host password controls Join h
                 D6R_REQUIRE(!menu.hostPasswordEditorOpen && menu.password.empty());
                 f.draw(); D6R_REQUIRE(f.text("Configure") && f.frame(222,428,590,28,2));
             }
-            menu.focus = 2; click(300,506,false); D6R_REQUIRE_EQ(2,menu.focus);
-            click(300,506); D6R_REQUIRE_EQ(0,menu.focus);
+            menu.focus = 2; click(host ? 620 : 300, host ? 526 : 506, false); D6R_REQUIRE_EQ(2,menu.focus);
+            if (host) {
+                for (const auto &point: {std::pair{65,526}, std::pair{518,526}, std::pair{546,526},
+                                          std::pair{658,526}, std::pair{300,506}, std::pair{300,540}}) {
+                    click(point.first, point.second); D6R_REQUIRE_EQ(2,menu.focus);
+                }
+                click(225,526); D6R_REQUIRE(menu.editingSessionName());
+                menu.enterText(std::string(64, 'x')); f.draw();
+                D6R_REQUIRE(f.text("…" + std::string(33, 'x') + "_"));
+                click(655,526); D6R_REQUIRE_EQ(0,menu.focus);
+                menu.enterText("x"); f.draw();
+                D6R_REQUIRE(f.text(std::string(34, 'x') + "…"));
+                const auto n = textPosition("Name:"), p = textPosition("Port:"), err = textPosition("Use 1–5 digits.");
+                D6R_REQUIRE(n.x == 50 && p.x == 532 && err.x > 656 && n.y == p.y && p.y == err.y);
+                const auto &digits = reviewTextQuad(f, "26660 <");
+                D6R_REQUIRE(digits.vertices[0].x == 588 && digits.vertices[2].x <= 652);
+            } else {
+                click(300,506); D6R_REQUIRE_EQ(0,menu.focus);
+            }
             click(300,474); D6R_REQUIRE_EQ(1,menu.focus);
             if (host) menu.back();
             click(300,442); D6R_REQUIRE_EQ(2,menu.focus);
@@ -2943,11 +3026,17 @@ D6R_TEST_CASE("UX-NET geometry keeps endpoint gaps Host password controls Join h
             if (host) {
                 menu.focus = 1; f.key(SDLK_RETURN); D6R_REQUIRE(menu.hostAddressSelectorOpen);
                 f.draw(); D6R_REQUIRE(fill(232,276,570,76,Color::WHITE));
+                const auto name = menu.sessionName, port = menu.port;
+                click(330,526); click(620,526);
+                menu.textInputEvent(TextInputEvent("2"));
+                menu.keyEvent(KeyPressEvent(SDLK_v, SysEvent::ButtonState::PRESSED, KMOD_CTRL));
+                D6R_REQUIRE(menu.sessionName == name && menu.port == port);
                 click(740,442); D6R_REQUIRE(menu.hostAddressSelectorOpen && menu.hostPasswordEditorOpen);
                 D6R_REQUIRE_EQ(1, menu.focus); // Popup owns clicks even over the password Remove action.
                 click(744,226); D6R_REQUIRE(!menu.hostAddressSelectorOpen);
                 D6R_REQUIRE(menu.listening.all);
                 D6R_REQUIRE_EQ(1,menu.focus);
+                menu.clearSessionName();
             }
         }
         f.lobby(false); menu.runtime.pendingGuestCommands.clear(); f.draw();
