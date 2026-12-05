@@ -2867,6 +2867,55 @@ D6R_TEST_CASE("NET-02 editable Port accepts ASCII digits and rejects invalid tex
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0 && menu.port == "65535");
 }
 
+D6R_TEST_CASE("NET-02 fresh Host and Direct Join round-trip incompatible port drafts independently") {
+    BrowserPresentationFixture f;
+    auto &menu = f.menu;
+    const auto direct = [&] {
+        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+        std::promise<Client::DirectoryPage> response;
+        f.enterWithPendingRead(response);
+        response.set_value({true, {}, {}});
+        menu.update(0);
+        f.click(425, 48); // Direct connect.
+        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Join && !menu.boundSelection());
+        f.key(SDLK_TAB);
+        D6R_REQUIRE_EQ(1, menu.focus);
+    };
+    const auto host = [&] {
+        f.key(SDLK_ESCAPE);
+        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+        f.key(SDLK_RETURN);
+        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
+    };
+    const auto clear = [&] { for (int i = 0; i < 6; ++i) f.key(SDLK_BACKSPACE); };
+    const auto type = [&](const std::string &text) { menu.textInputEvent(TextInputEvent(text)); };
+    Network::Endpoint endpoint;
+    for (const std::string invalid : {"+1", "123456"}) {
+        // Start from a different admissible draft each time (blank or padded).
+        f.key(SDLK_ESCAPE);
+        direct(); clear();
+        type(invalid == "+1" ? "0001" : "");
+        host();
+        const auto hostDraft = menu.port;
+        f.key(SDLK_ESCAPE);
+        direct(); clear(); type(invalid);
+        D6R_REQUIRE_EQ(invalid, menu.port);
+        D6R_REQUIRE(!menu.endpoint(endpoint));
+        host();
+        D6R_REQUIRE_EQ(hostDraft, menu.port);
+        type("2");
+        D6R_REQUIRE_EQ(hostDraft + "2", menu.port);
+        D6R_REQUIRE(menu.endpoint(endpoint) && endpoint.host == "0.0.0.0");
+        f.key(SDLK_ESCAPE);
+        direct();
+        D6R_REQUIRE_EQ(invalid, menu.port);
+        D6R_REQUIRE(!menu.endpoint(endpoint));
+        clear(); type("06553"); // Direct Join still corrects the retained draft.
+        D6R_REQUIRE(menu.endpoint(endpoint) && endpoint.host == "127.0.0.1" && endpoint.port == 6553);
+        host(); D6R_REQUIRE_EQ(std::string("06553"), menu.port);
+    }
+}
+
 D6R_TEST_CASE("PA-NET-02-01 popup checked enabled frames remain reversed while disabled coverage stays flat") {
     ReviewMenuFixture f;
     auto &menu = f.menu;
