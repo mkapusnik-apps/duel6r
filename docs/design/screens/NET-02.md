@@ -2,16 +2,16 @@
 
 Functional contract: [network-host-setup](../../screens/network-host-setup.md), including NET-HOST-IF-001–024 and NET-OWN-001. State `NET-02-password` consumes [NET-PASS-001 and NET-DIR-001/015](../../network-host-directory.md). Listening startup consumes [HSL-IF-001–005](../../network-host-service-lifecycle.md); publication consumes [NET-DIR-017–020](../../network-host-directory.md). Wireframes: [NET-02 editable](../wireframes/NET-02/NET-02.svg), [NET-02-LA wildcard popup](../wireframes/NET-02/NET-02-LA.svg), [NET-02-LE explicit popup](../wireframes/NET-02/NET-02-LE.svg), and [NET-02-P pending startup](../wireframes/NET-02/NET-02-P.svg). These variants do not add functional screen identities. NET-02-P remains unchanged.
 
-Visual impact covers the Listening interface field, popup, validation feedback, editable host footer, and the setup lists and roster-header count. The footer omits static listing/direct-play help and idle readiness text and uses one bottom action row. This section supersedes the legacy single-address selector presentation in `docs/design.md`; unrelated styling and input rules remain authoritative. Product owns mode initialization, retention, eligibility, startup, and publication outcomes. No design-system token changes are required.
+Visual impact covers the Session name field, Listening interface field and popup, validation feedback, editable host footer, and the setup lists and roster-header count. The footer omits static listing/direct-play help and idle readiness text and uses one bottom action row. This section supersedes the legacy single-address selector presentation in `docs/design.md`; unrelated styling and input rules remain authoritative. Product owns mode initialization, retention, eligibility, startup, and publication outcomes. No design-system token changes are required.
 
 ## Presentation and allocation
 
 The [shared visual baseline](../../design.md#unified-network-presentation) applies.
 
 - **UX-NET-02-001** The host task must keep a fixed title and endpoint region above two equal-height setup panels.
-- **UX-NET-02-002** Endpoint labels must occupy a fixed left column while the remaining width contains the framed Port and Listening interface fields and the current Password controls.
-- **UX-NET-02-003** The editable Port must keep its five digits visible without horizontal scrolling.
-- **UX-NET-02-004** The collapsed interface selector must show the listening mode and selection summary defined below.
+- **UX-NET-02-002** The first setup row must show `Name:` with its framed text field, then `Port:` with a separate framed text field on the same baseline. The Name field must align with the Listening interface and Password value areas; their labels remain in the left column.
+- **UX-NET-02-003** The Port field must provide room for about eight standard text characters after padding, keeping all five digits and its existing focus cue visible without horizontal scrolling.
+- **UX-NET-02-004** The collapsed listening interface selector must show the label `Interface:` and the existing listening mode and selection summary. Use this label in editable setup and behind the open popup. This replaces the older collapsed caption in the shared design system for NET-02 only; keep `LISTENING INTERFACE` as the popup title and retain all help and feedback copy.
 - **UX-NET-02-005** Persons and Local players and controls must each have a title strip and an independently contained white list body. Both panels and list bodies must extend downward by 44 logical px without moving their top edges, headings, or first rows. Both lists must use the additional height for ten complete visible rows instead of eight at their existing row pitches; further entries must remain accessible through existing scrolling.
 - **UX-NET-02-006** Each player row must keep its existing control-assignment target separate from its Remove button.
 - **UX-NET-02-007** The setup lists must give remaining horizontal space to person and control values after row-action bounds are reserved.
@@ -28,6 +28,10 @@ These exact bounds use the existing 850 × 700 logical canvas and bottom-left or
 
 | Region | Left / bottom | Width / height | Preserved relationship |
 |---|---|---|---|
+| Name field | 224 / 494 | 292 / 24 | Aligned with the existing selector and Password value areas |
+| Port field | 584 / 494 | 72 / 24 | Same baseline and height; 64 px of text width with 4 px padding on each side |
+| Interface selector | 224 / 462 | 586 / 24 | Unchanged |
+| Password controls | 224 / 430 | 586 / 24 overall | Unchanged; `Configure` or the masked field and `Remove` share the same row height |
 | Start session | 117 / 38 | 300 / 32 | Left action; 44 px below the previous row at y=82 |
 | Back | 433 / 38 | 300 / 32 | Right action; same vertical centerline and 16 px gap |
 | Persons panel | 46 / 158 | 358 / 246 | Top remains y=404; height increases from 202 by 44 |
@@ -35,18 +39,21 @@ These exact bounds use the existing 850 × 700 logical canvas and bottom-left or
 | Persons list body | 48 / 162 | 354 / 220 | Top remains y=382; height increases from 176 by 44 |
 | Local players and controls list body | 428 / 162 | 394 / 220 | Same top, bottom and height as Persons list body |
 
+Keep an 8-logical-pixel vertical gap from the bottom of the Name/Port fields to the top of the Interface selector, matching the gap from the bottom of the selector to the top of either Password state. Measure between the unfocused control borders, excluding focus outlines. Move the Name and Port labels, values, focus outlines, pointer bounds, and inline Port input feedback with the first row. Keep `Name:` at x=50 and `Port:` at x=532. Keep both focus outlines clear of the title strip and neighboring controls. The row stays visible above the listening popup.
+
 Keep the first row at y=364 and the existing 18 px Persons / 22 px local-player row pitches. Keep control-assignment and Remove bounds separate. Keep conditional feedback at (50,94) in the existing 16 px text. Retain blank idle feedback, readable conditional reasons, focus clearance and existing wrapping without covering lists or actions. Do not enlarge or move the listening popup into the added list area; its lower edge remains y=202. Other SVG positions remain structural approximations; the action bounds and this allocation table define the exact geometry.
 
 ## Hierarchy and controls
 
-- The screen must retain Port, Listening interface, Persons, Local players and controls, and its existing footer.
-- In editable Host setup, including behind the listening popup, keep the existing `LAN-first` and applicable platform text above Port. Omit the `Session only` and `Optional scripts disabled` suffixes and their separators without replacement.
+- Keep static `LAN-first` and same-line platform text absent in editable `HOST NETWORK SESSION`, including behind the listening popup. Keep the existing Listening interface, Password, roster, and footer allocation.
+- Use the standard inset single-line fields and non-color focus cues. If the Name does not fit, show the trailing text and focus underscore when editing, or the leading text when unfocused. Mark the clipped end with an ellipsis at a complete UTF-8 character boundary. This changes only the visible text, not the name or its limit. Keep the existing feedback region for `Session name is too long or contains unsupported characters.` without obscuring a reason that disables Start session.
+- Show `Use 1–5 digits.` to the right of Port when an insertion is rejected. Keep this feedback within the row and separate from the existing Start session validation and name/password feedback.
 - Listening interface must present the eligible loopback, assigned private, and assigned public unicast IPv4 choices defined by NET-HOST-IF-002–003.
 - Public address scope must not imply guaranteed Internet reachability.
 - Keep the existing `Password` label and row after Listening interface. Show `Configure` alone in the row's value area by default. When the editor is open, keep the existing masked field inset on the left and place a separately framed `Remove` button to its right, on the same row. Give the editor the remaining width after reserving room for `Remove` and the shared control clearance.
 - Omit `Password optional` in all Host setup states without replacement help. Switching the Password controls must not move the other endpoint fields, roster panels, feedback, footer, or listening popup.
 - The UI must not place a password in a heading, status line, directory row, or endpoint.
-- Port must keep initial focus. Traversal must go from Port to Listening interface, then to `Configure` or the editor followed by `Remove`, then through the existing roster controls in reading order to Start session and Back. Activating `Configure` must focus the editor; activating the password `Remove` must return focus to `Configure`. Both buttons must use the existing pointer, keyboard and controller interaction and focus treatments.
+- Port must keep initial focus under NET-HOST-IF-010. Keep Name immediately before Port in traversal, reachable by reverse traversal from Port. Forward traversal then goes from Port to Listening interface, then to `Configure` or the editor followed by `Remove`, then through the existing roster controls in reading order to Start session and Back. Each textbox must use only its visible rectangle as its pointer target after scaling. Captions, spacing, and vacated field bounds must not focus either textbox. Activating `Configure` must focus the editor; activating the password `Remove` must return focus to `Configure`. Both buttons must use the existing pointer, keyboard and controller interaction and focus treatments.
 - Roster headings and the footer must remain fixed.
 - Long rosters must scroll inside their existing regions.
 - Editable host setup must omit `Listing does not guarantee reachability.`, `Direct play remains available.`, and `Ready to start a player-hosted session.` without replacement text. Existing errors, disabled reasons, input-rejection feedback, and non-static statuses must remain visible when present.
@@ -56,6 +63,8 @@ Keep the first row at y=364 and the existing 18 px Persons / 22 px local-player 
 ## Acceptance
 
 At 850 × 700, the Password label, visible Password controls, validation, and footer must remain separate and readable. With the popup closed, the complete roster heading and count must remain readable and visibly separated, including at `Local players: 15`. Expanded interface options must remain inside the canvas. Focus must remain visible without color. Directory registration failure must not be presented as hosted-session startup failure when the host service is running. NET-04 owns registration feedback.
+
+At 850 × 700 and 1280 × 720, keep the first row on one line without reducing text size. Check equal gaps with `Configure` and with the Password editor open. Check five visible Port digits and its focus cue, a long Name without overlap, and readable rejection feedback when shown. Check initial Port focus, forward and reverse traversal, and scaled pointer alignment. While the popup is open, neither textbox may receive pointer focus, typing, or paste. Closing the popup must restore selector focus without changing either value.
 
 The editable representatives must show the default `Configure` state and the configured state with the focused mask and a separate `Remove` button. The two popup representatives must show wildcard coverage and an independent explicit subset without the old Password help in the exposed setup. The progress representative retains its prior scope. See the [current Host setup stills](../screenshots/README.md#current-ss-016) and the [pinned footer matrix and configured-state evidence][footer-evidence].
 

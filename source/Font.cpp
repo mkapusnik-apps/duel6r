@@ -80,6 +80,7 @@ namespace Duel6 {
         }
 
         Texture texture = getTexture(str);
+        if (texture == Texture{}) return;
         Material material = Material::makeColoredTexture(texture, color);
         Float32 width = getTextWidth(str, height);
 
@@ -93,12 +94,14 @@ namespace Duel6 {
             return fontCache.get(text);
         }
         Texture texture = renderText(text);
-        fontCache.add(text, texture);
+        if (texture != Texture{}) fontCache.add(text, texture);
         return texture;
     }
 
     Texture Font::renderText(const std::string &text) const {
         SDL_Surface *surface = TTF_RenderUTF8_Blended(font, text.c_str(), SDL_Color{255, 255, 255, 255});
+        // Valid UTF-8 can have no renderable width (for example a standalone BOM).
+        if (!surface) return {};
         Image image = Image::fromSurface(surface);
         SDL_FreeSurface(surface);
 

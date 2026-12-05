@@ -40,7 +40,8 @@ namespace Duel6::Client {
     bool NetworkSessionRuntime::startHost(
             const Network::Endpoint &endpoint, const std::string &serverExecutable,
             const std::string &resourcePath, const Network::HostComposition::Setup &setup,
-            std::vector<NetworkLocalPlayer> localPlayers, std::vector<std::string> additionalListenHosts) {
+            std::vector<NetworkLocalPlayer> localPlayers, std::vector<std::string> additionalListenHosts,
+            std::string sessionName) {
         if (endpoint.host == "0.0.0.0") {
             if (!additionalListenHosts.empty()) return false;
         } else {
@@ -67,7 +68,8 @@ namespace Duel6::Client {
         passwordRequired = setup.password && setup.password->required();
         auto coverage = additionalListenHosts;
         coverage.insert(coverage.begin(), endpoint.host);
-        publisher = std::make_unique<DirectoryPublisher>(std::move(coverage));
+        publisher = std::make_unique<DirectoryPublisher>(std::move(coverage),
+                DirectoryPublisherDependencies{}, std::move(sessionName));
         dependencies.lifecycleObserver = [this](const auto &value) { observeHostLifecycle(value); };
         dependencies.sessionPayloadObserver = [this](const auto &payload) { receiveHostPayload(payload); };
         supervisor = std::make_unique<HostServiceSupervisor>(std::move(dependencies));

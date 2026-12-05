@@ -61,26 +61,35 @@ export function validateListing(value) {
     return { ...value, hosting, protection, admission };
 }
 
-// The optional wire field contains unpadded base64url of each UTF-8 name.
+// The optional wire fields use unpadded base64url for UTF-8 names.
 // It is safe for old JSON readers that cannot skip escaped strings.
+function decodeName(value) {
+  if (typeof value !== 'string' || !encodedNamePattern.test(value)) return undefined;
+  const bytes = Buffer.from(value, 'base64url');
+  if (bytes.length === 0 || bytes.length > 64 || bytes.toString('base64url') !== value) return undefined;
+  try {
+    const name = nameDecoder.decode(bytes);
+    if (!forbiddenNameCharacters.test(name)) return name;
+  } catch { /* Invalid UTF-8. */ }
+}
+
+function validateSessionName(value) {
+  const name = decodeName(value);
+  return name !== undefined && /[^\p{White_Space}]/u.test(name) ? value : undefined;
+}
+
 function validateRoster(value, occupancy) {
   if (!Array.isArray(value) || value.length > 15 || value.length > occupancy) return undefined;
-  for (const item of value) {
-    if (typeof item !== 'string' || !encodedNamePattern.test(item)) return undefined;
-    const bytes = Buffer.from(item, 'base64url');
-    if (bytes.length === 0 || bytes.length > 64 || bytes.toString('base64url') !== item) return undefined;
-    try {
-      if (forbiddenNameCharacters.test(nameDecoder.decode(bytes))) return undefined;
-    } catch { return undefined; }
-  }
+  for (const item of value) if (decodeName(item) === undefined) return undefined;
   return value.slice();
 }
 
 function listingInput(value, connectedRoster) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { listing: validateListing(value) };
-  const { connectedPlayers, ...core } = value;
+  const { connectedPlayers, sessionName, ...core } = value;
   const listing = validateListing(core);
-  return { listing, names: connectedRoster ? validateRoster(connectedPlayers, listing.players) : undefined };
+  return { listing, names: connectedRoster ? validateRoster(connectedPlayers, listing.players) : undefined,
+    sessionName: listing.hosting === 'player-hosted' ? validateSessionName(sessionName) : undefined };
 }
 
 export function validFrontend(address) {
@@ -92,8 +101,12 @@ export function validFrontend(address) {
 
 function digest(value) { return createHash('sha256').update(value).digest('hex'); }
 
-function publicListing(id, data, mixed = true, withRoster = false) {
+function publicListing(id, data, mixed = true, withRoster = false, withSessionName = false) {
   const listing = validateListing(data.listing);
+  if (mixed && withSessionName && listing.hosting === 'player-hosted' && data.sessionNameRevision === data.revision) {
+    const name = validateSessionName(data.sessionName);
+    if (name !== undefined) listing.sessionName = name;
+  }
   if (!mixed) { delete listing.hosting; delete listing.protection; delete listing.admission; }
   // Older writers may retain unknown document fields while incrementing the
   // revision. Never present that old roster as part of their replacement.
@@ -132,7 +145,7 @@ export class Directory {
   }
 
   async register(input, mixed = false) {
-    const { listing, names } = listingInput(input, this.connectedRoster);
+    const { listing, names, sessionName } = listingInput(input, this.connectedRoster);
     requireValue(mixed || listing.hosting === 'player-hosted');
     await this.quota('register');
     const id = randomBytes(16).toString('hex');
@@ -145,8 +158,13 @@ export class Directory {
       data.rosterNames = names;
       data.rosterRevision = data.revision;
     }
+    if (sessionName !== undefined) {
+      data.sessionName = sessionName;
+      data.sessionNameRevision = data.revision;
+    }
     await this.listings.doc(id).create(data);
     return { ...publicListing(id, data), ownerToken,
+      ...(listing.hosting === 'player-hosted' ? { sessionNameSupported: true } : {}),
       ...(this.connectedRoster ? { connectedRosterSupported: true } : {}) };
   }
 
@@ -154,7 +172,7 @@ export class Directory {
     requireValue(typeof id === 'string' && idPattern.test(id));
     requireValue(typeof ownerToken === 'string' && tokenPattern.test(ownerToken), 401);
     requireValue(Number.isSafeInteger(revision) && revision >= 1);
-    const { listing, names } = input === null ? { listing: null } : listingInput(input, this.connectedRoster);
+    const { listing, names, sessionName } = input === null ? { listing: null } : listingInput(input, this.connectedRoster);
     await this.quota('mutate');
     const ref = this.listings.doc(id);
     return this.db.runTransaction(async tx => {
@@ -181,8 +199,21 @@ export class Directory {
         replacement.rosterNames = names;
         replacement.rosterRevision = replacement.revision;
       }
+      // Negotiation can supply the first valid name after registration. Once
+      // accepted it belongs to this lease, even when a renewal omits it or an
+      // older writer advanced the revision without republishing it.
+      const currentName = original.hosting === 'player-hosted' ? validateSessionName(data.sessionName) : undefined;
+      const acceptedName = currentName ?? sessionName;
+      if (acceptedName !== undefined) {
+        replacement.sessionName = acceptedName;
+        replacement.sessionNameRevision = replacement.revision;
+      } else {
+        delete replacement.sessionName;
+        delete replacement.sessionNameRevision;
+      }
       tx.set(ref, replacement);
       return { ...publicListing(id, replacement),
+        ...(listing.hosting === 'player-hosted' ? { sessionNameSupported: true } : {}),
         ...(this.connectedRoster ? { connectedRosterSupported: true } : {}) };
     }, { maxAttempts: 3 });
   }
@@ -214,7 +245,7 @@ export class Directory {
       listings: page.filter(doc => doc.data().expiresAt > readTime
         && doc.data().listing.protection !== 'invite' // Retired records expire; never reinterpret them.
         && (mixed || validateListing(doc.data().listing).hosting === 'player-hosted'))
-        .map(doc => publicListing(doc.id, doc.data(), mixed, this.connectedRoster)),
+        .map(doc => publicListing(doc.id, doc.data(), mixed, this.connectedRoster, true)),
       nextCursor: snapshot.size > PAGE_SIZE ? `${mixed ? 'm2_' : ''}${page.at(-1).data().expiresAt}-${page.at(-1).id}` : null
     };
   }

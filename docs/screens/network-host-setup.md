@@ -18,6 +18,19 @@ Issue #38 owns its graphical controls, focus, disabled reasons, and visual evide
 
 Entry is `NET-01` → Host. Successful confirmed startup enters `NET-04`; startup failure enters `NET-08`; Back returns to `NET-01` before a session exists.
 
+## Session name
+
+- Editable Host setup must offer an optional, initially empty session name for Browse. Start session must remain available for an otherwise valid setup with an empty name or a valid value containing only Unicode whitespace; that session has no custom name.
+- The field must accept at most 64 bytes of well-formed UTF-8 and follow the control, newline, NUL, and bidirectional-control exclusions in the [bounded name policy](../network-trust-and-abuse-limits.md#bounded-validation). Preserve valid nonblank names verbatim, including case and spaces. Reject an invalid or overlong typing or paste insertion as a whole, keep the previous value, and show feedback without repeating the rejected text. A rejected insertion must not block an otherwise valid Start.
+- Start session must finalize the name for that attempt. Starting and Cancelling must not allow edits. Completed Cancel and Edit setup must retain the draft; eligible Retry must use the retained name. Back discards the draft, and a fresh Host setup must not inherit it from an earlier session. Do not save it as a local preference or offer in-session renaming.
+- [NET-DIR-039](../network-host-directory.md#public-session-name) owns publication, validation, and fallback. The name is public listing text, not a player name, credential, or session identity.
+
+## Port input
+
+- Editable Host Port must accept typing and paste containing only ASCII digits `0`–`9`, with at most five digits in the resulting value. Reject an insertion as a whole if it contains any other character or would exceed five digits; do not strip, truncate, or partially apply it. Keep the prior value and other setup unchanged. Show input feedback without echoing the rejected text; clear it after a successful edit or when Port loses focus.
+- Keep Backspace editing, allow a blank draft, and preserve leading zeros within the five-digit limit. Only a value in `1–65535` is valid for Start session. A blank or out-of-range value must keep Start disabled with `Enter a valid port (1–65535).` Rejecting an insertion alone must not change Start eligibility or start a session. An accepted port edit retains the existing Password context rules under NET-PASS-013.
+- These input rules apply only to editable `NET-02`. Direct Join, the port used for the listening selection, and host startup and recovery rules remain unchanged.
+
 ## Password setup
 
 - Fresh Host setup must offer `Configure` with no active or focusable Password editor or password `Remove` action. `Configure` must replace itself with the existing Password editor and a separate `Remove` action.
@@ -40,9 +53,7 @@ The mode and selected set remain editable only before startup. A checkbox action
 The current linked UX specification owns unified host settings, control grouping, popup layout, scrolling, and focus presentation. Legacy layout notes below are context only where that specification keeps the region unchanged; they must not restore an older layout.
 
 - Use the scaled retro canvas with a `HOST NETWORK SESSION` title.
-- Show an editable Port field first in the endpoint region.
-- Show a visible `Listening interface` selector directly below Port and above the split setup panels.
-- Show a read-only support note: `Same machine or LAN • Linux / Windows x86-64`.
+- Use the [NET-02 presentation contract](../design/screens/NET-02.md#hierarchy-and-controls) for the setup field order, Host-only copy, and focus.
 - Show `Listen on all` and eligible individual choices according to the current functional contract.
 - Show the IPv4 literal before a scope label such as `Same machine` or `Private LAN`.
 - Do not offer an ineligible concrete address as an individual choice.
@@ -51,8 +62,7 @@ The current linked UX specification owns unified host settings, control grouping
 - Follow the [NET-02 presentation contract](../design/screens/NET-02.md#local-player-count-and-common-password) for the local-player count. The listening popup may obscure the roster header.
 - Footer actions are `Start session` and `Back`, with a persistent reason line below or adjacent to Start session.
 - Keep the screen content inside the shared 24-logical-pixel canvas margin.
-- Use a fixed title, endpoint, selector, and support-note region, a flexible setup region, and a fixed status and action region.
-- Keep Port above `Listening interface` without reducing its width or changing its initial-focus position.
+- Use a fixed title and setup-field region, a flexible setup region, and a fixed status and action region.
 - Refer to the UX specification for the collapsed listening-mode and multiple-selection summary.
 - Keep the split setup-panel top edge fixed when the selector opens.
 - Overlay the expanded option list above lower content instead of moving the split panels.
@@ -64,7 +74,6 @@ The current linked UX specification owns unified host settings, control grouping
 - Let each setup list scroll vertically without moving its title or actions.
 - Keep each person and control assignment on one row.
 - Clip an overlong row value inside its column.
-- Keep the Port field wide enough for five digits and keep the full value visible.
 - Keep the persistent validation or lifecycle status above the footer actions.
 - Wrap a long status at word boundaries and grow the status region upward without covering setup controls.
 

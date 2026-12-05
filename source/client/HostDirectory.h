@@ -23,6 +23,7 @@ namespace Duel6::Client {
         double expiresAt = 0;
         unsigned revision = 0;
         std::optional<std::vector<std::string>> connectedPlayers;
+        std::optional<std::string> sessionName;
         bool dedicated() const { return hosting == "dedicated"; }
         std::string admissionState() const {
             return admission.empty() ? (phase == "closed" ? "closed" : players >= capacity ? "full" : "open") : admission;
@@ -80,7 +81,8 @@ namespace Duel6::Client {
     class DirectoryPublisher final {
     public:
         explicit DirectoryPublisher(std::vector<std::string> listeningCoverage = {},
-                                    DirectoryPublisherDependencies dependencies = {});
+                                    DirectoryPublisherDependencies dependencies = {},
+                                    std::string sessionName = {});
         ~DirectoryPublisher();
         void update(DirectoryListing listing);
         void retry();

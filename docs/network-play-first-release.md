@@ -126,7 +126,7 @@ Same-machine support means separate running instances communicating through the 
 
 ## Host listening address
 
-- **NET-HOST-IF-001** `NET-02` must provide a control labeled `Listening interface` that opens a multiple-choice popup.
+- **NET-HOST-IF-001** `NET-02` must provide a control labeled `Interface:` that opens a multiple-choice popup.
 - **NET-HOST-IF-002** The popup must list IPv4 loopback and eligible assigned private or public unicast IPv4 addresses that are available on local interfaces.
 - **NET-HOST-IF-003** Individual choices must not include wildcard, unspecified, multicast, link-local, unassigned, network, or broadcast addresses.
 - **NET-HOST-IF-004** Each opening of the Network journey from Local Play must enable `Listen on all` by default.
@@ -136,7 +136,7 @@ Same-machine support means separate running instances communicating through the 
 - **NET-HOST-IF-008** If an explicit selected address is no longer eligible, the application must keep `NET-02` editable and require the host to correct the selection.
 - **NET-HOST-IF-009** Selecting a listening address must not change a host interface, route, firewall, Docker network, port forwarding, or other network infrastructure.
 - **NET-HOST-IF-010** The Port field must keep initial focus in editable `NET-02`.
-- **NET-HOST-IF-011** `Listening interface` must follow Port in the keyboard and controller focus order.
+- **NET-HOST-IF-011** `Interface:` must follow Port in the keyboard and controller focus order.
 - **NET-HOST-IF-012** Local interface enumeration must not discover or list another host or session.
 
 - **NET-HOST-IF-013** The popup must provide a checkbox labeled `Listen on all` and a checkbox for each individual choice.
