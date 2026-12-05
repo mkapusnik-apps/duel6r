@@ -21,22 +21,9 @@ namespace Duel6::FinalSummaryPresentation {
         bool focused = false;
         bool pressed = false;
     };
-    struct Identity {
-        std::string name;
-        // Empty for local play: never synthesize network identities/ownership.
-        std::string player;
-        std::string team;
-        bool departed = false;
-    };
-    struct Outcome {
-        bool noWinner = true;
-        std::string winningTeam;
-        std::vector<Identity> winners;
-    };
     struct Column {
         std::string heading;
         bool numeric = false;
-        int minimumWidth = 0;
     };
     struct Row {
         std::vector<std::string> cells;
@@ -49,26 +36,16 @@ namespace Duel6::FinalSummaryPresentation {
         Color identityColor{255};
     };
     struct Table {
-        // Short section label; put all potentially long result metadata in cells.
-        std::string title;
         std::vector<Column> columns;
         std::vector<Row> rows;
-        bool score = false; // Reference-style player statistics, not supporting detail.
     };
     struct Model {
         Scope scope = Scope::Local;
         std::uint32_t completedRounds = 0;
         std::uint32_t roundLimit = 0;
-        std::uint32_t lastRoundNumber = 0;
-        Outcome matchOutcome;
-        Outcome lastRoundOutcome;
-        // Supply approved display fields only, never endpoints, credentials or
-        // raw filesystem/peer diagnostics. Already ordered by the authority.
-        // The view NEVER ranks,
-        // awards, infers participation, or loads/saves Game/Person/network state.
+        // Supply only cumulative names and score cells, already ordered by the
+        // authority. The view does not rank, infer outcomes, or save results.
         Table cumulative;
-        std::vector<Table> settings;
-        std::vector<Table> rounds;
         std::vector<ActionState> actions;
         bool navigationFocused = false;
         // Preserve local final-wait curtain fade; completed/network uses 200.

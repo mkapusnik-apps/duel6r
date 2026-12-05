@@ -460,12 +460,12 @@ An isolated guest reaching its local deadline enters `NET-08`; it does not claim
 - An interrupted result keeps its last completed-round outcome when one exists.
 - An interrupted result with no completed round has no last completed-round outcome.
 - Cumulative rankings include only completed rounds. A ranking leader is not a match champion.
-- Completed-match result rows remain available in `NET-06` and the following `NET-04` lobby.
+- `NET-06` shows the completed match's cumulative scoreboard. The complete result, including details not shown in `NET-06`, remains available in the following `NET-04` lobby.
 - An interrupted result appears in the following `NET-04` lobby and does not appear in `NET-06`.
 - The following lobby must retain each result value without deriving a champion from cumulative ranking.
 - A participant or player that leaves after results exist remains in those rows and is labeled `Departed`.
 - **NET-RES-001** Each retained round outcome and match outcome must preserve its complete winner identities after participant or player removal.
-- **NET-RES-002** Participants must be able to read every winner's complete display name and identity for each available outcome in `NET-06` and the retained `NET-04` result, including supported maximum-length names and multiwinner outcomes.
+- **NET-RES-002** Participants must be able to read every winner's complete display name and identity for each available outcome in the retained `NET-04` result, including supported maximum-length names and multiwinner outcomes.
 - Starting a new match clears the prior retained result before the new match begins; results are not accumulated as persistent history.
 - Intentional host End session, host-local supervised service failure, or application shutdown discards the host's session result set. An isolated guest does not infer that discard from transport failure.
 - Interrupted matches do not create a persistent or locally recoverable result.
@@ -494,7 +494,7 @@ Local independence does not require a separate renderer appearance or final-scre
 ## Acceptance criteria
 
 - **NET-SET-AC-001 — Mode changes:** Switching from Team deathmatch with Friendly Fire on to Deathmatch and then Predator must apply valid non-team settings on host and guests. A subsequent setting edit must apply normally. Each configuration change must clear readiness. Returning to Team deathmatch must restore both Team preferences.
-- **NET-RES-AC-001 — Complete retained winners:** After Leave or reservation expiry during final summary, each completed outcome must preserve its complete winner identities. Affected result rows must show `Departed`. Returning directly to the lobby must exclude removed participants and their players from membership and readiness. Participants must be able to read every winner's complete display name and identity in the summary and retained lobby result, including multiwinner outcomes with supported maximum-length names.
+- **NET-RES-AC-001 — Complete retained winners:** After Leave or reservation expiry during final summary, each completed outcome must preserve its complete winner identities. Retained lobby results must mark the affected rows `Departed` and show every winner's complete display name and identity, including multiwinner outcomes with supported maximum-length names. Returning directly to the lobby must exclude removed participants and their players from membership and readiness.
 - **NET-AC-001 — Platform:** Linux x86-64, Windows x86-64, Raspberry Pi 5 Linux 64-bit under [its contract](raspberry-pi5.md), and Apple Silicon macOS 14+ and Intel x86_64 macOS 13 Ventura+ under [the experimental macOS contract](macos.md) are approved participation targets for either hosting kind using the same supported release and gameplay content. This is not a blanket verified-platform claim. Native Mac automated acceptance is required after integration in `Develop - Sanity` and gates `sanity` and nightly publication, not pre-review or merge. Actual Mac GUI and live cross-OS gameplay are deferred to the user after merge/nightly under MAC-NET-AC-006. NET-PUB-AC-006 covers dedicated journeys without expanding dedicated-service platforms.
 - **NET-AC-002 — Endpoints:** A host can use IPv4 wildcard mode or an explicit selected set of eligible assigned loopback, private, or public unicast IPv4 addresses. Direct and browser joining use concrete connectable endpoints and preserve LAN support without promising Internet reachability. Concrete-address exclusions and no network-infrastructure automation remain enforced.
 - **NET-AC-003 — Host model:** A player-hosted session remains authoritative and has no host migration. The separate dedicated-pilot controller and service model must follow NET-PUB and HSL-PUB.
