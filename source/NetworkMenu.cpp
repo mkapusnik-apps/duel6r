@@ -39,7 +39,7 @@ namespace Duel6 {
         constexpr int SetupVisibleRows = 8, SetupFirstRow = 364, SetupHeading = 386;
         constexpr Int32 EndpointFirstBottom = 494, EndpointPitch = 32, EndpointHeight = 24;
         constexpr Int32 EndpointLeft = 224, EndpointWidth = 586;
-        constexpr Int32 HostFirstBottom = 514, HostNameWidth = 292;
+        constexpr Int32 HostNameWidth = 292;
         constexpr Int32 HostPortLeft = 584, HostPortWidth = 72;
         constexpr std::size_t MaxHostPortDigits = 5;
         bool hostPortDraftFormat(std::string_view value) {
@@ -1294,10 +1294,10 @@ namespace Duel6 {
                 focus = target;
             };
             if (host) {
-                if (pointerInside(x, y, EndpointLeft, HostFirstBottom, HostNameWidth, EndpointHeight)) {
+                if (pointerInside(x, y, EndpointLeft, EndpointFirstBottom, HostNameWidth, EndpointHeight)) {
                     selectSetup(HostSessionNameFocus); return;
                 }
-                if (pointerInside(x, y, HostPortLeft, HostFirstBottom, HostPortWidth, EndpointHeight)) {
+                if (pointerInside(x, y, HostPortLeft, EndpointFirstBottom, HostPortWidth, EndpointHeight)) {
                     selectSetup(0); return;
                 }
             } else if (!boundSelection() && pointerInside(x, y, EndpointLeft, EndpointFirstBottom, EndpointWidth, EndpointHeight)) {
@@ -3401,9 +3401,9 @@ namespace Duel6 {
             if (host) {
                 const bool nameFocused = editingSessionName() && !hostAddressSelectorOpen;
                 const bool portFocused = focus == 0 && !hostAddressSelectorOpen;
-                constexpr Int32 textY = HostFirstBottom + 4;
+                constexpr Int32 textY = EndpointFirstBottom + 4;
                 drawText(50, textY, "Name:");
-                drawField(EndpointLeft, HostFirstBottom, HostNameWidth, EndpointHeight, nameFocused);
+                drawField(EndpointLeft, EndpointFirstBottom, HostNameWidth, EndpointHeight, nameFocused);
                 const auto columns = static_cast<std::size_t>((HostNameWidth - 8) / font.getCharWidth());
                 const auto length = utf8Length(sessionName);
                 const auto name = nameFocused
@@ -3411,7 +3411,7 @@ namespace Duel6 {
                     : utf8Clipped(sessionName, columns);
                 drawText(EndpointLeft + 4, textY, name);
                 drawText(532, textY, "Port:");
-                drawField(HostPortLeft, HostFirstBottom, HostPortWidth, EndpointHeight, portFocused);
+                drawField(HostPortLeft, EndpointFirstBottom, HostPortWidth, EndpointHeight, portFocused);
                 drawText(HostPortLeft + 4, textY, port + (portFocused ? " <" : ""));
                 if (portFocused && hostPortRejected) drawText(668, textY, "Use 1–5 digits.");
             } else if (boundSelection()) drawText(50, 524, boundDedicated()
@@ -3434,7 +3434,7 @@ namespace Duel6 {
                 drawText(228, y, port + (focus == 1 && !boundSelection() ? " <" : ""));
             } else {
                 y -= EndpointPitch;
-                drawText(50, y, "Listening interface:");
+                drawText(50, y, "Interface:");
                 drawClippedText(228, y, listeningSummary(), 64);
                 drawText(786, y, "v");
             }
