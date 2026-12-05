@@ -1250,9 +1250,7 @@ namespace Duel6 {
             const auto actions = matchFocus(snap);
             if (actions.advance
                 && pointerInside(event.getX(), event.getY(), width - 368, actionY, 168, 34)) {
-                // Dispatch the hit action, not focus 0 in a newer snapshot.
-                // The server still rejects the command if the phase has changed.
-                focus = 0; runtime.advanceRound(); return;
+                focus = 0; activate(SDLK_UNKNOWN, &snap); return;
             }
             if (pointerInside(event.getX(), event.getY(), width - 184, actionY, 168, 34)) {
                 focus = actions.session(); activate(SDLK_UNKNOWN, &snap); return;

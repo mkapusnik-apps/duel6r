@@ -4453,60 +4453,82 @@ D6R_TEST_CASE("Network final delay keeps only the session action and legacy rank
         if (host) {
             // Same menu and inputs are still allowed to advance an earlier result.
             state.currentRoundNumber = 1; state.completedRounds = 0;
-            for (unsigned ticks : {301u, 240u}) {
-                state.roundEndCountdown = ticks;
-                f.key(SDLK_F9);
+            const auto statusRows = static_cast<int>(menu.matchStatus(menu.runtime.snapshot(), 850).rows.size());
+            const int advanceY = NetworkRoundSummary::footer(statusRows).actionY + 10;
+            const auto advancedOnce = [&] {
                 D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingGuestCommands.size());
                 D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::AdvanceRound),
                                menu.runtime.pendingGuestCommands.front());
                 menu.runtime.pendingGuestCommands.clear();
+                noAction();
+            };
+            for (unsigned ticks : {301u, 240u}) {
+                state.roundEndCountdown = ticks;
+                f.key(SDLK_F9);
+                advancedOnce();
+                f.click(570, advanceY); f.click(570, advanceY, false);
+                advancedOnce();
             }
             f.key(SDLK_RETURN);
+            advancedOnce();
             controller.pulse(SDL_CONTROLLER_BUTTON_A);
-            D6R_REQUIRE_EQ(std::size_t(2), menu.runtime.pendingGuestCommands.size());
-            for (const auto &command : menu.runtime.pendingGuestCommands)
-                D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::AdvanceRound),
-                               command);
-            menu.runtime.pendingGuestCommands.clear();
+            advancedOnce();
         }
     }
 }
 
 D6R_TEST_CASE("Network final delay drops activation resolved before completed results arrive") {
     ReviewMenuFixture f;
+    ReviewController controller(f);
     auto &menu = f.menu;
     namespace R = Network::Replication;
     using Journey = Client::NetworkJourney;
-    f.lobby();
-    menu.runtime.current.publicSession = true;
-    auto state = *menu.runtime.current.canonical;
-    state.phase = R::Phase::RoundSummary;
-    state.currentRoundNumber = state.settings.roundLimit = 1;
-    state.roundEndCountdown = 1;
-    menu.runtime.applyCanonical(state);
-    menu.update(0);
-    const auto delay = menu.runtime.snapshot();
-    D6R_REQUIRE(delay.journey == Journey::Match);
+    const auto noAction = [&] {
+        D6R_REQUIRE(menu.confirmation == NetworkMenu::Confirmation::None);
+        D6R_REQUIRE(menu.runtime.pendingHostCommands.empty() && menu.runtime.pendingGuestCommands.empty());
+    };
+    for (bool host : {true, false}) {
+        f.lobby(host);
+        menu.runtime.current.publicSession = true;
+        auto state = *menu.runtime.current.canonical;
+        state.phase = R::Phase::RoundSummary;
+        state.currentRoundNumber = state.settings.roundLimit = 1;
+        state.roundEndCountdown = 1;
+        menu.runtime.applyCanonical(state);
+        menu.update(0);
+        const auto delay = menu.runtime.snapshot();
+        D6R_REQUIRE(delay.journey == Journey::Match);
 
-    state.phase = R::Phase::FinalSummary;
-    state.completedRounds = 1;
-    state.roundEndCountdown = 0;
-    menu.runtime.applyCanonical(state);
-    D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Summary);
-    f.key(SDLK_RETURN); // Completed snapshot arrived, but the Match focus has not been reset yet.
-    D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
-    menu.update(0);
+        state.phase = R::Phase::FinalSummary;
+        state.completedRounds = 1;
+        state.roundEndCountdown = 0;
+        menu.runtime.applyCanonical(state);
+        D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Summary);
+        f.key(SDLK_RETURN); // Completion arrived, but Match focus has not reset yet.
+        noAction();
+        controller.setButton(SDL_CONTROLLER_BUTTON_A, true);
+        menu.update(0);
+        menu.update(0);
+        noAction(); // A press on arrival cannot acquire a completed action while held.
+        controller.setButton(SDL_CONTROLLER_BUTTON_A, false);
+        menu.update(0);
 
-    // Interleave completion after hit/focus resolution, before dispatch. Both
-    // the old End hit and the old keyboard/controller edge used slot 0.
-    D6R_REQUIRE_EQ(0, menu.focus);
-    menu.activate(SDLK_UNKNOWN, &delay);
-    D6R_REQUIRE(menu.confirmation == NetworkMenu::Confirmation::None);
-    D6R_REQUIRE(menu.runtime.pendingHostCommands.empty() && menu.runtime.pendingGuestCommands.empty());
-    f.key(SDLK_RETURN); // A fresh action in the completed view still returns to lobby.
-    D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingGuestCommands.size());
-    D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::ReturnToLobby),
-                   menu.runtime.pendingGuestCommands.front());
+        // Interleave completion after hit/focus resolution, before dispatch.
+        D6R_REQUIRE_EQ(0, menu.focus);
+        menu.activate(SDLK_UNKNOWN, &delay);
+        noAction();
+        f.key(SDLK_RETURN); // A fresh press uses the completed view's action set.
+        if (host) {
+            D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingGuestCommands.size());
+            D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::ReturnToLobby),
+                           menu.runtime.pendingGuestCommands.front());
+            menu.runtime.pendingGuestCommands.clear();
+        } else {
+            D6R_REQUIRE(menu.confirmation == NetworkMenu::Confirmation::Leave);
+            f.key(SDLK_ESCAPE);
+        }
+        noAction();
+    }
 }
 
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {
