@@ -831,6 +831,7 @@ namespace Duel6 {
         finalScroll = {}; finalSession = 0; finalMatch = 0;
         rankingScroll = 0;
         confirmation = Confirmation::None; scoreOverlay = false;
+        renderedFinalActions.reset();
         lastJourney = Client::NetworkJourney::Inactive;
         lastStableJourney = Client::NetworkJourney::Inactive;
         Context::push(*this);
@@ -1209,6 +1210,7 @@ namespace Duel6 {
         }
         if (!event.isPressed() || event.getButton() != SysEvent::MouseButton::LEFT) return;
         const auto snap = runtime.snapshot();
+        if (!finalActionsWereRendered(snap)) return;
         const Int32 width = service.getVideo().getScreen().getClientWidth();
         const Int32 height = service.getVideo().getScreen().getClientHeight();
         if (confirmation != Confirmation::None) {
@@ -1577,6 +1579,7 @@ namespace Duel6 {
 
     void NetworkMenu::moveFocus(int direction) {
         const auto snap = runtime.snapshot();
+        if (!finalActionsWereRendered(snap)) return;
         if (confirmation == Confirmation::None && snap.journey == Client::NetworkJourney::Inactive
             && setupScreen == SetupScreen::Browser) {
             followInitialBrowserFocus = false;
@@ -1687,9 +1690,29 @@ namespace Duel6 {
         focus = 0;
     }
 
+    std::optional<NetworkMenu::FinalActionView> NetworkMenu::finalActionView(
+            const Client::NetworkRuntimeSnapshot &snap) const {
+        using Journey = Client::NetworkJourney;
+        if (!snap.canonical) return std::nullopt;
+        const auto &state = *snap.canonical;
+        if (snap.journey == Journey::Summary || (snap.journey == Journey::Match
+            && state.phase == Network::Replication::Phase::RoundSummary && !NetworkRoundSummary::applies(state)))
+            return FinalActionView{snap.journey, state.sessionId, state.matchId, snap.host, confirmation};
+        return std::nullopt;
+    }
+
+    bool NetworkMenu::finalActionsWereRendered(const Client::NetworkRuntimeSnapshot &snap) const {
+        if (snap.journey == Client::NetworkJourney::Summary && !snap.canonical) return false;
+        const auto actions = finalActionView(snap);
+        // A runtime update can reset focus and dismiss a confirmation while the
+        // old frame is still visible. Only render can expose the new action set.
+        return !actions || renderedFinalActions == actions;
+    }
+
     void NetworkMenu::activate(SDL_Keycode keyboardSource, const Client::NetworkRuntimeSnapshot *inputSnapshot) {
         reconcileRestoredLocalPlayers();
         auto snap = runtime.snapshot();
+        if (!finalActionsWereRendered(snap)) return;
         if (inputSnapshot) {
             using Journey = Client::NetworkJourney;
             const auto isMatchView = [](Journey journey) { return journey == Journey::Match || journey == Journey::Summary; };
@@ -1953,6 +1976,7 @@ namespace Duel6 {
         clearConfirmedPassword();
         if (hostAddressSelectorOpen) { hostAddressSelectorOpen = false; focus = 1; return; }
         if (confirmation != Confirmation::None) { confirmation = Confirmation::None; focus = 0; return; }
+        if (!finalActionsWereRendered(snap)) return;
         if (snap.journey == Client::NetworkJourney::Starting) runtime.cancel();
         else if (snap.journey == Client::NetworkJourney::Inactive) {
             clearPassword();
@@ -3385,6 +3409,7 @@ namespace Duel6 {
         const auto height = service.getVideo().getScreen().getClientHeight();
         const auto snap = runtime.snapshot();
         renderingJourney = snap.journey;
+        renderedFinalActions = finalActionView(snap);
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             drawRetainedContext(snap, width, height);
             drawHostEndedPanel(snap, width, height);
