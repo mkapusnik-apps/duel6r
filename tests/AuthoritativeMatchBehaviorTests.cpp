@@ -2324,6 +2324,19 @@ D6R_TEST_CASE("AHM round-end boundaries update exactly one second then freeze fi
     D6R_REQUIRE_EQ(ActionResult::RejectedAuthority, match.submit(action(match, sequence++, 2, 0, ActionKind::AdvanceRound)));
     D6R_REQUIRE_EQ(ActionResult::Accepted, match.submit(action(match, sequence++, 1, 0, ActionKind::AdvanceRound)));
     D6R_REQUIRE_EQ(MatchPhase::ActiveRound, match.phase());
+
+    eliminate(match, sequence, players[0], players[1]);
+    D6R_REQUIRE_EQ(MatchPhase::RoundEndActive, match.phase());
+    D6R_REQUIRE_EQ(ActionResult::RejectedPhase, match.submitHostControl(1, ActionKind::AdvanceRound));
+    for (unsigned i = 0; i < RoundEndActiveTicks; ++i) D6R_REQUIRE(match.advanceOneTick());
+    D6R_REQUIRE_EQ(MatchPhase::RoundEndFrozen, match.phase());
+    D6R_REQUIRE_EQ(ActionResult::RejectedPhase, match.submitHostControl(1, ActionKind::AdvanceRound));
+    for (unsigned i = RoundEndActiveTicks; i < RoundEndTotalTicks - 1; ++i) D6R_REQUIRE(match.advanceOneTick());
+    D6R_REQUIRE_EQ(MatchPhase::RoundEndFrozen, match.phase());
+    D6R_REQUIRE(!match.publishedResult());
+    D6R_REQUIRE(match.advanceOneTick());
+    D6R_REQUIRE_EQ(MatchPhase::Completed, match.phase());
+    D6R_REQUIRE(match.publishedResult() && match.publishedResult()->completedRounds == 3);
 }
 
 D6R_TEST_CASE(Duel6::Test::ProjectileFrameProducer) {

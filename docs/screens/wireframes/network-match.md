@@ -16,7 +16,7 @@ The [functional owner](../network-match.md), [NET-05 presentation owner](../../d
 - The countdown advances automatically.
 - Only the host sees enabled `Advance round` and `End session` actions.
 - Guests do not receive an advance action.
-- The final-round variant enters `NET-06` and does not show `Advance round`.
+- The [final-round delay](../../design/screens/NET-05.md#final-round-delay) keeps the existing score dialog and phase line. Only the role's existing session button remains at the right. The frozen countdown leads to final results, not another round.
 - The degraded-network state is a variant of this wireframe and is not a new screen.
 - The representative variant shows the exact persistent text `Network connection degraded.` while complete canonical updates continue.
 - During live play, the bottom status region uses a 16 px client-edge inset and standard 16 px gameplay text. Non-final summaries use the NET-05-R network-only footer.
