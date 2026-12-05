@@ -2723,8 +2723,8 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
     D6R_REQUIRE(menu.hostAddressSelectorOpen && !menu.listening.contains("10.1.2.3"));
     D6R_REQUIRE_EQ(std::string("Explicit: 2 addresses"), menu.listeningSummary());
     requireOverlay();
-    D6R_REQUIRE(f.text("Only checked addresses will listen on the selected port."));
-    D6R_REQUIRE(f.text("Every selected bind must succeed."));
+    D6R_REQUIRE(!f.text("Only checked addresses will listen on the selected port."));
+    D6R_REQUIRE(!f.text("Every selected bind must succeed."));
     f.click(267, 50); D6R_REQUIRE(menu.runtime.snapshot().journey == Client::NetworkJourney::Inactive);
     f.key(SDLK_ESCAPE); D6R_REQUIRE(!menu.hostAddressSelectorOpen); D6R_REQUIRE_EQ(1, menu.focus);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.listening.selected.size() == 2);
@@ -2735,7 +2735,7 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
     menu.hostAddresses = menu.listening.rows();
     std::string reason; D6R_REQUIRE(!menu.setupValid(reason));
     f.draw(); D6R_REQUIRE(f.text("192.168.1.2 (Private LAN) • Unavailable"));
-    f.click(300, 307); D6R_REQUIRE(!menu.listening.contains("192.168.1.2")); // Third row's new upper edge.
+    f.click(300, 331); D6R_REQUIRE(!menu.listening.contains("192.168.1.2")); // Third row's new upper edge.
     D6R_REQUIRE(menu.setupValid(reason));
     menu.listening.available.reset(); menu.hostAddresses = menu.listening.rows();
     D6R_REQUIRE(!menu.setupValid(reason));
@@ -2743,7 +2743,8 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
     menu.hostAddressHighlight = 0; f.key(SDLK_SPACE);
     D6R_REQUIRE(menu.setupValid(reason)); f.draw();
     const auto &unlisted = reviewTextQuad(f, "Individual addresses could not be listed.");
-    D6R_REQUIRE(unlisted.vertices[0].y > 256 && unlisted.vertices[2].y < 360);
+    D6R_REQUIRE_EQ(336.0f, unlisted.vertices[0].y);
+    D6R_REQUIRE(unlisted.vertices[2].y < 384);
     f.click(744, 226); D6R_REQUIRE(!menu.hostAddressSelectorOpen && menu.focus == 1);
     f.draw(); requireHostRosterCount(f, 1);
     D6R_REQUIRE(f.frame(222, 460, 590, 28, 2));
@@ -2951,20 +2952,20 @@ D6R_TEST_CASE("PA-NET-02-01 popup checked enabled frames remain reversed while d
     menu.pointerHeld = false; menu.controllerConfirm = false;
     f.draw();
     D6R_REQUIRE(topFrameColor(404) == Color::BLACK); // Checked mode persists when idle.
-    D6R_REQUIRE(f.frame(238, 336, 16, 16, 1)); // Checked disabled address remains flat.
+    D6R_REQUIRE(f.frame(238, 360, 16, 16, 1)); // Checked disabled address remains flat.
     D6R_REQUIRE(f.frame(232, 402, 570, 28, 2));
     f.click(300, 399); f.click(300, 399, false); // The vacated bottom of the mode target is inert.
     D6R_REQUIRE(menu.listening.all);
     f.click(300, 424); f.click(300, 424, false); // The moved mode target toggles above its old bounds.
     f.draw(); D6R_REQUIRE(topFrameColor(404) == Color(235));
+    D6R_REQUIRE(topFrameColor(356) == Color::BLACK);
     D6R_REQUIRE(topFrameColor(332) == Color::BLACK);
-    D6R_REQUIRE(topFrameColor(308) == Color::BLACK);
-    f.click(300, 344); f.click(300, 344, false); // Label target toggles on press only.
-    f.draw(); D6R_REQUIRE(topFrameColor(332) == Color(235));
-    D6R_REQUIRE(topFrameColor(308) == Color::BLACK);
+    f.click(300, 368); f.click(300, 368, false); // Label target toggles on press only.
+    f.draw(); D6R_REQUIRE(topFrameColor(356) == Color(235));
+    D6R_REQUIRE(topFrameColor(332) == Color::BLACK);
     D6R_REQUIRE(!menu.listening.contains("127.0.0.1") && menu.listening.contains("10.1.2.3"));
     D6R_REQUIRE(menu.hostAddressSelectorOpen && menu.runtime.snapshot().journey == Client::NetworkJourney::Inactive);
-    D6R_REQUIRE(f.frame(232, 330, 570, 28, 2)); // The moved row takes focus.
+    D6R_REQUIRE(f.frame(232, 354, 570, 28, 2)); // The moved row takes focus.
 }
 
 D6R_TEST_CASE("NET-02 popup traversal and overflow retain fixed bounds at supported desktop scales") {
@@ -2975,32 +2976,39 @@ D6R_TEST_CASE("NET-02 popup traversal and overflow retain fixed bounds at suppor
     controller.pulse(SDL_CONTROLLER_BUTTON_A);
     D6R_REQUIRE(menu.hostAddressSelectorOpen && menu.listening.all);
     menu.listening.available = std::vector<std::string>{
-        "127.0.0.1", "10.1.2.3", "10.2.3.4", "192.168.244.254", "223.255.255.254"};
+        "127.0.0.1", "10.1.2.3", "10.2.3.4", "192.168.244.254", "192.168.245.254", "223.255.255.254"};
     menu.hostAddresses = menu.listening.rows();
     constexpr auto fourth = "192.168.244.254 (Private LAN)";
-    constexpr auto fifth = "223.255.255.254 (Public IPv4)";
+    constexpr auto fifth = "192.168.245.254 (Private LAN)";
+    constexpr auto sixth = "223.255.255.254 (Public IPv4)";
     f.draw();
-    D6R_REQUIRE(f.text(fourth) && !f.text(fifth) && f.text("Addresses 1–4 of 5"));
+    D6R_REQUIRE(f.text(fifth) && !f.text(sixth) && f.text("Addresses 1–5 of 6"));
     D6R_REQUIRE(f.frame(238, 264, 16, 16, 1));
     f.click(300, 272); f.click(300, 272, false);
     D6R_REQUIRE(menu.listening.all && menu.listening.selected.empty() && menu.hostAddressHighlight == 0);
     controller.pulse(SDL_CONTROLLER_BUTTON_A); D6R_REQUIRE(!menu.listening.all);
-    for (unsigned row = 0; row < 4; ++row) f.key(SDLK_TAB);
-    D6R_REQUIRE_EQ(4u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(0u, menu.hostAddressScroll);
+    for (unsigned row = 0; row < 5; ++row) f.key(SDLK_TAB);
+    D6R_REQUIRE_EQ(5u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(0u, menu.hostAddressScroll);
     menu.port = "0";
+    const auto click = [&](int y) {
+        const auto &screen = f.video.getScreen();
+        const int width = screen.getClientWidth(), height = screen.getClientHeight();
+        const float scale = std::min(1.35f, std::min(float(width) / 850, float(height) / 700));
+        const int x = (width - int(850 * scale)) / 2 + int(300 * scale);
+        const int clientY = (height - int(700 * scale)) / 2 + int(y * scale);
+        f.click(x, clientY); f.click(x, clientY, false);
+    };
     for (const auto &size: {std::pair{850, 700}, std::pair{1280, 720}, std::pair{1280, 900}, std::pair{1920, 1080}}) {
         f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
         f.draw();
-        const auto &position = reviewTextQuad(f, "Addresses 1–4 of 5");
+        const auto &position = reviewTextQuad(f, "Addresses 1–5 of 6");
         const auto &close = reviewTextQuad(f, "Close");
         D6R_REQUIRE(position.vertices[2].x < close.vertices[0].x && position.vertices[0].y == close.vertices[0].y);
         D6R_REQUIRE(position.vertices[2].y < 256);
-        const auto &help = reviewTextQuad(f, "Every selected bind must succeed.");
-        D6R_REQUIRE(help.vertices[0].y > 360);
         const auto &validation = reviewTextQuad(f, "Enter a valid port (1–65535).");
         D6R_REQUIRE(validation.vertices[2].y < 202 && f.text("Start session") && f.text("Back"));
-        int bottom = 332;
-        for (auto label: {"127.0.0.1 (Same machine)", "10.1.2.3 (Private LAN)", "10.2.3.4 (Private LAN)", fourth}) {
+        int bottom = 356;
+        for (auto label: {"127.0.0.1 (Same machine)", "10.1.2.3 (Private LAN)", "10.2.3.4 (Private LAN)", fourth, fifth}) {
             const auto &text = reviewTextQuad(f, label);
             D6R_REQUIRE_EQ(float(bottom + 4), text.vertices[0].y);
             D6R_REQUIRE(text.vertices[2].y <= bottom + 24 && text.vertices[2].x < 802);
@@ -3011,29 +3019,26 @@ D6R_TEST_CASE("NET-02 popup traversal and overflow retain fixed bounds at suppor
             }));
             bottom -= 24;
         }
-        D6R_REQUIRE(!f.text(fifth) && f.frame(232, 258, 570, 28, 2));
+        D6R_REQUIRE(!f.text(sixth) && f.frame(232, 258, 570, 28, 2));
 
-        const float scale = std::min(1.35f, std::min(float(size.first) / 850, float(size.second) / 700));
-        const int x = (size.first - int(850 * scale)) / 2 + int(300 * scale);
-        const auto click = [&](int y) {
-            const int clientY = (size.second - int(700 * scale)) / 2 + int(y * scale);
-            f.click(x, clientY); f.click(x, clientY, false);
-        };
-        click(253); // Between the four rows and Close: no row or underlying roster action.
+        click(253); // Between the five rows and Close: no row or underlying roster action.
+        D6R_REQUIRE_EQ(6u, menu.listening.selected.size());
+        click(272); // Fifth row's label, at the same scaled position as its paint.
         D6R_REQUIRE_EQ(5u, menu.listening.selected.size());
-        click(272); // Fourth row's label, at the same scaled position as its paint.
-        D6R_REQUIRE_EQ(4u, menu.listening.selected.size());
-        D6R_REQUIRE(!menu.listening.contains("192.168.244.254"));
-        D6R_REQUIRE_EQ(4u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(0u, menu.hostAddressScroll);
+        D6R_REQUIRE(!menu.listening.contains("192.168.245.254"));
+        D6R_REQUIRE_EQ(5u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(0u, menu.hostAddressScroll);
         click(272); // Restore for the next scale.
-        D6R_REQUIRE_EQ(5u, menu.listening.selected.size());
+        D6R_REQUIRE_EQ(6u, menu.listening.selected.size());
     }
     controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-    D6R_REQUIRE_EQ(5u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(1u, menu.hostAddressScroll);
+    D6R_REQUIRE_EQ(6u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(1u, menu.hostAddressScroll);
     f.draw();
-    D6R_REQUIRE(f.text("Addresses 2–5 of 5") && f.text(fifth) && !f.text("127.0.0.1 (Same machine)"));
+    D6R_REQUIRE(f.text("Addresses 2–6 of 6") && f.text(sixth) && !f.text("127.0.0.1 (Same machine)"));
     D6R_REQUIRE(f.frame(232, 258, 570, 28, 2)); // The scrolled row and its full keyline are visible.
     controller.pulse(SDL_CONTROLLER_BUTTON_A); D6R_REQUIRE(!menu.listening.contains("223.255.255.254"));
+    click(272); // The bottom hit target now belongs to the sixth address.
+    D6R_REQUIRE(menu.listening.contains("223.255.255.254") && menu.listening.contains("192.168.245.254"));
+    D6R_REQUIRE_EQ(6u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(1u, menu.hostAddressScroll);
     controller.pulse(SDL_CONTROLLER_BUTTON_B);
     D6R_REQUIRE(!menu.hostAddressSelectorOpen && menu.focus == 1);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host);
@@ -3165,7 +3170,7 @@ D6R_TEST_CASE("UX-NET geometry keeps endpoint gaps Host password controls Join h
             click(300,458); D6R_REQUIRE_EQ(2,menu.focus);
             if (host) {
                 menu.focus = 1; f.key(SDLK_RETURN); D6R_REQUIRE(menu.hostAddressSelectorOpen);
-                f.draw(); D6R_REQUIRE(fill(232,256,570,104,Color::WHITE));
+                f.draw(); D6R_REQUIRE(fill(232,256,570,128,Color::WHITE));
                 const auto name = menu.sessionName, port = menu.port;
                 click(330,506); click(620,506);
                 menu.textInputEvent(TextInputEvent("2"));
