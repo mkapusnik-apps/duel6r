@@ -853,7 +853,8 @@ D6R_TEST_CASE("UX-NET native frames preserve scaled press activation fields sele
         click(425, 392, true);
         D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host); // On press, not release.
         clear(); menu.render();
-        D6R_REQUIRE(fill(224, 494, 586, 24, Color::WHITE));
+        D6R_REQUIRE(fill(224, 514, 292, 24, Color::WHITE));
+        D6R_REQUIRE(fill(584, 514, 72, 24, Color::WHITE));
         D6R_REQUIRE(fill(224, 462, 586, 24, Color::WHITE));
         D6R_REQUIRE(fill(224, 430, 586, 24, Color(192)));
         textPosition("Configure");
