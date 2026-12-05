@@ -96,7 +96,7 @@ These requirements apply to `NET-02-listen-all`, `NET-02-listen-explicit`, `NET-
 - **UX-NET-02-033** The popup must contain pointer interaction and focus while it is open so that covered setup controls and Start session cannot activate.
 - **UX-NET-02-034** The popup must use the existing network panel, inset list, checkbox, disabled-state, and non-color focus treatments without new visual tokens.
 
-On the 850 × 700 logical canvas, keep the popup at (224,202), with width 586 and top edge at y=462. Keep the listbox width and lower edge at y=256. Its 128-logical-pixel height places its top at y=384, 20 logical px below `Listen on all` and 14 logical px above `Close`. Keep the overflow and enumeration feedback readable in their existing regions.
+On the 850 × 700 logical canvas, keep the popup at (224,202), with width 586 and top edge at y=462. Keep the listbox width. The 128-logical-pixel listbox spans y=256 to y=384. Its top edge is 20 logical px below the bottom edge of the `Listen on all` row; its bottom edge is 14 logical px above the top edge of `Close`. Keep the overflow and enumeration feedback readable in their existing regions.
 
 The mode row is separate from the individual-address list. A checked wildcard row is not a select-all shortcut for explicit mode. The wildcard list illustrates OS coverage; it is not a complete interface-coverage guarantee. Do not add refresh, discovery, per-address ports, publication-address selection, or network-configuration actions.
 
