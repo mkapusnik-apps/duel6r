@@ -113,6 +113,8 @@ namespace Duel6 {
         bool controllerConfirm = false, controllerBack = false, controllerUp = false, controllerDown = false;
         bool controllerLeft = false, controllerRight = false;
         bool controllerSessionBack = false;
+        bool collectedControllerConfirm = false;
+        std::optional<FinalActionView> controllerConfirmView;
         Client::NetworkJourney lastJourney = Client::NetworkJourney::Inactive;
         Client::NetworkJourney lastStableJourney = Client::NetworkJourney::Inactive;
         bool previousRetryEligible = false;
@@ -127,6 +129,7 @@ namespace Duel6 {
 
         void beforeStart(Context *) override;
         void beforeClose(Context *) override;
+        void inputEventsCollected() override;
         std::optional<FinalActionView> finalActionView(const Client::NetworkRuntimeSnapshot &snapshot) const;
         bool finalActionsWereRendered(const Client::NetworkRuntimeSnapshot &snapshot) const;
         void activate(SDL_Keycode keyboardSource = SDLK_UNKNOWN,

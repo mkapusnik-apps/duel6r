@@ -4563,6 +4563,66 @@ D6R_TEST_CASE("Network final delay cannot dispatch completed actions before NET-
     }
 }
 
+D6R_TEST_CASE("Network final delay does not carry controller Confirm into the first NET-06 frame") {
+    ReviewMenuFixture f;
+    ReviewController controller(f);
+    auto &menu = f.menu;
+    namespace R = Network::Replication;
+    using Journey = Client::NetworkJourney;
+    using Confirmation = NetworkMenu::Confirmation;
+    for (bool host : {true, false}) {
+        f.lobby(host);
+        menu.runtime.current.publicSession = true;
+        auto state = *menu.runtime.current.canonical;
+        state.phase = R::Phase::RoundSummary;
+        state.currentRoundNumber = state.settings.roundLimit = 1;
+        state.roundEndCountdown = 1;
+        menu.runtime.applyCanonical(state);
+        menu.update(0);
+        f.draw();
+        D6R_REQUIRE(f.text("Round frozen • Final results in 1s") && !f.text("End of Game"));
+
+        state.phase = R::Phase::FinalSummary;
+        state.completedRounds = 1;
+        state.roundEndCountdown = 0;
+        menu.runtime.applyCanonical(state);
+        menu.update(0); // Completion was observed in the update following the last delay frame.
+        D6R_REQUIRE(menu.lastJourney == Journey::Summary);
+        const auto frame = [&](bool down) {
+            controller.setButton(SDL_CONTROLLER_BUTTON_A, down); // Application::processEvents
+            f.draw();
+            D6R_REQUIRE(f.text("End of Game"));
+            menu.update(0);
+            D6R_REQUIRE(menu.runtime.pendingHostCommands.empty());
+        };
+        for (bool down : {true, true, false}) { // Stale edge, held button, then release.
+            frame(down);
+            D6R_REQUIRE(menu.confirmation == Confirmation::None);
+            D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
+        }
+
+        frame(true); // A fresh press saw NET-06 during event collection.
+        if (host) {
+            D6R_REQUIRE(menu.confirmation == Confirmation::None);
+            D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingGuestCommands.size());
+        } else {
+            D6R_REQUIRE(menu.confirmation == Confirmation::Leave && !menu.confirmationInputArmed);
+            D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
+        }
+        frame(true);
+        frame(false);
+        if (host) {
+            D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingGuestCommands.size());
+            D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::ReturnToLobby),
+                           menu.runtime.pendingGuestCommands.front());
+            menu.runtime.pendingGuestCommands.clear();
+        } else {
+            D6R_REQUIRE(menu.confirmation == Confirmation::Leave && menu.confirmationInputArmed);
+            D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
+        }
+    }
+}
+
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {
     ReviewMenuFixture f;
     auto &menu = f.menu;
