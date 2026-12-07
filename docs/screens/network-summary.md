@@ -17,11 +17,9 @@ Normal match completion enters from `NET-05`. An interrupted match enters `NET-0
 UX owns the common whole-screen appearance in [design.md](../design.md) and [NET-06](../design/screens/NET-06.md). The same score-only presentation applies when the completed screen is retained beneath a confirmation, reconnect, or terminal overlay.
 
 - Use the common final-screen presentation under `SUMMARY-VIEW-001`–`SUMMARY-VIEW-007`.
-- Show result state `Completed`.
 - Show one cumulative scoreboard under the single `---SCORE---` strip. Keep the completed-round count and `End of Game` in the [shared final round-status strip](../design.md#shared-final-presentation). Do not show a separate `SCORE` title, `Cumulative ranking` caption, winner or outcome detail, match settings, per-round results, or supplemental cumulative player or team detail.
-- Keep exact `Session only` and `Not saved to local statistics or Elo` copy in the compact network supporting region outside the scrolling table.
 - Show host-only `Return to lobby` and `End session`; guests see a waiting status and `Leave`.
-- Keep status, the final footer, and role actions visible while the score table scrolls.
+- Keep the guest waiting line, fixed round-status strip, and role actions visible while the score table scrolls.
 - Allow existing navigation only on axes where the score table actually overflows. Do not show navigation controls, position feedback, a scrollbar, or an empty navigation row when the table fits. Keep complete scores and supported 64 UTF-8-byte display names accessible without splitting characters.
 
 ### Score columns
@@ -51,8 +49,6 @@ The complete authoritative result remains available in [retained `NET-04-R` resu
 
 ## Truthful copy, disabled reasons, and input
 
-- `Session only` must remain visible without relying on tooltip or color.
-- `Completed` must remain visible as text.
 - Column headings must identify every displayed result value.
 - The table must not imply that the highest cumulative rank is the match outcome.
 - Result content must not disclose an endpoint, credential, raw filesystem value, or peer-supplied diagnostic value.

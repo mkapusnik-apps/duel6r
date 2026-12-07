@@ -17,8 +17,6 @@
     <text x="528" y="458">| 0| 0| 0| 0.00| 1</text><text x="528" y="490">| 0| 0| 1| 0.00|-1</text>
   </g>
   <g font-family="sans-serif" font-size="16" fill="black">
-    <text x="640" y="806" text-anchor="middle">Completed / Session only</text>
-    <text x="640" y="822" text-anchor="middle">Not saved to local statistics or Elo</text>
     <text x="532" y="870" text-anchor="middle">Return to lobby</text><text x="758" y="870" text-anchor="middle">End session</text>
   </g>
   <g font-family="monospace" font-size="32">
@@ -30,8 +28,8 @@
     <text x="20" y="932">ANNOTATIONS — not UI. Names and K/A/D/K/D/PTS match Local Play. No winner badge or detail sections.</text>
     <text x="20" y="960">Complete outcome, settings, per-round and supporting detail remains in the retained lobby.</text>
     <text x="20" y="988">The fitting table has no navigation row. Show controls and position feedback only for axes that overflow.</text>
-    <text x="20" y="1016">Guest: replace Host actions with centered Leave; add Waiting for host to return to lobby or end session above status lines.</text>
-    <text x="20" y="1044">The blue footer matches SCORE and stays fixed below the body. Network status and actions stay outside the panel.</text>
+    <text x="20" y="1016">Guest: replace Host actions with centered Leave and show Waiting for host to return to lobby or end session above it.</text>
+    <text x="20" y="1044">The blue footer matches SCORE and stays fixed below the body. Waiting text and actions stay outside; no static caption rows.</text>
     <text x="20" y="1072">Names remain neutral white; values/pipes yellow. Team fills, grouping, and role actions are unchanged.</text>
   </g>
 </svg>
