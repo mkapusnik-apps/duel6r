@@ -4563,33 +4563,37 @@ D6R_TEST_CASE("Network final delay cannot dispatch completed actions before NET-
     }
 }
 
-D6R_TEST_CASE("Network final delay does not carry controller Confirm into the first NET-06 frame") {
-    ReviewMenuFixture f;
-    ReviewController controller(f);
+static void completeFinalDelayBeforeFirstRender(ReviewMenuFixture &f, bool host) {
     auto &menu = f.menu;
     namespace R = Network::Replication;
     using Journey = Client::NetworkJourney;
+    f.lobby(host);
+    menu.runtime.current.publicSession = true;
+    auto state = *menu.runtime.current.canonical;
+    state.phase = R::Phase::RoundSummary;
+    state.currentRoundNumber = state.settings.roundLimit = 1;
+    state.roundEndCountdown = 1;
+    menu.runtime.applyCanonical(state);
+    menu.update(0);
+    f.draw();
+    D6R_REQUIRE(f.text("Round frozen • Final results in 1s") && !f.text("End of Game"));
+
+    state.phase = R::Phase::FinalSummary;
+    state.completedRounds = 1;
+    state.roundEndCountdown = 0;
+    menu.runtime.applyCanonical(state);
+    menu.update(0); // Completion was observed in the update following the last delay frame.
+    D6R_REQUIRE(menu.lastJourney == Journey::Summary);
+}
+
+template<typename SetConfirm>
+static void requireFinalDelayConfirm(ReviewMenuFixture &f, SetConfirm setConfirm) {
+    auto &menu = f.menu;
     using Confirmation = NetworkMenu::Confirmation;
     for (bool host : {true, false}) {
-        f.lobby(host);
-        menu.runtime.current.publicSession = true;
-        auto state = *menu.runtime.current.canonical;
-        state.phase = R::Phase::RoundSummary;
-        state.currentRoundNumber = state.settings.roundLimit = 1;
-        state.roundEndCountdown = 1;
-        menu.runtime.applyCanonical(state);
-        menu.update(0);
-        f.draw();
-        D6R_REQUIRE(f.text("Round frozen • Final results in 1s") && !f.text("End of Game"));
-
-        state.phase = R::Phase::FinalSummary;
-        state.completedRounds = 1;
-        state.roundEndCountdown = 0;
-        menu.runtime.applyCanonical(state);
-        menu.update(0); // Completion was observed in the update following the last delay frame.
-        D6R_REQUIRE(menu.lastJourney == Journey::Summary);
+        completeFinalDelayBeforeFirstRender(f, host);
         const auto frame = [&](bool down) {
-            controller.setButton(SDL_CONTROLLER_BUTTON_A, down); // Application::processEvents
+            setConfirm(down); // Application::processEvents
             f.draw();
             D6R_REQUIRE(f.text("End of Game"));
             menu.update(0);
@@ -4621,6 +4625,51 @@ D6R_TEST_CASE("Network final delay does not carry controller Confirm into the fi
             D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
         }
     }
+}
+
+D6R_TEST_CASE("Network final delay does not carry controller Confirm into the first NET-06 frame") {
+    ReviewMenuFixture f;
+    ReviewController controller(f);
+    requireFinalDelayConfirm(f, [&](bool down) { controller.setButton(SDL_CONTROLLER_BUTTON_A, down); });
+}
+
+D6R_TEST_CASE("Network final delay does not carry mapped keyboard Confirm into the first NET-06 frame") {
+    ReviewMenuFixture f;
+    const auto &k2 = f.service.getControlsManager().get(1);
+    const auto &shoot = dynamic_cast<const KeyboardButton &>(k2.getShoot());
+    D6R_REQUIRE_EQ(SDLK_q, shoot.getKeyCode());
+    auto &player = f.menu.localPlayers.front();
+    player.controls = &k2;
+    player.controlDescription = k2.getDescription();
+    f.menu.runtime.players = f.menu.localPlayers;
+    const auto setKey = [&](bool down) {
+        SDL_Event event{};
+        event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+        event.key.keysym.sym = SDLK_q;
+        D6R_REQUIRE_EQ(1, SDL_PushEvent(&event));
+        f.application.processEvents(f.menu);
+        D6R_REQUIRE_EQ(down, shoot.isPressed());
+    };
+    requireFinalDelayConfirm(f, setKey);
+
+    // A render without an update can leave the stale keyboard press pending.
+    // A new controller press on the displayed summary must keep its own view.
+    ReviewController controller(f);
+    completeFinalDelayBeforeFirstRender(f, true);
+    setKey(true);
+    f.draw();
+    controller.setButton(SDL_CONTROLLER_BUTTON_A, true);
+    f.draw();
+    f.menu.update(0);
+    const auto &commands = f.menu.runtime.pendingGuestCommands;
+    D6R_REQUIRE_EQ(std::size_t(1), commands.size());
+    D6R_REQUIRE_EQ(Network::HostComposition::serializeAction(Network::HostComposition::Kind::ReturnToLobby),
+                   commands.front());
+    controller.setButton(SDL_CONTROLLER_BUTTON_A, false);
+    f.menu.update(0); // The still-held Q must not replay after controller release.
+    setKey(false);
+    f.menu.update(0);
+    D6R_REQUIRE_EQ(std::size_t(1), commands.size());
 }
 
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {

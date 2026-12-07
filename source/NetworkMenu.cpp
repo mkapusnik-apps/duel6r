@@ -832,7 +832,7 @@ namespace Duel6 {
         rankingScroll = 0;
         confirmation = Confirmation::None; scoreOverlay = false;
         renderedFinalActions.reset();
-        collectedControllerConfirm = false; controllerConfirmView.reset();
+        controllerConfirmPress = {}; keyboardConfirmPress = {};
         lastJourney = Client::NetworkJourney::Inactive;
         lastStableJourney = Client::NetworkJourney::Inactive;
         Context::push(*this);
@@ -2255,14 +2255,14 @@ namespace Duel6 {
         const auto &controllers = service.getInput().getJoys();
         const auto *controls = localPlayers.empty() ? nullptr : localPlayers.front().controls;
         const auto *shoot = controls ? &controls->getShoot() : nullptr;
-        const bool held = std::any_of(controllers.begin(), controllers.end(), [](const auto &controller) {
+        const auto *key = dynamic_cast<const KeyboardButton *>(shoot);
+        const bool controllerHeld = std::any_of(controllers.begin(), controllers.end(), [](const auto &controller) {
             return controller.isPressed(GameController::CONTROLLER_BUTTON_A);
-        }) || (shoot && !dynamic_cast<const KeyboardButton *>(shoot) && shoot->isPressed());
+        }) || (shoot && !key && shoot->isPressed());
         // A render can expose new actions before update polls Confirm. Keep the
-        // view that was visible at press time, even across frames without an update.
-        if (!held) controllerConfirmView.reset();
-        else if (!collectedControllerConfirm) controllerConfirmView = renderedFinalActions;
-        collectedControllerConfirm = held;
+        // view each source actually saw, even across frames without an update.
+        controllerConfirmPress.collect(controllerHeld, renderedFinalActions);
+        keyboardConfirmPress.collect(key && key->isPressed(), renderedFinalActions);
     }
 
     void NetworkMenu::update(Float32 elapsedTime) {
@@ -2408,7 +2408,8 @@ namespace Duel6 {
                 controllerConfirm = uiConfirm;
             } else if (uiConfirm && !controllerConfirm) {
                 const auto finalActions = finalActionView(currentSnapshot);
-                if (keyboardConfirm != SDLK_UNKNOWN || !finalActions || controllerConfirmView == finalActions)
+                const auto &press = keyboardConfirm == SDLK_UNKNOWN ? controllerConfirmPress : keyboardConfirmPress;
+                if (!finalActions || press.view == finalActions)
                     activate(keyboardConfirm, &currentSnapshot);
             }
             if (confirmation != priorConfirmation) {

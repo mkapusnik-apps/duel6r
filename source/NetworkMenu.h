@@ -50,6 +50,15 @@ namespace Duel6 {
                     && host == other.host && confirmation == other.confirmation;
             }
         };
+        struct PolledConfirmPress {
+            bool held = false;
+            std::optional<FinalActionView> view;
+            void collect(bool pressed, const std::optional<FinalActionView> &visibleView) {
+                if (!pressed) view.reset();
+                else if (!held) view = visibleView;
+                held = pressed;
+            }
+        };
         AppService &service;
         Renderer &renderer;
         Font &font;
@@ -113,8 +122,7 @@ namespace Duel6 {
         bool controllerConfirm = false, controllerBack = false, controllerUp = false, controllerDown = false;
         bool controllerLeft = false, controllerRight = false;
         bool controllerSessionBack = false;
-        bool collectedControllerConfirm = false;
-        std::optional<FinalActionView> controllerConfirmView;
+        PolledConfirmPress controllerConfirmPress, keyboardConfirmPress;
         Client::NetworkJourney lastJourney = Client::NetworkJourney::Inactive;
         Client::NetworkJourney lastStableJourney = Client::NetworkJourney::Inactive;
         bool previousRetryEligible = false;
