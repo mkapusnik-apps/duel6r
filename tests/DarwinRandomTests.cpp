@@ -33,7 +33,7 @@ D6R_TEST_CASE("Darwin real secure random and production credential failures fail
     {
         RandomFault fault(1);
         Lifecycle::HostSessionLifecycle host(1, 2, 3, {4});
-        D6R_REQUIRE(!host.admitGuest(5, 6, {7}, false, true));
+        D6R_REQUIRE(!host.admitGuest(5, 6, {7}, false));
         D6R_REQUIRE(d6rRandomCalls() >= 1);
     }
 }

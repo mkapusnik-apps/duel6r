@@ -3061,8 +3061,8 @@ void realSecureClosingIntake(unsigned scenario) {
     auto departing = connectProductionPeer(config.listenEndpoint, built.manifest, std::move(departingTransport));
     struct ReleaseBeforePeers { SecureIntakeSchedule &schedule; ~ReleaseBeforePeers() { schedule.unblock(); } } releaseBeforePeers{schedule};
     D6R_REQUIRE(pumpUntil(*departing, [&] { return departing->admitted; }, 2s));
-    // New admission cleared earlier readiness. All three real participants must
-    // enter a canonical active match before the close schedule is armed.
+    // All three real participants must enter a canonical active match before
+    // the close schedule is armed.
     D6R_REQUIRE(observer->connection->send(Network::Lifecycle::serializeParticipantAction({
         observer->reconnectGrant->sessionId, observer->offer->participantId,
         Network::Lifecycle::ParticipantActionKind::Ready})) == Network::SendResult::Accepted);

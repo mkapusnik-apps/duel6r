@@ -9,7 +9,7 @@ The [functional owner](../network-lobby.md) and [NET-04 presentation owner](../.
 - Role, Connection, Readiness, and owned-player count occupy separate textual columns.
 - Every roster slot shows its authoritative position, owner, person, and control.
 - Guests see host settings and another participant's slots as read-only.
-- Configuration, roster, or membership changes clear every participant's readiness and refresh the visible disabled reason.
+- The visible Start match reason follows the current authoritative state under the [lobby readiness contract](../network-lobby.md#navigation-and-significant-variants).
 - A Reconnecting row retains readiness but blocks Start by participant name. Ambiguous isolation stays in reconnect for the full deadline.
 - Lobby removal batches clear all readiness, perform no winner evaluation, retain completed or interrupted results, and label departed rows. Host-alone, Leave/End confirmations, and other variants remain in the specification.
 - A completed result appears in `NET-06` and then remains available in this following lobby.

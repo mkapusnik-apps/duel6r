@@ -2703,8 +2703,7 @@ namespace Duel6::Server {
                             if (sessionLifecycle) {
                                 lifecycleGrant = sessionLifecycle->admitGuest(
                                         runtime.offer.participantId, runtime.connectionId,
-                                        runtime.offer.playerIds, false,
-                                        !hostedMatch || hostedMatch->stage() == Authoritative::HostedMatchStage::Lobby);
+                                        runtime.offer.playerIds, false);
                                 if (lifecycleGrant)
                                     participantConnections[runtime.offer.participantId] = runtime.connectionId;
                             }
