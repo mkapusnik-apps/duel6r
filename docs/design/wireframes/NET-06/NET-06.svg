@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1110" viewBox="0 0 1280 1110" role="img" aria-labelledby="title desc">
   <title id="title">NET-06 — Compact final scoreboard, network role variants</title>
-  <desc id="desc">1280 by 900 client. A fitting completed network result shows only a cumulative table with names and K, A, D, K/D and PTS, with no scroll controls or feedback. The fixed footer below the rows centers final progress in its left half and End of Game in its right half. The Host actions are shown; Guest substitutes Leave and waiting text. Full result detail remains in the retained lobby.</desc>
+  <desc id="desc">1280 by 900 client. A fitting completed network result shows only a cumulative table with names and K, A, D, K/D and PTS, with no scroll controls or feedback. The fixed footer below the rows centers final progress in its left half and End of Game in its right half. The Host actions are shown; Guest substitutes Leave and waiting text.</desc>
   <rect width="1280" height="1110" fill="white"/>
   <g fill="none" stroke="black" stroke-width="2">
     <rect x="1" y="1" width="1278" height="898"/>
@@ -26,7 +26,7 @@
   </g>
   <g font-family="sans-serif" font-size="18" fill="black">
     <text x="20" y="932">ANNOTATIONS — not UI. Names and K/A/D/K/D/PTS match Local Play. No winner badge or detail sections.</text>
-    <text x="20" y="960">Complete outcome, settings, per-round and supporting detail remains in the retained lobby.</text>
+    <text x="20" y="960">Do not add the retained lobby's state label or departure markers here.</text>
     <text x="20" y="988">The fitting table has no navigation row. Show controls and position feedback only for axes that overflow.</text>
     <text x="20" y="1016">Guest: replace Host actions with centered Leave and show Waiting for host to return to lobby or end session above it.</text>
     <text x="20" y="1044">The blue footer matches SCORE and stays fixed below the body. Waiting text and actions stay outside; no static caption rows.</text>

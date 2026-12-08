@@ -397,6 +397,24 @@ D6R_TEST_CASE("Network score navigation exposes furniture only for the overflowi
     sameRect({}, host.layout.status);
     D6R_REQUIRE_EQ(16, host.layout.panel.y);
     D6R_REQUIRE_EQ(16, host.layout.footer.y - host.layout.panel.y - host.layout.panel.height);
+
+    wide.cumulative.rows.front().cells.front() += " • Departed";
+    const Rect lobbyViewport{50, 401, 744, 152};
+    const auto lobbyWide = composeLobbyTable(wide.cumulative, lobbyViewport, {});
+    D6R_REQUIRE_EQ(0, lobbyWide.bounds.vertical);
+    D6R_REQUIRE(lobbyWide.bounds.horizontal > 0);
+    D6R_REQUIRE(lobbyWide.layout.horizontalBack.width > 0 && lobbyWide.layout.horizontalForward.width > 0);
+    D6R_REQUIRE(std::any_of(lobbyWide.commands.begin(), lobbyWide.commands.end(), [](const auto &c) {
+        return c.text.find("Position ") == 0 && c.text.find("PgUp/PgDn") == std::string::npos;
+    }));
+    const auto lobbyTall = composeLobbyTable(tall.cumulative, lobbyViewport, {});
+    D6R_REQUIRE(lobbyTall.bounds.vertical > 0);
+    D6R_REQUIRE_EQ(0, lobbyTall.bounds.horizontal);
+    sameRect({}, lobbyTall.layout.horizontalBack);
+    sameRect({}, lobbyTall.layout.horizontalForward);
+    D6R_REQUIRE(std::any_of(lobbyTall.commands.begin(), lobbyTall.commands.end(), [](const auto &c) {
+        return c.text.find("Rows ") == 0 && c.text.find("Position ") == std::string::npos;
+    }));
 }
 
 D6R_TEST_CASE("Fitting compact local table has actual interim width no navigation and no reserved network rows") {

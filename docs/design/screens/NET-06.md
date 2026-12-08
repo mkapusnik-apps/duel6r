@@ -10,7 +10,7 @@ The completed-result context uses the same compact OVER-02-derived scoreboard as
 - Actions must retain the role-specific presentation in the functional contract.
 - Confirmed termination must use the NET-08 or NET-09 presentation rather than claim that results were saved or the session can resume.
 
-Do not add an endpoint, service-type region, winner marker, or separate result section. A permitted one-player completion uses the same scoreboard. A participant that only waited must not gain a score row. Complete outcome, settings, per-round, and supporting detail remains in the retained lobby. Interrupted results still bypass this screen.
+Do not add an endpoint, service-type region, winner marker, or separate result section. A permitted one-player completion uses the same scoreboard. A participant that only waited must not gain a score row. Interrupted results still bypass this screen.
 
 The [SS-020 representative](../screenshots/README.md#current-ss-020) shows a fitting completed Host table. For constrained coverage, use a completed Guest result at 850 × 700 with 15 players across four teams and a supported 64 UTF-8-byte name that causes horizontal overflow. All team and player rows and complete names and score values must be reachable at the extremes of the applicable axes. Keep headings, the round-status strip, the waiting line, and `Leave` clear throughout. Existing dedicated native acceptance and deferrals remain unchanged.
 
