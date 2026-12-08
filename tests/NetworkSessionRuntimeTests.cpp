@@ -3220,19 +3220,19 @@ D6R_TEST_CASE("UX-NET-04 participant width top and settings bottom align without
                 f.menu.runtime.current.canonical->settings.mode = mode;
                 const auto before = lobbyConfigurationFingerprint(f.menu.runtime.snapshot());
                 f.draw();
-                const int top = dedicated ? 476 : retained ? (host ? 476 : 500) : 482;
-                const int bottom = retained ? 410 : 392;
+                const int top = retained ? (host || dedicated ? 476 : 500) : (dedicated ? (host ? 488 : 476) : 482);
+                const int bottom = retained ? 410 : (host ? 380 : 392);
                 const int width = retained ? 358 : 526;
                 D6R_REQUIRE(fill(40, bottom, width, top - bottom, Color(192)));
                 D6R_REQUIRE(fill(42, top - 40, width - 4, 20, Color(170)));
                 D6R_REQUIRE(fill(42, bottom + 2, width - 4, top - 42 - bottom, Color::WHITE));
                 if (!retained) {
-                    D6R_REQUIRE_EQ(dedicated ? 476 : 482, top); // Dedicated consequence keeps its header clearance.
-                    D6R_REQUIRE(fill(40, 196, width, 188, Color(192))); // Same left and right edges.
-                    D6R_REQUIRE(fill(578, 196, 238, 286, Color(192))); // Same bottom, no moved setting rows.
-                    D6R_REQUIRE(fill(42, 198, 522, 144, Color::WHITE)); // Roster allocation unchanged.
-                    D6R_REQUIRE_EQ(8, bottom - (196 + 188)); // Separate participant/roster panels.
-                    D6R_REQUIRE(fill(40, 164, 220, 24, Color(192))); // Ready stays below both panels.
+                    const int rosterBottom = host ? 160 : 196;
+                    const int rosterTop = bottom - 8;
+                    D6R_REQUIRE(fill(40, rosterBottom, width, rosterTop - rosterBottom, Color(192)));
+                    D6R_REQUIRE(fill(578, rosterBottom, 238, 482 - rosterBottom, Color(192)));
+                    D6R_REQUIRE(fill(42, rosterBottom + 2, 522, host ? 170 : 144, Color::WHITE));
+                    D6R_REQUIRE(fill(40, host ? 84 : 164, 220, 24, Color(192)));
                 } else {
                     D6R_REQUIRE(fill(406, 350, 410, 132, Color(192))); // Compact result layout unchanged.
                     D6R_REQUIRE(fill(40, 54, host ? 88 : 220, 24, Color(192)));
@@ -3241,13 +3241,13 @@ D6R_TEST_CASE("UX-NET-04 participant width top and settings bottom align without
                 D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty());
                 D6R_REQUIRE(f.menu.runtime.pendingGuestCommands.empty());
                 if (dedicated) {
-                    D6R_REQUIRE(f.text(host ? "You control this session. Leaving ends it for everyone."
-                                           : "The host controls this session. It ends when the host leaves."));
+                    D6R_REQUIRE(!f.text("You control this session. Leaving ends it for everyone."));
+                    D6R_REQUIRE_EQ(!host, f.text("The host controls this session. It ends when the host leaves."));
                     D6R_REQUIRE(!f.text("Directory: Unavailable • Retry publication (F5)"));
                 }
                 if (!host) {
                     D6R_REQUIRE(f.text("Host settings and authoritative roster order are read-only."));
-                    D6R_REQUIRE(f.text("Leave session") && !f.text("End session"));
+                    D6R_REQUIRE(f.text("Leave session") && !f.text("End for All") && !f.text("End session"));
                     D6R_REQUIRE(!f.text("↻ Mode: ") && !f.text("Start match (disabled)"));
                 }
             }
@@ -3277,6 +3277,7 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
         auto &guest = state.participants[1];
         guest.ownedPlayerIds.push_back(third.playerId);
         guest.connection = Network::Replication::ConnectionState::Reconnecting;
+        if (!retained) state.messages.status = "Lobby updated.";
         f.draw();
 
         const auto requireText = [&](const std::string &text, int x, int y) {
@@ -3289,9 +3290,10 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
             D6R_REQUIRE_EQ(1, count);
         };
         requireText("2", retained ? 384 : 552, retained ? 458 : 464);
-        requireText("3", retained ? 384 : 552, retained ? 394 : 366);
+        requireText("3", retained ? 384 : 552, retained ? 394 : 354);
         requireText("Waiting for Guest 2 to reconnect.", 42, 116);
-        requireText("Ready", retained ? 64 : 130, retained ? 58 : 168);
+        if (!retained) requireText("Lobby updated.", 42, 144);
+        requireText("Ready", retained ? 64 : 130, retained ? 58 : 88);
         D6R_REQUIRE(f.text("Host • Network session • 127.0.0.1:26660"));
         D6R_REQUIRE(f.text("Directory: Unavailable • Retry publication (F5)"));
         D6R_REQUIRE(!f.text("Session is still running. Share the endpoint for direct connection."));
@@ -3305,24 +3307,27 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
             const std::string reason = hostReady ? "Waiting for Guest 2 to be ready."
                                                  : "Waiting for Host to be ready.";
             const auto &quad = reviewTextQuad(f, reason);
-            requireText(reason, retained ? 136 : 268, retained ? 58 : 168);
+            requireText(reason, retained ? 136 : 268, retained ? 58 : 88);
             D6R_REQUIRE(quad.vertices[2].x <= (retained ? 400 : 566));
             const auto copies = std::count_if(f.recorder.quads.begin(), f.recorder.quads.end(),
                     [&](const auto &draw) { return draw.material.getTexture() == quad.material.getTexture(); });
             D6R_REQUIRE_EQ(1, copies);
-            if (!hostReady) requireText("Not ready", retained ? 48 : 114, retained ? 58 : 168);
+            if (!hostReady) requireText("Not ready", retained ? 48 : 114, retained ? 58 : 88);
         }
-        if (retained) {
-            menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
-            f.click(150, 66); f.click(150, 66, false); // Feedback is not part of the narrower toggle.
-            D6R_REQUIRE_EQ(0, menu.focus);
-            D6R_REQUIRE(menu.runtime.pendingHostCommands.empty());
-            f.click(100, 66); f.click(100, 66, false);
-            D6R_REQUIRE_EQ(2, menu.focus);
-            D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
-            menu.runtime.pendingHostCommands.clear();
-            menu.runtime.supervisor.reset();
+        menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
+        const int readyClickY = retained ? 66 : 96;
+        const int reasonClickX = retained ? 150 : 280;
+        f.click(reasonClickX, readyClickY); f.click(reasonClickX, readyClickY, false);
+        if (!retained) {
+            f.click(150, 176); f.click(150, 176, false); // The former Ready surface does not toggle readiness.
         }
+        D6R_REQUIRE_EQ(0, menu.focus);
+        D6R_REQUIRE(menu.runtime.pendingHostCommands.empty());
+        f.click(100, readyClickY); f.click(100, readyClickY, false);
+        D6R_REQUIRE_EQ(2, menu.focus);
+        D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
+        menu.runtime.pendingHostCommands.clear();
+        menu.runtime.supervisor.reset();
         f.lobby(false, retained);
         f.draw();
         requireText("Not ready", 114, retained ? 58 : 168);
@@ -3342,12 +3347,56 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
         }
         f.draw();
         const std::string longest = "Waiting for Guest 15 to be ready.";
-        requireText(longest, retained ? 136 : 268, retained ? 58 : 168);
+        requireText(longest, retained ? 136 : 268, retained ? 58 : 88);
         const auto &reason = reviewTextQuad(f, longest);
         D6R_REQUIRE(reason.vertices[2].x <= (retained ? 400 : 566));
         const auto copies = std::count_if(f.recorder.quads.begin(), f.recorder.quads.end(),
                 [&](const auto &draw) { return draw.material.getTexture() == reason.material.getTexture(); });
         D6R_REQUIRE_EQ(1, copies);
+    }
+}
+
+D6R_TEST_CASE("UX-NET-04 all-ready feedback shares the Start row without taking an action target") {
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    const std::string ready = "All participants are ready.";
+    const auto click = [&](int x, int y) { f.click(x, y); f.click(x, y, false); };
+    for (bool dedicated: {false, true}) for (bool retained: {false, true}) {
+        f.lobby(true, retained);
+        menu.runtime.current.publicSession = dedicated;
+        if (!dedicated) menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
+        auto &commands = dedicated ? menu.runtime.pendingGuestCommands : menu.runtime.pendingHostCommands;
+        auto &state = *menu.runtime.current.canonical;
+        state.participants[1].ready = true;
+        f.draw();
+        const auto &status = reviewTextQuad(f, ready);
+        const auto &start = reviewTextQuad(f, "Start match");
+        D6R_REQUIRE_EQ(58, status.vertices[0].y);
+        D6R_REQUIRE_EQ(start.vertices[0].y, status.vertices[0].y);
+        D6R_REQUIRE_EQ(400, status.vertices[2].x); // Eight pixels clear of Start match.
+        D6R_REQUIRE_EQ(1, std::count_if(f.recorder.quads.begin(), f.recorder.quads.end(),
+                [&](const auto &quad) { return quad.material.getTexture() == status.material.getTexture(); }));
+        D6R_REQUIRE(!f.text("Waiting for Guest 2 to be ready."));
+        D6R_REQUIRE(!f.text("End session") && f.text("End for All"));
+        click(300, 66);
+        D6R_REQUIRE_EQ(0, menu.focus);
+        D6R_REQUIRE(menu.runtime.pendingHostCommands.empty() && menu.runtime.pendingGuestCommands.empty());
+        click(500, 66);
+        D6R_REQUIRE_EQ(14, menu.focus);
+        D6R_REQUIRE_EQ(std::size_t(1), commands.size());
+        D6R_REQUIRE(commands.front() == Network::HostComposition::serializeAction(Network::HostComposition::Kind::StartMatch));
+        commands.clear();
+        click(720, 66); f.draw();
+        D6R_REQUIRE(menu.confirmation == NetworkMenu::Confirmation::End);
+        D6R_REQUIRE(f.text("End session for everyone?") && f.text("End session"));
+        menu.confirmation = NetworkMenu::Confirmation::None;
+        menu.runtime.supervisor.reset();
+
+        f.lobby(false, retained);
+        menu.runtime.current.canonical->participants[1].ready = true;
+        f.draw();
+        D6R_REQUIRE(!f.text(ready) && !f.text("Start match") && !f.text("End for All"));
+        D6R_REQUIRE(f.text("Leave session"));
     }
 }
 
@@ -3380,6 +3429,50 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
                 f.click(tx + int(x * scale), ty + int(y * scale));
                 f.click(tx + int(x * scale), ty + int(y * scale), false);
             };
+            const auto wheel = [&](int x, int y, int amount) {
+                f.menu.mouseWheelEvent(MouseWheelEvent(tx + int(x * scale), ty + int(y * scale), 0, amount));
+            };
+            const int rows = host ? 7 : 6;
+            const int firstRow = host ? 310 : 322;
+            const int lastRow = firstRow - (rows - 1) * 24;
+            if (!retained) {
+                wheel(360, firstRow, 100);
+                f.draw();
+                D6R_REQUIRE(f.text("Slot " + std::to_string(rows)));
+                D6R_REQUIRE(!f.text("Slot " + std::to_string(rows + 1)));
+                const auto headingY = reviewTextQuad(f, "Order").vertices[0].y;
+                click(360, lastRow - 6); // Below the last field is not an edit or ready target.
+                D6R_REQUIRE_EQ(30, f.menu.focus);
+                click(170, lastRow + 3);
+                D6R_REQUIRE_EQ(2 * (rows - 1), f.menu.focus);
+                f.key(SDLK_TAB); f.key(SDLK_TAB);
+                f.draw();
+                D6R_REQUIRE_EQ(2 * rows, f.menu.focus);
+                D6R_REQUIRE_EQ(1, f.menu.setupScroll);
+                D6R_REQUIRE(f.text("Slot " + std::to_string(rows + 1)));
+                D6R_REQUIRE_EQ(headingY, reviewTextQuad(f, "Order").vertices[0].y);
+                D6R_REQUIRE(f.frame(164, lastRow - 5, 184, 24, 2));
+                wheel(360, lastRow, -100);
+                D6R_REQUIRE_EQ(15 - rows, f.menu.setupScroll);
+                f.draw();
+                D6R_REQUIRE(f.text("Slot 15"));
+                if (host) {
+                    if (!dedicated) f.menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
+                    auto &commands = dedicated ? f.menu.runtime.pendingGuestCommands : f.menu.runtime.pendingHostCommands;
+                    commands.clear();
+                    click(545, lastRow - 6);
+                    D6R_REQUIRE(commands.empty());
+                    click(545, lastRow + 3);
+                    D6R_REQUIRE_EQ(54, f.menu.focus); // Last of fifteen reorder actions.
+                    D6R_REQUIRE_EQ(std::size_t(1), commands.size());
+                    D6R_REQUIRE(commands.front() == Network::HostComposition::serializeRosterMove(115, -1));
+                    commands.clear();
+                    f.menu.runtime.supervisor.reset();
+                } else {
+                    click(545, lastRow + 3);
+                    D6R_REQUIRE_EQ(30, f.menu.focus); // Read-only Order column for Guest.
+                }
+            }
             for (unsigned slot = 0; slot < 15; ++slot) {
                 f.menu.focus = slot * 2; f.menu.syncLobbyScroll(f.menu.runtime.snapshot()); f.draw();
                 if (retained) {
@@ -3392,9 +3485,9 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
                     D6R_REQUIRE_EQ(static_cast<int>(slot * 2), f.menu.focus);
                     click(230, 359);
                 } else {
-                    const int first = std::min(f.menu.setupScroll, 9);
-                    const int row = 322 - (static_cast<int>(slot) - first) * 24;
-                    D6R_REQUIRE(row >= 202 && row <= 322);
+                    const int first = std::min(f.menu.setupScroll, 15 - rows);
+                    const int row = firstRow - (static_cast<int>(slot) - first) * 24;
+                    D6R_REQUIRE(row >= lastRow && row <= firstRow);
                     D6R_REQUIRE(f.text("Slot " + std::to_string(slot + 1)));
                     D6R_REQUIRE(f.frame(164, row - 5, 184, 24, 2));
                     click(360, row + 3);
@@ -3403,16 +3496,13 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
                 D6R_REQUIRE_EQ(fingerprint, lobbyConfigurationFingerprint(f.menu.runtime.snapshot()));
             }
             if (retained) {
-                const auto wheel = [&](int x, int y) {
-                    f.menu.mouseWheelEvent(MouseWheelEvent(tx + int(x * scale), ty + int(y * scale), 0, -1));
-                };
                 const int ownedControlFocus = f.menu.focus;
                 const int membershipScroll = f.menu.setupScroll;
-                wheel(100, 200); // The fitting scoreboard is not a membership surface.
+                wheel(100, 200, -1); // The fitting scoreboard is not a membership surface.
                 D6R_REQUIRE_EQ(ownedControlFocus, f.menu.focus);
                 D6R_REQUIRE_EQ(membershipScroll, f.menu.setupScroll);
                 D6R_REQUIRE_EQ(0, f.menu.retainedScroll.vertical);
-                wheel(100, 422); // Scrolling membership still advances its offset and focus.
+                wheel(100, 422, -1); // Scrolling membership still advances its offset and focus.
                 D6R_REQUIRE_EQ(30, f.menu.focus);
                 D6R_REQUIRE_EQ(membershipScroll + 1, f.menu.setupScroll);
             }
@@ -3421,7 +3511,7 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
                 click(retained ? 420 : 600, retained ? 448 : 438); // A host-only Mode row is inert for Guest.
                 D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty() && f.menu.runtime.pendingGuestCommands.empty());
                 D6R_REQUIRE_EQ(fingerprint, lobbyConfigurationFingerprint(f.menu.runtime.snapshot()));
-                f.draw(); D6R_REQUIRE(f.text("Leave session") && !f.text("End session"));
+                f.draw(); D6R_REQUIRE(f.text("Leave session") && !f.text("End for All") && !f.text("End session"));
                 D6R_REQUIRE(!f.text("↻ Mode: ") && !f.text("Directory: Unavailable • Retry publication (F5)"));
             }
         }
@@ -3441,14 +3531,15 @@ D6R_TEST_CASE("UX-NET-04 aligned participant body contains maximum membership at
             f.menu.setupScroll = scroll;
             f.recorder.quads.clear(); f.recorder.draws.clear();
             f.menu.drawPlayers(state, host, dedicated);
-            const unsigned visible = retained && (host || dedicated) ? 1 : 2;
+            const unsigned visible = retained ? (host || dedicated ? 1 : 2) : (host ? 3 : 2);
             std::size_t columns = 0;
             for (const auto &quad: f.recorder.quads) {
                 if (quad.material.getTexture() == Texture{}) continue;
                 ++columns;
                 // All four textual columns fit the white body, not its fixed heading.
-                D6R_REQUIRE(quad.vertices[0].y >= (retained ? 412 : 394));
-                D6R_REQUIRE(quad.vertices[2].y <= (retained ? (host || dedicated ? 434 : 458) : dedicated ? 434 : 440));
+                D6R_REQUIRE(quad.vertices[0].y >= (retained ? 412 : (host ? 382 : 394)));
+                D6R_REQUIRE(quad.vertices[2].y <= (retained ? (host || dedicated ? 434 : 458)
+                                                           : (dedicated ? (host ? 446 : 434) : 440)));
             }
             D6R_REQUIRE_EQ(std::size_t(visible * 4), columns);
             if (scroll == 14) D6R_REQUIRE(f.text("Guest 15"));
@@ -3491,7 +3582,7 @@ D6R_TEST_CASE("UX-NET-04 wheel handler reaches every participant in three and fi
             wheel(-1);
         }
         D6R_REQUIRE_EQ(std::size_t(count), seen.size());
-        const int maximum = static_cast<int>(count) - (retained ? 1 : 2);
+        const int maximum = static_cast<int>(count) - (retained ? 1 : (host ? 3 : 2));
         D6R_REQUIRE_EQ(maximum, f.menu.setupScroll);
         wheel(-100); D6R_REQUIRE_EQ(maximum, f.menu.setupScroll);
         drawParticipants(); D6R_REQUIRE(f.text("Guest " + std::to_string(count)));
@@ -5367,8 +5458,8 @@ D6R_TEST_CASE("public reviewed headers failure recovery and full setup slots sta
             D6R_REQUIRE_EQ(528.0f, roles.front().vertices[0].y);
             D6R_REQUIRE_EQ(508.0f, endpoints.front().vertices[0].y);
             D6R_REQUIRE(endpoints.front().vertices[2].x <= 816);
-            D6R_REQUIRE(f.text(host ? "You control this session. Leaving ends it for everyone."
-                                   : "The host controls this session. It ends when the host leaves."));
+            D6R_REQUIRE(!f.text("You control this session. Leaving ends it for everyone."));
+            D6R_REQUIRE_EQ(!host, f.text("The host controls this session. It ends when the host leaves."));
             D6R_REQUIRE(!f.text("Directory: Listed") && !f.text("Directory: Unavailable • Retry publication (F5)"));
         }
 
@@ -8849,7 +8940,7 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
             D6R_REQUIRE_EQ(332, reviewTextQuad(f, "RETAINED RESULT • SESSION ONLY").vertices[0].y);
             D6R_REQUIRE_EQ(308, reviewTextQuad(f, interrupted ? "State: Interrupted" : "State: Completed").vertices[0].y);
             D6R_REQUIRE_EQ(58, reviewTextQuad(f, "Start match").vertices[0].y);
-            D6R_REQUIRE_EQ(58, reviewTextQuad(f, "End session").vertices[0].y);
+            D6R_REQUIRE_EQ(58, reviewTextQuad(f, "End for All").vertices[0].y);
             std::vector<std::string> headings;
             Rows rows;
             for (const auto &c: view.commands) if (c.kind == F::Command::Kind::Text) {
