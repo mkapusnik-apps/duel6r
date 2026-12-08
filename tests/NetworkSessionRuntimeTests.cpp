@@ -3231,7 +3231,7 @@ D6R_TEST_CASE("UX-NET-04 participant width top and settings bottom align without
                     const int rosterTop = bottom - 8;
                     D6R_REQUIRE(fill(40, rosterBottom, width, rosterTop - rosterBottom, Color(192)));
                     D6R_REQUIRE(fill(578, rosterBottom, 238, 482 - rosterBottom, Color(192)));
-                    D6R_REQUIRE(fill(42, rosterBottom + 2, 522, host ? 170 : 144, Color::WHITE));
+                    D6R_REQUIRE(fill(42, rosterBottom + 2, 522, host ? 170 : 146, Color::WHITE));
                     D6R_REQUIRE(fill(40, host ? 84 : 164, 220, 24, Color(192)));
                 } else {
                     D6R_REQUIRE(fill(406, 350, 410, 132, Color(192))); // Compact result layout unchanged.
