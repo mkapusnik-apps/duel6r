@@ -8002,7 +8002,9 @@ D6R_TEST_CASE("PR87 real canonical motion and timed water project through submit
 }
 
 namespace {
-    void verifyLobbyAdmissionReadiness(bool dedicated, bool followingLobby) {
+    enum class LobbyReadinessCase { Initial, Following, Mixed };
+
+    void verifyLobbyAdmissionReadiness(bool dedicated, LobbyReadinessCase scenario) {
         using namespace std::chrono_literals;
         using Journey = Client::NetworkJourney;
         namespace fs = std::filesystem;
@@ -8099,6 +8101,50 @@ namespace {
             D6R_REQUIRE(hasReadiness(snapshot, guestId, false));
         }
 
+        const auto admitNewcomer = [&] {
+            D6R_REQUIRE(newcomer.join(endpoint, root.string(), {player("Newcomer")}));
+            D6R_REQUIRE(pump(10s, [&] {
+                return lobbyCount(host.snapshot(), 3) && lobbyCount(guest.snapshot(), 3)
+                       && lobbyCount(newcomer.snapshot(), 3);
+            }));
+            const auto newcomerId = newcomer.snapshot().localParticipantId;
+            D6R_REQUIRE(newcomerId && newcomerId != hostId && newcomerId != guestId);
+            return newcomerId;
+        };
+        const auto endSession = [&] {
+            host.endSession();
+            D6R_REQUIRE(pump(5s, [&] {
+                return host.snapshot().journey == Journey::Inactive && guest.snapshot().journey == Journey::HostEnded
+                    && newcomer.snapshot().journey == Journey::HostEnded;
+            }));
+#if defined(__linux__) && defined(D6R_DEDICATED_SERVICE)
+            if (dedicated) {
+                stop = true;
+                D6R_REQUIRE(service.wait_for(5s) == std::future_status::ready);
+                D6R_REQUIRE_EQ(0, service.get());
+            }
+#endif
+        };
+        if (scenario == LobbyReadinessCase::Mixed) {
+            const auto allConnected = [](const auto &snapshot) {
+                return snapshot.canonical && std::all_of(snapshot.canonical->participants.begin(),
+                        snapshot.canonical->participants.end(), [](const auto &participant) {
+                            return participant.connection == Network::Replication::ConnectionState::Connected;
+                        });
+            };
+            D6R_REQUIRE(allConnected(host.snapshot()) && allConnected(guest.snapshot()));
+            const auto newcomerId = admitNewcomer(); // The incumbent guest has not voted Ready.
+            for (const auto *peer: {&host, &guest, &newcomer}) {
+                const auto snapshot = peer->snapshot();
+                D6R_REQUIRE(allConnected(snapshot));
+                D6R_REQUIRE(hasReadiness(snapshot, hostId, true));
+                D6R_REQUIRE(hasReadiness(snapshot, guestId, false));
+                D6R_REQUIRE(hasReadiness(snapshot, newcomerId, false));
+            }
+            endSession();
+            return;
+        }
+
         const auto waitForTwoReady = [&] {
             D6R_REQUIRE(pump(5s, [&] {
                 for (const auto *peer: {&host, &guest}) {
@@ -8113,7 +8159,7 @@ namespace {
         guest.setReady(true);
         waitForTwoReady();
         std::uint64_t priorMatch = 0;
-        if (followingLobby) {
+        if (scenario == LobbyReadinessCase::Following) {
             host.startMatch();
             D6R_REQUIRE(pump(45s, [&] {
                 return host.snapshot().journey == Journey::Summary && guest.snapshot().journey == Journey::Summary;
@@ -8133,13 +8179,7 @@ namespace {
             waitForTwoReady();
         }
 
-        D6R_REQUIRE(newcomer.join(endpoint, root.string(), {player("Newcomer")}));
-        D6R_REQUIRE(pump(10s, [&] {
-            return lobbyCount(host.snapshot(), 3) && lobbyCount(guest.snapshot(), 3)
-                   && lobbyCount(newcomer.snapshot(), 3);
-        }));
-        const auto newcomerId = newcomer.snapshot().localParticipantId;
-        D6R_REQUIRE(newcomerId && newcomerId != hostId && newcomerId != guestId);
+        const auto newcomerId = admitNewcomer();
         for (const auto *peer: {&host, &guest, &newcomer}) {
             const auto snapshot = peer->snapshot();
             D6R_REQUIRE(hasReadiness(snapshot, hostId, true) && hasReadiness(snapshot, guestId, true));
@@ -8174,30 +8214,27 @@ namespace {
             return true;
         }));
 
-        host.endSession();
-        D6R_REQUIRE(pump(5s, [&] {
-            return host.snapshot().journey == Journey::Inactive && guest.snapshot().journey == Journey::HostEnded
-                && newcomer.snapshot().journey == Journey::HostEnded;
-        }));
-#if defined(__linux__) && defined(D6R_DEDICATED_SERVICE)
-        if (dedicated) {
-            stop = true;
-            D6R_REQUIRE(service.wait_for(5s) == std::future_status::ready);
-            D6R_REQUIRE_EQ(0, service.get());
-        }
-#endif
+        endSession();
     }
 }
 
 D6R_TEST_CASE("issue-227 player-hosted initial and following lobby admission preserve readiness") {
-    verifyLobbyAdmissionReadiness(false, false);
-    verifyLobbyAdmissionReadiness(false, true);
+    verifyLobbyAdmissionReadiness(false, LobbyReadinessCase::Initial);
+    verifyLobbyAdmissionReadiness(false, LobbyReadinessCase::Following);
+}
+
+D6R_TEST_CASE("issue-227 player-hosted admission preserves mixed lobby readiness") {
+    verifyLobbyAdmissionReadiness(false, LobbyReadinessCase::Mixed);
 }
 
 #if defined(__linux__) && defined(D6R_DEDICATED_SERVICE)
 D6R_TEST_CASE("issue-227 dedicated initial and following lobby admission preserve readiness") {
-    verifyLobbyAdmissionReadiness(true, false);
-    verifyLobbyAdmissionReadiness(true, true);
+    verifyLobbyAdmissionReadiness(true, LobbyReadinessCase::Initial);
+    verifyLobbyAdmissionReadiness(true, LobbyReadinessCase::Following);
+}
+
+D6R_TEST_CASE("issue-227 dedicated admission preserves mixed lobby readiness") {
+    verifyLobbyAdmissionReadiness(true, LobbyReadinessCase::Mixed);
 }
 #endif
 
