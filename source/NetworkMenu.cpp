@@ -597,6 +597,15 @@ namespace Duel6 {
             return LobbySettingRectangle{right ? 612 : 408, 440 - columnRow * 22, 198, 18};
         }
 
+        std::optional<int> lobbySettingHit(Int32 x, Int32 y, bool team, bool retained) {
+            for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
+                const auto rect = lobbySettingRectangle(LobbySettingFocusOrder[index], team, retained);
+                if (rect && pointerInside(x, y, rect->left, rect->bottom, rect->width, rect->height))
+                    return static_cast<int>(index);
+            }
+            return std::nullopt;
+        }
+
         LobbyControlRectangles lobbyControlRectangles(std::size_t offset, bool retained) {
             return {(retained ? 352 : 243) - static_cast<Int32>(offset) * LobbyControlRowHeight};
         }
@@ -747,6 +756,7 @@ namespace Duel6 {
         consumedKeyboardActions = 0; previousRoundSummary = false;
         sampleNavigationOnOpen = true;
         failureBackPress = {}; failureSessionBackPress = {}; failureConfirmPress = {};
+        renderedLobbySettings.reset();
         renderedFinalActions.reset();
         renderingJourney = Client::NetworkJourney::Inactive;
         controllerConfirmPress = {}; keyboardConfirmPress = {};
@@ -1314,6 +1324,16 @@ namespace Duel6 {
         } else if (snap.journey == Client::NetworkJourney::Lobby && snap.canonical) {
             const bool retained = snap.canonical->result.available;
             const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
+            const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
+            const auto view = lobbySettingsView(snap);
+            const auto currentRow = view ? lobbySettingHit(x, y, view->team, view->retained) : std::nullopt;
+            const auto paintedRow = renderedLobbySettings && renderedLobbySettings->session == snap.canonical->sessionId
+                    ? lobbySettingHit(x, y, renderedLobbySettings->team, renderedLobbySettings->retained) : std::nullopt;
+            // An update can move a different setting under the same point before the next paint.
+            if (paintedRow != currentRow) return;
+            if (currentRow) {
+                focus = readyIndex + 1 + *currentRow; activate(SDLK_UNKNOWN, &snap); return;
+            }
             if (retained && pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) {
                 const auto plan = retainedResultPlan(*snap.canonical);
                 if (!plan.layout.navigation.height) return;
@@ -1363,19 +1383,11 @@ namespace Duel6 {
                     }
                 }
             }
-            const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
             if (pointerInside(x, y, LobbyReadyLeft, LobbyActionBottom, lobbyReadyWidth(snap.host), LobbyActionHeight)) {
                 std::string reason; if (localReadyEligible(reason)) { focus = readyIndex; activate(); }
                 return;
             }
             if (snap.host) {
-                const bool team = snap.canonical->settings.mode == "Team deathmatch";
-                for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
-                    const auto rect = lobbySettingRectangle(LobbySettingFocusOrder[index], team, retained);
-                    if (rect && pointerInside(x, y, rect->left, rect->bottom, rect->width, rect->height)) {
-                        focus = readyIndex + 1 + static_cast<int>(index); activate(); return;
-                    }
-                }
                 std::vector<Network::Replication::PlayerState> roster = snap.canonical->players;
                 std::sort(roster.begin(), roster.end(), [](const auto &left, const auto &right) {
                     return left.rosterPosition < right.rosterPosition;
@@ -1621,6 +1633,14 @@ namespace Duel6 {
         focus = 0;
     }
 
+    std::optional<NetworkMenu::LobbySettingsView> NetworkMenu::lobbySettingsView(
+            const Client::NetworkRuntimeSnapshot &snap) const {
+        if (snap.journey != Client::NetworkJourney::Lobby || !snap.host || !snap.canonical
+            || confirmation != Confirmation::None) return std::nullopt;
+        const auto &state = *snap.canonical;
+        return LobbySettingsView{state.sessionId, state.settings.mode == "Team deathmatch", state.result.available};
+    }
+
     std::optional<NetworkMenu::FinalActionView> NetworkMenu::finalActionView(
             const Client::NetworkRuntimeSnapshot &snap) const {
         using Journey = Client::NetworkJourney;
@@ -1655,6 +1675,8 @@ namespace Duel6 {
         if (!actionsWereRendered(snap)) return;
         if (inputSnapshot) {
             using Journey = Client::NetworkJourney;
+            if (inputSnapshot->journey == Journey::Lobby
+                && !(lobbySettingsView(*inputSnapshot) == lobbySettingsView(snap))) return;
             const auto isMatchView = [](Journey journey) { return journey == Journey::Match || journey == Journey::Summary; };
             if (isMatchView(inputSnapshot->journey) || isMatchView(snap.journey)) {
                 // Focus slots are contextual. Match End and completed Return
@@ -3186,7 +3208,8 @@ namespace Duel6 {
                 drawClippedText(textX, textY, label + ": " + value, static_cast<std::size_t>((right - textX) / charWidth));
             } else {
                 const bool compact = row == SettingRow::Teams || row == SettingRow::Rounds;
-                const Int32 insetLeft = compact ? right - 68 : label.empty() ? labelX : rectangle.left + 48;
+                const Int32 insetLeft = compact ? right - 68
+                        : label.empty() ? labelX : labelX + font.getTextWidth(label, fontHeight) + 4;
                 const Int32 markerX = right - 12;
                 const Int32 valueRight = (snap.host ? markerX : right) - 4;
                 drawText(labelX, textY, label);
@@ -3198,7 +3221,12 @@ namespace Duel6 {
                 else drawClippedText(insetLeft + 4, textY, value,
                                      static_cast<std::size_t>((valueRight - insetLeft - 4) / charWidth));
             }
-            drawFocusKeyline(rectangle.left, rectangle.bottom, rectangle.width, rectangle.height, selected);
+            // Keep the focus outset and its stroke inside the panel, including above the result.
+            const Int32 focusLeft = std::max(rectangle.left, settingsLeft + 4);
+            const Int32 focusBottom = std::max(rectangle.bottom, settingsBottom + 4);
+            drawFocusKeyline(focusLeft, focusBottom,
+                             rectangle.left + rectangle.width - focusLeft,
+                             rectangle.bottom + rectangle.height - focusBottom, selected);
         }
         std::string readyReason;
         const Int32 readyWidth = lobbyReadyWidth(snap.host);
@@ -3417,6 +3445,7 @@ namespace Duel6 {
             snap.status = departure == Confirmation::End ? "Ending session…" : "Leaving session…";
         }
         renderingJourney = snap.journey;
+        renderedLobbySettings = lobbySettingsView(snap);
         renderedFinalActions = finalActionView(snap);
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             drawRetainedContext(snap, width, height);
