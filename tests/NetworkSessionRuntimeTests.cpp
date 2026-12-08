@@ -8002,7 +8002,7 @@ D6R_TEST_CASE("PR87 real canonical motion and timed water project through submit
 }
 
 namespace {
-    void verifyLobbyAdmissionReadiness(bool dedicated) {
+    void verifyLobbyAdmissionReadiness(bool dedicated, bool followingLobby) {
         using namespace std::chrono_literals;
         using Journey = Client::NetworkJourney;
         namespace fs = std::filesystem;
@@ -8092,75 +8092,74 @@ namespace {
             D6R_REQUIRE(!participantReady(peer->snapshot(), guestId));
         }
 
-        std::uint64_t priorMatch = 0;
-        for (const bool followingLobby: {false, true}) {
-            if (followingLobby) host.setReady(true);
+        const auto twoReady = [&] {
+            host.setReady(true);
             guest.setReady(true);
             D6R_REQUIRE(pump(5s, [&] {
                 return everyParticipantReady(host.snapshot(), true) && everyParticipantReady(guest.snapshot(), true);
             }));
-            D6R_REQUIRE(newcomer.join(endpoint, root.string(), {player("Newcomer")}));
-            D6R_REQUIRE(pump(10s, [&] {
-                return lobbyCount(host.snapshot(), 3) && lobbyCount(guest.snapshot(), 3)
-                       && lobbyCount(newcomer.snapshot(), 3);
-            }));
-            const auto newcomerId = newcomer.snapshot().localParticipantId;
-            D6R_REQUIRE(newcomerId && newcomerId != hostId && newcomerId != guestId);
-            for (const auto *peer: {&host, &guest, &newcomer}) {
-                const auto snapshot = peer->snapshot();
-                D6R_REQUIRE(participantReady(snapshot, hostId) && participantReady(snapshot, guestId));
-                D6R_REQUIRE(!participantReady(snapshot, newcomerId));
-            }
-            const auto lobby = host.snapshot();
-            const auto &participants = lobby.canonical->participants;
-            const auto added = std::find_if(participants.begin(), participants.end(), [&](const auto &p) {
-                return p.participantId == newcomerId;
-            });
-            D6R_REQUIRE(added != participants.end());
-            std::string reason;
-            D6R_REQUIRE(!fixture.menu.startEligible(lobby, reason));
-            D6R_REQUIRE_EQ("Waiting for Guest " + std::to_string(added - participants.begin() + 1)
-                           + " to be ready.", reason);
-            host.startMatch(); // Exercise the server guard as well as the menu guard.
-            D6R_REQUIRE(!pump(250ms, [&] { return host.snapshot().journey != Journey::Lobby; }));
-
-            newcomer.setReady(true);
-            D6R_REQUIRE(pump(5s, [&] {
-                return everyParticipantReady(host.snapshot(), true) && everyParticipantReady(guest.snapshot(), true)
-                    && everyParticipantReady(newcomer.snapshot(), true);
-            }));
-            D6R_REQUIRE(fixture.menu.startEligible(host.snapshot(), reason));
+        };
+        twoReady();
+        std::uint64_t priorMatch = 0;
+        if (followingLobby) {
             host.startMatch();
-            D6R_REQUIRE(pump(10s, [&] {
-                for (const auto *peer: {&host, &guest, &newcomer}) {
-                    const auto snapshot = peer->snapshot();
-                    if (snapshot.journey != Journey::Match || !snapshot.canonical
-                        || snapshot.canonical->matchId == priorMatch) return false;
-                }
-                return true;
-            }));
-            if (followingLobby) break;
-
-            priorMatch = host.snapshot().canonical->matchId;
             D6R_REQUIRE(pump(45s, [&] {
-                return host.snapshot().journey == Journey::Summary
-                    && guest.snapshot().journey == Journey::Summary && newcomer.snapshot().journey == Journey::Summary;
+                return host.snapshot().journey == Journey::Summary && guest.snapshot().journey == Journey::Summary;
             }));
             D6R_REQUIRE_EQ(std::string("Completed"), host.snapshot().canonical->result.state);
+            priorMatch = host.snapshot().canonical->matchId;
             host.returnToLobby();
             D6R_REQUIRE(pump(5s, [&] {
-                for (const auto *peer: {&host, &guest, &newcomer}) {
+                for (const auto *peer: {&host, &guest}) {
                     const auto snapshot = peer->snapshot();
-                    if (!lobbyCount(snapshot, 3) || !everyParticipantReady(snapshot, false)) return false;
+                    if (!lobbyCount(snapshot, 2) || !everyParticipantReady(snapshot, false)) return false;
                 }
                 return true;
             }));
-            newcomer.leave();
-            D6R_REQUIRE(pump(5s, [&] {
-                return lobbyCount(host.snapshot(), 2) && lobbyCount(guest.snapshot(), 2)
-                    && newcomer.snapshot().journey == Journey::Inactive;
-            }));
+            twoReady();
         }
+
+        D6R_REQUIRE(newcomer.join(endpoint, root.string(), {player("Newcomer")}));
+        D6R_REQUIRE(pump(10s, [&] {
+            return lobbyCount(host.snapshot(), 3) && lobbyCount(guest.snapshot(), 3)
+                   && lobbyCount(newcomer.snapshot(), 3);
+        }));
+        const auto newcomerId = newcomer.snapshot().localParticipantId;
+        D6R_REQUIRE(newcomerId && newcomerId != hostId && newcomerId != guestId);
+        for (const auto *peer: {&host, &guest, &newcomer}) {
+            const auto snapshot = peer->snapshot();
+            D6R_REQUIRE(participantReady(snapshot, hostId) && participantReady(snapshot, guestId));
+            D6R_REQUIRE(!participantReady(snapshot, newcomerId));
+        }
+        const auto lobby = host.snapshot();
+        const auto &participants = lobby.canonical->participants;
+        const auto added = std::find_if(participants.begin(), participants.end(), [&](const auto &p) {
+            return p.participantId == newcomerId;
+        });
+        D6R_REQUIRE(added != participants.end());
+        std::string reason;
+        D6R_REQUIRE(!fixture.menu.startEligible(lobby, reason));
+        D6R_REQUIRE_EQ("Waiting for Guest " + std::to_string(added - participants.begin() + 1)
+                       + " to be ready.", reason);
+        host.startMatch(); // Exercise the server guard as well as the menu guard.
+        D6R_REQUIRE(!pump(250ms, [&] { return host.snapshot().journey != Journey::Lobby; }));
+
+        newcomer.setReady(true);
+        D6R_REQUIRE(pump(5s, [&] {
+            return everyParticipantReady(host.snapshot(), true) && everyParticipantReady(guest.snapshot(), true)
+                && everyParticipantReady(newcomer.snapshot(), true);
+        }));
+        D6R_REQUIRE(fixture.menu.startEligible(host.snapshot(), reason));
+        host.startMatch();
+        D6R_REQUIRE(pump(10s, [&] {
+            for (const auto *peer: {&host, &guest, &newcomer}) {
+                const auto snapshot = peer->snapshot();
+                if (snapshot.journey != Journey::Match || !snapshot.canonical
+                    || snapshot.canonical->matchId == priorMatch) return false;
+            }
+            return true;
+        }));
+
         host.endSession();
         D6R_REQUIRE(pump(5s, [&] {
             return host.snapshot().journey == Journey::Inactive && guest.snapshot().journey == Journey::HostEnded
@@ -8177,12 +8176,14 @@ namespace {
 }
 
 D6R_TEST_CASE("issue-227 player-hosted initial and following lobby admission preserve readiness") {
-    verifyLobbyAdmissionReadiness(false);
+    verifyLobbyAdmissionReadiness(false, false);
+    verifyLobbyAdmissionReadiness(false, true);
 }
 
 #if defined(__linux__) && defined(D6R_DEDICATED_SERVICE)
 D6R_TEST_CASE("issue-227 dedicated initial and following lobby admission preserve readiness") {
-    verifyLobbyAdmissionReadiness(true);
+    verifyLobbyAdmissionReadiness(true, false);
+    verifyLobbyAdmissionReadiness(true, true);
 }
 #endif
 
