@@ -18,7 +18,7 @@ The [unified visual baseline](../../design.md#unified-network-presentation) appl
 - **UX-NET-04-008** Existing actions must retain persistent boundaries, except NET-04-R's focus-dependent reorder action, which must retain its persistent host-only capability indication.
 - **UX-NET-04-009** The readiness toggle must show `Ready` when the local participant is authoritatively ready and `Not ready` otherwise, matching that participant's Readiness column. Do not show a combined caption or label the state the next activation would request. On the Host view, place the existing `Waiting for <participant> to be ready.` reason on the same row immediately to the right of the toggle, once, whether it names `Host` or a numbered `Guest`. NET-04-R may use a narrower Host readiness button to fit the full reason before Start match without moving Start match or End session. Keep the toggle and its target stable across readiness states. Other Start reasons, the all-ready confirmation, and Guest read-only feedback retain their existing placement. Omit the static optional-script notice in the lobby; the network restriction is unchanged.
 - **UX-NET-04-010** NET-04-R must retain approximately 215 logical pixels for results below current membership and settings.
-- **UX-NET-04-011** Retained results must keep a separate title strip and fixed outcome labels above their scrolling body.
+- **UX-NET-04-011** Keep the retained-result title strip and short state fixed above one table. Keep the table headings visible when rows scroll. Show existing navigation and position feedback only for overflowing axes; do not reserve a navigation row if the table fits.
 - **UX-NET-04-012** Current membership and historical identities must remain in separate regions.
 - **UX-NET-04-013** Added header copy and frames must reduce visible body rows before they cover results, readiness, or footer actions.
 - **UX-NET-04-014** NET-04-R must identify host reordering before focus reaches that action.
@@ -28,6 +28,8 @@ The [unified visual baseline](../../design.md#unified-network-presentation) appl
 - **UX-NET-04-018** Guests must retain the read-only roster explanation without host reorder help.
 
 Reading order remains header, current membership/settings, retained results when present, feedback, and actions. Keep the banner/version even where the older retained-result diagram omits it for space. Keep baseline traversal, including visible focus retained on a disabled action without activation.
+
+Use the Local Play score table's aligned numeric columns and Team grouping inside the existing lobby panel, with menu typography and surfaces. Keep each named Team row adjacent to its nested players and separate adjacent groups. Place `Departed` beside the applicable name as text; do not infer a living or dead color. Do not import the arena backdrop, `End of Game` strip, or final-screen actions.
 
 ### Current host game-settings appearance
 
@@ -45,7 +47,7 @@ Reading order remains header, current membership/settings, retained results when
 - **UX-NET-04-030** Long fixed-level names must remain contained within the existing value bounds without splitting UTF-8 characters.
 - **UX-NET-04-031** Settings appearance must not add a help row, move the owning geometry defined below, or cover adjacent membership, results, status, or actions.
 
-These current develop requirements apply equally to the service-confirmed controller. Preserve forward cycling, whole-row pointer press, no held repeat, existing Tab/directional traversal, Enter/Space/controller Confirm, host-only authority, readiness clearing, content-blocked availability, and hidden Team rows. Do not import local Spinner or Textbox interaction. Keep Fixed level available under the existing level-plan behavior. Existing Team preferences and retained-result/reorder access remain unchanged.
+These current develop requirements apply equally to the service-confirmed controller. Preserve forward cycling, whole-row pointer press, no held repeat, existing Tab/directional traversal, Enter/Space/controller Confirm, host-only authority, readiness clearing, content-blocked availability, and hidden Team rows. Do not import local Spinner or Textbox interaction. Keep Fixed level available under the existing level-plan behavior. Preserve existing Team preferences and reorder access.
 
 ### Ordinary and retained lobby geometry
 
@@ -70,7 +72,7 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 - **UX-NET-04-036** Ordinary Participants must show two visible fixed-height rows under its fixed headings and expose all supported membership through scrolling.
 - **UX-NET-04-037** Ordinary participant and roster scrolling must account for two visible participant rows and six visible roster rows for either local role.
 - **UX-NET-04-038** Participant headings, inset body, clipping, and interaction regions must use the same current owning bounds without narrowing the displayed columns.
-- **UX-NET-04-039** Retained lobby must keep its existing role-dependent participant allocation, compact settings grid, result span, navigation, and footer.
+- **UX-NET-04-039** Retained lobby must keep its existing role-dependent participant allocation, compact settings grid, result span, and footer. Result navigation follows UX-NET-04-011.
 - **UX-NET-04-040** Dedicated retained Guest must use the dedicated header clearance and one visible participant row, not the ordinary player-hosted Guest's taller header allocation.
 - **UX-NET-04-041** Layout row counts and header variants must not grant Host controls or publication rights to a Guest.
 - **UX-NET-04-042** Fixed feedback, the readiness toggle, Start, Leave or End, and result-navigation targets must remain unobscured at both minimum viewports.
@@ -108,7 +110,7 @@ Dedicated publication is service-owned. This screen requires no new passive publ
 
 ## Acceptance
 
-Preserve complete headings, owned-slot editing, guest read-only settings, readiness reasons, result access, and footer at both minimum sizes. Long endpoints must stay inside the header. Maximum membership must scroll under fixed headings. Capture current Team settings with mixed toggle states and full cycle values on the controller, then constrained guest read-only context. Ordinary completed dedicated results do not replace maximum-name, fourteen-winner, departed-winner, or interrupted-result obligations. Preserve player-hosted publication recovery separately. Capture and state dependencies are in the [scoped matrix](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#dedicated-extension-scoped-capture-matrix).
+Preserve complete headings, owned-slot editing, guest read-only settings, readiness reasons, result access, and footer at both minimum sizes. Long endpoints must stay inside the header. Maximum membership must scroll under fixed headings. Capture current Team settings with mixed toggle states and full cycle values on the controller, then constrained guest read-only context. The retained scoreboard must keep complete names, score values, and departure labels accessible on overflow; an ordinary completion does not cover the interrupted state. Multiwinner and departed-winner identity preservation remains an authoritative requirement, not a lobby display requirement. Preserve player-hosted publication recovery separately. Dedicated role and setting capture dependencies are in the [scoped matrix](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#dedicated-extension-scoped-capture-matrix).
 
 ## Product-eligible solo Start presentation
 

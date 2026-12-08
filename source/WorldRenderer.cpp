@@ -142,8 +142,7 @@ namespace Duel6 {
         model.completedRounds = game.getCurrentRound() + 1;
         model.roundLimit = game.getSettings().getMaxRounds();
         model.curtainAlpha = getGameOverOverlay().getAlpha();
-        model.cumulative.columns = {{""}, {"K", true}, {"A", true}, {"D", true},
-                                    {"K/D", true}, {"PTS", true}};
+        model.cumulative = scoreTable();
         const Ranking ranking = game.getMode().getRanking(game.getPlayers());
         const bool teamRanking = dynamic_cast<const TeamDeathMatch *>(&game.getMode()) != nullptr;
         const auto append = [&](const Ranking::Entry &entry, bool nested, bool separator) {

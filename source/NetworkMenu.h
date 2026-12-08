@@ -109,10 +109,8 @@ namespace Duel6 {
         int focus = 0;
         int setupScroll = 0;
         int setupPersonsScroll = 0, setupPlayersScroll = 0;
-        int summaryScroll = 0;
-        FinalSummaryPresentation::Scroll finalScroll;
+        FinalSummaryPresentation::Scroll finalScroll, retainedScroll;
         Network::Replication::Identity finalSession = 0, finalMatch = 0;
-        int summaryHorizontal = 0;
         int rankingScroll = 0;
         Confirmation confirmation = Confirmation::None;
         bool confirmationInputArmed = false;
@@ -216,12 +214,15 @@ namespace Duel6 {
         void drawSummary(const Client::NetworkRuntimeSnapshot &snapshot) const;
         FinalSummaryPresentation::Plan finalSummaryPlan(const Client::NetworkRuntimeSnapshot &snapshot) const;
         void moveFinalSummary(const Client::NetworkRuntimeSnapshot &snapshot, int rows, int columns);
+        FinalSummaryPresentation::Plan retainedResultPlan(const Network::Replication::CanonicalState &state) const;
+        void moveRetainedResult(const Network::Replication::CanonicalState &state, int rows, int columns);
+        void drawRetainedResult(const Client::NetworkRuntimeSnapshot &snapshot) const;
         void drawRoundSummary(const Client::NetworkRuntimeSnapshot &snapshot,
                                Int32 width, Int32 height, int statusRows) const;
         void drawRetainedContext(const Client::NetworkRuntimeSnapshot &snapshot, Int32 width, Int32 height) const;
         void drawReconnectPanel(const Client::NetworkRuntimeSnapshot &snapshot, Int32 width, Int32 height) const;
         void drawHostEndedPanel(const Client::NetworkRuntimeSnapshot &snapshot, Int32 width, Int32 height) const;
-        void drawResult(const Network::Replication::CanonicalState &state, bool retained) const;
+        void drawActiveScore(const Network::Replication::CanonicalState &state) const;
         void drawConfirmation() const;
         void drawBrowser() const;
         const Client::DirectoryListing *selectedBrowserListing() const;

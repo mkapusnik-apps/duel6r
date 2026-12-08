@@ -71,6 +71,9 @@ namespace Duel6 {
         constexpr Int32 LobbyReadyLeft = 40, LobbyReadyHeight = 24;
         constexpr Int32 LobbyReadyBottom = 164, LobbyRetainedReadyBottom = 54;
         constexpr char LobbyReadinessReasonSuffix[] = " to be ready.";
+        constexpr Int32 LobbyResultLeft = 32, LobbyResultBottom = 135;
+        constexpr Int32 LobbyResultWidth = 786, LobbyResultHeight = 215;
+        constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, 744, 152};
 
         constexpr Int32 lobbyReadyWidth(bool retained, bool host) {
             return retained && host ? 88 : 220;
@@ -483,26 +486,21 @@ namespace Duel6 {
             return found == result.players.end() ? nullptr : &*found;
         }
 
-        const Network::Replication::RetainedResultStatistics *resultStatistics(
-                const Network::Replication::RetainedResultPlayer &player, unsigned round) {
-            if (!round) return player.cumulative.roundsPlayed ? &player.cumulative : nullptr;
-            return round <= player.rounds.size() && player.rounds[round - 1].roundsPlayed
-                    ? &player.rounds[round - 1] : nullptr;
-        }
-
         FinalSummaryPresentation::Table resultScoreTable(
-                const Network::Replication::RetainedResultView &result, unsigned round = 0) {
+                const Network::Replication::RetainedResultView &result, bool showDepartures = false) {
             namespace F = FinalSummaryPresentation;
             namespace R = Network::Replication;
-            F::Table table{{{""}, {"K", true}, {"A", true}, {"D", true}, {"K/D", true}, {"PTS", true}}, {}};
-            const auto playerRow = [](const R::RetainedResultPlayer &player,
-                                        const R::RetainedResultStatistics &s, bool nested) {
-                return F::Row{{player.displayName, std::to_string(s.kills), std::to_string(s.assists),
+            auto table = F::scoreTable();
+            if (!result.completedRounds) return table;
+            const auto playerRow = [showDepartures](const R::RetainedResultPlayer &player, bool nested) {
+                const auto &s = player.cumulative;
+                return F::Row{{player.displayName + (showDepartures && player.departed ? " • Departed" : ""),
+                    std::to_string(s.kills), std::to_string(s.assists),
                     std::to_string(s.deaths), resultRatio(float(s.kills), float(s.deaths)), std::to_string(s.totalPoints)}, nested};
             };
             if (result.teams.empty()) {
                 for (const auto &player: result.players)
-                    if (const auto *s = resultStatistics(player, round)) table.rows.push_back(playerRow(player, *s, false));
+                    if (player.cumulative.roundsPlayed) table.rows.push_back(playerRow(player, false));
                 return table;
             }
             static const Color colors[] = {Color::WHITE, Color(255,0,0), Color(0,255,0), Color(255,255,0), Color(255,0,255)};
@@ -510,11 +508,11 @@ namespace Duel6 {
                 std::vector<F::Row> children;
                 ResultScoreTotal kills, assists, deaths, positive, negative;
                 for (const auto id: team.rankedPlayerIds) if (const auto *player = resultPlayer(result, id))
-                    if (const auto *s = resultStatistics(*player, round)) {
-                        children.push_back(playerRow(*player, *s, true));
-                        kills.add(s->kills); assists.add(s->assists); deaths.add(s->deaths);
-                        if (s->totalPoints >= 0) positive.add(static_cast<std::uint64_t>(s->totalPoints));
-                        else negative.add(static_cast<std::uint64_t>(-(s->totalPoints + 1)) + 1);
+                    if (const auto &s = player->cumulative; s.roundsPlayed) {
+                        children.push_back(playerRow(*player, true));
+                        kills.add(s.kills); assists.add(s.assists); deaths.add(s.deaths);
+                        if (s.totalPoints >= 0) positive.add(static_cast<std::uint64_t>(s.totalPoints));
+                        else negative.add(static_cast<std::uint64_t>(-(s.totalPoints + 1)) + 1);
                     }
                 F::Row row{{resultTeamName(team.team), kills.text(), assists.text(), deaths.text(),
                         resultRatio(kills.asFloat(), deaths.asFloat()), resultPoints(positive, negative)}};
@@ -523,120 +521,6 @@ namespace Duel6 {
                 table.rows.insert(table.rows.end(), children.begin(), children.end());
             }
             return table;
-        }
-
-        struct RetainedResultTable {
-            std::string title;
-            FinalSummaryPresentation::Table table;
-            bool score = false;
-        };
-
-        std::vector<RetainedResultTable> retainedResultTables(const Network::Replication::RetainedResultView &result) {
-            namespace F = FinalSummaryPresentation;
-            std::vector<RetainedResultTable> tables{{"CUMULATIVE RANKING", resultScoreTable(result), true}};
-            const auto appendPlayerDetails = [&](unsigned round) {
-                for (const auto &player: result.players) if (const auto *s = resultStatistics(player, round)) {
-                    // The sticky scope + stable player ID owns every field even
-                    // when the display-name row is outside the viewport.
-                    const std::string title = (round ? "ROUND " + std::to_string(round) : "CUMULATIVE")
-                            + " PLAYER " + std::to_string(player.playerId);
-                    F::Table detail{{{"Field"}, {"Value"}}, {}};
-                    detail.rows = {{{"Display name", player.displayName}},
-                        {{"Player identity", std::to_string(player.playerId)}},
-                        {{"Owner participant", std::to_string(player.participantId)}},
-                        {{"Team", player.team ? resultTeamName(player.team) : "No team"}},
-                        {{"Result departure", player.departed ? "Departed" : "Retained"}}};
-                    if (!round) detail.rows.push_back({{"Rank", std::to_string(player.rank)}});
-                    for (const auto &[field, value]: std::vector<std::pair<std::string, std::uint64_t>>{
-                            {"Rounds played", s->roundsPlayed}, {"Shots", s->shots}, {"Hits", s->hits},
-                            {"Wins", s->wins}, {"Penalties", s->penalties}, {"Survival ticks", s->survivalTicks},
-                            {"Damage", s->damage}, {"Assisted damage", s->assistedDamage}})
-                        detail.rows.push_back({{field, std::to_string(value)}});
-                    tables.push_back({title, std::move(detail)});
-                }
-            };
-            appendPlayerDetails(0);
-            for (const auto &team: result.teams)
-                tables.push_back({"CUMULATIVE TEAM " + resultTeamName(team.team),
-                        {{{"Field"}, {"Value"}}, {{{"Rank", std::to_string(team.rank)}}}}});
-            F::Table settings{{{"Setting"}, {"Value"}}, {}};
-            settings.rows = {{{"Mode", result.mode}}, {{"Teams", std::to_string(result.teamCount)}},
-                {{"Friendly fire", onOff(result.friendlyFire)}}, {{"Assistance", onOff(result.assistance)}},
-                {{"Quick Liquid", onOff(result.quickLiquid)}}, {{"Burnable Trees", onOff(result.burnableTrees)}},
-                {{"Level plan", result.levelPlan}}, {{"Round limit", std::to_string(result.roundLimit)}},
-                {{"Seed", std::to_string(result.seed)}}, {{"Optional scripts", "Disabled"}}};
-            tables.push_back({"MATCH SETTINGS", std::move(settings)});
-            for (const auto &round: result.rounds) {
-                const std::string title = "ROUND " + std::to_string(round.number);
-                F::Table details{{{"Field"}, {"Value"}}, {}};
-                details.rows.push_back({{"Level", levelDisplayName(round.level)}});
-                details.rows.push_back({{"Orientation", round.mirrored ? "Mirrored" : "Normal"}});
-                const auto &selected = round.outcome;
-                if (selected.noWinner) details.rows.push_back({{"Outcome", "No winner"}});
-                const auto winningTeam = resultTeamName(selected.winningTeam);
-                if (!winningTeam.empty()) details.rows.push_back({{"Winning team", winningTeam}});
-                for (const auto id: selected.winnerPlayerIds) if (const auto *winner = resultPlayer(result, id))
-                    details.rows.push_back({{"Winner", winner->displayName + " / Player " + std::to_string(id)
-                            + (winner->departed ? " / Departed" : "")}});
-                for (const auto id: round.rosterOrder) if (const auto *player = resultPlayer(result, id))
-                    details.rows.push_back({{"Roster", player->displayName + " / Player " + std::to_string(id)}});
-                tables.push_back({title, std::move(details)});
-                tables.push_back({title + " PLAYER RESULTS", resultScoreTable(result, round.number), true});
-                appendPlayerDetails(round.number);
-            }
-            return tables;
-        }
-
-        struct ResultLine {
-            std::string text, section, columns;
-            bool sectionHeading = false;
-        };
-
-        std::vector<ResultLine> resultLines(const Network::Replication::CanonicalState &state) {
-            std::vector<ResultLine> lines;
-            if (!state.result.available || state.result.serialized.empty()) return lines;
-            const auto outcomes = Network::Replication::retainedOutcomeRows(state.result);
-            if (!outcomes) return {{"Authoritative result details are unavailable.", "RESULT", ""}};
-            const std::string outcomeSection = "OUTCOME WINNERS";
-            const std::string outcomeColumns = "Outcome scope • Complete display name / Player identity / Team / Departure";
-            lines.push_back({outcomeSection, outcomeSection, outcomeColumns, true});
-            for (const auto &row: *outcomes) {
-                const auto scope = row.roundNumber ? "Round " + std::to_string(row.roundNumber) : "Match";
-                lines.push_back({scope + (row.playerId ? " • " + row.displayName + " / Player " + std::to_string(row.playerId)
-                    + (row.team ? " / Team " + std::to_string(row.team) : "")
-                    + (row.departed ? " / Departed" : " / Retained") : " • No winner"), outcomeSection, outcomeColumns});
-            }
-            const auto result = Network::Replication::retainedResultView(state.result);
-            if (!result) return lines;
-            for (const auto &[title, table, score]: retainedResultTables(*result)) {
-                std::string headings;
-                std::vector<std::size_t> widths(table.columns.size());
-                if (score) {
-                    widths = {0, 4, 4, 4, 6, 5};
-                    for (const auto &row: table.rows)
-                        for (std::size_t c = 0; c < row.cells.size(); ++c)
-                            widths[c] = std::max(widths[c], utf8Length(row.cells[c]) + (c ? 1 : row.nested ? 4 : 0));
-                    for (std::size_t c = 0; c < table.columns.size(); ++c) {
-                        if (c) headings += " ";
-                        headings += std::string(widths[c] - utf8Length(table.columns[c].heading), ' ')
-                                + table.columns[c].heading;
-                    }
-                } else for (const auto &column: table.columns) headings += column.heading + "  ";
-                lines.push_back({title, title, headings, true});
-                lines.push_back({headings, title, headings});
-                for (const auto &row: table.rows) {
-                    std::string text = row.nested ? "    " : "";
-                    for (std::size_t c = 0; c < row.cells.size(); ++c) {
-                        const auto &cell = row.cells[c];
-                        if (score) {
-                            if (c) text += "|" + std::string(widths[c] - utf8Length(cell), ' ') + cell;
-                            else text += cell + std::string(widths[c] - utf8Length(text) - utf8Length(cell), ' ');
-                        } else text += cell + "  ";
-                    }
-                    lines.push_back({std::move(text), title, headings});
-                }
-            }
-            return lines;
         }
 
         struct VisibleWindow {
@@ -703,31 +587,6 @@ namespace Duel6 {
             const std::size_t selected = focused ? static_cast<std::size_t>(focus - focusBase) : 0;
             const std::size_t first = selected > 7 ? selected - 7 : 0;
             return {first, std::min<std::size_t>(8, rosterCount - first)};
-        }
-
-        struct ResultScrollBounds {
-            std::size_t vertical = 0;
-            std::size_t horizontal = 0;
-            std::size_t visibleRows = 1;
-            std::size_t widest = 0;
-        };
-
-        ResultScrollBounds resultScrollBounds(
-                const Network::Replication::CanonicalState &state, bool retained) {
-            const auto lines = resultLines(state);
-            const Int32 top = retained ? 350 : 450;
-            const Int32 bottom = retained ? 135
-                    : state.phase == Network::Replication::Phase::FinalSummary ? 120 : 62;
-            const bool finalSummary = !retained && state.phase == Network::Replication::Phase::FinalSummary;
-            const Int32 bodyTop = finalSummary ? top - 68 : top - 138;
-            const Int32 bodyBottom = bottom + 32;
-            const std::size_t visible = bodyTop < bodyBottom ? 1
-                    : static_cast<std::size_t>((bodyTop - bodyBottom) / 18 + 1);
-            std::size_t widest = 0;
-            for (const auto &line: lines)
-                widest = std::max({widest, utf8Length(line.text), utf8Length(line.columns)});
-            return {lines.size() > visible ? lines.size() - visible : 0,
-                    widest > 94 ? widest - 94 : 0, visible, widest};
         }
 
         bool retainedResult(const Client::NetworkRuntimeSnapshot &snapshot) {
@@ -827,7 +686,7 @@ namespace Duel6 {
         for (auto &player: localPlayers)
             if (player.controlDescription.empty() && player.controls)
                 player.controlDescription = player.controls->getDescription();
-        setupScreen = SetupScreen::Entry; focus = 0; setupScroll = 0; summaryScroll = 0; summaryHorizontal = 0;
+        setupScreen = SetupScreen::Entry; focus = 0; setupScroll = 0; retainedScroll = {};
         finalScroll = {}; finalSession = 0; finalMatch = 0;
         rankingScroll = 0;
         confirmation = Confirmation::None; scoreOverlay = false;
@@ -1385,20 +1244,16 @@ namespace Duel6 {
             if (pointerInside(x, y, 275, cancelY, 300, 32)) { focus = 0; activate(); return; }
         } else if (snap.journey == Client::NetworkJourney::Lobby && snap.canonical) {
             const bool retained = snap.canonical->result.available;
-            const auto resultBounds = resultScrollBounds(*snap.canonical, true);
-            if (retained && pointerInside(x, y, 50, 139, 32, 22)) {
-                summaryHorizontal = std::clamp(summaryHorizontal - 8, 0,
-                                               static_cast<int>(resultBounds.horizontal));
+            if (retained && pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) {
+                const auto plan = retainedResultPlan(*snap.canonical);
+                if (!plan.layout.navigation.height) return;
+                const int topY = CanvasHeight - y - 1;
+                if (plan.layout.horizontalBack.contains(x, topY))
+                    FinalSummaryPresentation::move(retainedScroll, plan.bounds, 0, -8);
+                else if (plan.layout.horizontalForward.contains(x, topY))
+                    FinalSummaryPresentation::move(retainedScroll, plan.bounds, 0, 8);
                 focus = resultFocusIndex(snap, localPlayers.size());
                 return;
-            }
-            if (retained && pointerInside(x, y, 574, 139, 32, 22)) {
-                summaryHorizontal = std::min<int>(static_cast<int>(resultBounds.horizontal), summaryHorizontal + 8);
-                focus = resultFocusIndex(snap, localPlayers.size());
-                return;
-            }
-            if (retained && pointerInside(x, y, 32, 135, 786, 215)) {
-                focus = resultFocusIndex(snap, localPlayers.size()); return;
             }
             if (!retained) {
                 std::vector<Network::Replication::PlayerState> roster = snap.canonical->players;
@@ -1559,23 +1414,27 @@ namespace Duel6 {
             rankingScroll = std::clamp(rankingScroll - event.getAmountY(), 0, static_cast<int>(maximum));
             return;
         }
-        if (snap.journey == Client::NetworkJourney::Lobby
-            && (!snap.canonical || !snap.canonical->result.available
-                || focus != resultFocusIndex(snap, localPlayers.size()))) {
+        if (snap.journey == Client::NetworkJourney::Lobby) {
+            if (retainedResult(snap)) {
+                if (focus == resultFocusIndex(snap, localPlayers.size())) {
+                    moveRetainedResult(*snap.canonical, -event.getAmountY(), event.getAmountX() * 8);
+                    return;
+                }
+                const auto &screen = service.getVideo().getScreen();
+                const auto width = screen.getClientWidth(), height = screen.getClientHeight();
+                const auto scale = canvasScale(width, height);
+                if (scale <= 0) return;
+                const int x = int((event.getX() - (width - Int32(CanvasWidth * scale)) / 2) / scale);
+                const int y = int((event.getY() - (height - Int32(CanvasHeight * scale)) / 2) / scale);
+                // A read-only result panel must not move current membership or focus.
+                if (pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) return;
+            }
             const auto maximum = snap.canonical && snap.canonical->result.available
                     ? std::max(snap.canonical->players.size(), snap.canonical->participants.size()) - 1
                     : snap.canonical ? lobbyMaximumScroll(*snap.canonical) : 0;
             setupScroll = std::clamp(setupScroll - event.getAmountY(), 0, static_cast<int>(maximum));
             focus = static_cast<int>(localPlayers.size()) * 2;
-            return;
         }
-        if (snap.journey != Client::NetworkJourney::Summary
-            && !(snap.journey == Client::NetworkJourney::Lobby && snap.canonical && snap.canonical->result.available)) return;
-        const bool retained = retainedResult(snap);
-        const auto bounds = snap.canonical ? resultScrollBounds(*snap.canonical, retained) : ResultScrollBounds{};
-        summaryScroll = std::clamp(summaryScroll - event.getAmountY(), 0, static_cast<int>(bounds.vertical));
-        summaryHorizontal = std::clamp(summaryHorizontal + event.getAmountX() * 8,
-                                       0, static_cast<int>(bounds.horizontal));
     }
 
     void NetworkMenu::moveFocus(int direction) {
@@ -1624,9 +1483,15 @@ namespace Duel6 {
         } else focus = (focus + direction + count) % count;
         if (snap.journey == Client::NetworkJourney::Inactive && boundSelection())
             while (focus < 2) focus = (focus + direction + count) % count;
-        if (snap.host && snap.journey == Client::NetworkJourney::Lobby
-            && (snap.directoryAvailable || snap.directoryRegistering)
-            && focus == publicationFocusIndex(snap, localPlayers.size())) focus = (focus + direction + count) % count;
+        if (confirmation == Confirmation::None && snap.journey == Client::NetworkJourney::Lobby) {
+            const auto skip = [&](int index) {
+                return ((snap.directoryAvailable || snap.directoryRegistering)
+                        && index == publicationFocusIndex(snap, localPlayers.size()))
+                    || (retainedResult(snap) && index == resultFocusIndex(snap, localPlayers.size())
+                        && !retainedResultPlan(*snap.canonical).layout.navigation.height);
+            };
+            while (skip(focus)) focus = (focus + direction + count) % count;
+        }
         if (confirmation == Confirmation::None && snap.journey == Client::NetworkJourney::Lobby
             && snap.host && snap.canonical && snap.canonical->settings.mode != "Team deathmatch") {
             const int teamFocus = static_cast<int>(localPlayers.size()) * 2 + 2;
@@ -2118,10 +1983,8 @@ namespace Duel6 {
                 moveFinalSummary(snap, event.getCode() == SDLK_PAGEDOWN ? 8 : -8, 0);
                 return;
             }
-            const bool retained = retainedResult(snap);
-            const auto bounds = snap.canonical ? resultScrollBounds(*snap.canonical, retained) : ResultScrollBounds{};
-            summaryScroll = std::clamp(summaryScroll + (event.getCode() == SDLK_PAGEDOWN ? 8 : -8),
-                                       0, static_cast<int>(bounds.vertical));
+            FinalSummaryPresentation::pageLobbyTable(retainedScroll, retainedResultPlan(*snap.canonical),
+                                                     event.getCode() == SDLK_PAGEDOWN);
             return;
         }
         if (snap.journey == Client::NetworkJourney::Match && !tabScoreVisible(scoreOverlay, snap)
@@ -2143,10 +2006,7 @@ namespace Duel6 {
                 moveFinalSummary(snap, 0, event.getCode() == SDLK_RIGHT ? 8 : -8);
                 return;
             }
-            const bool retained = retainedResult(snap);
-            const auto bounds = snap.canonical ? resultScrollBounds(*snap.canonical, retained) : ResultScrollBounds{};
-            summaryHorizontal = std::clamp(summaryHorizontal + (event.getCode() == SDLK_RIGHT ? 8 : -8),
-                                           0, static_cast<int>(bounds.horizontal));
+            moveRetainedResult(*snap.canonical, 0, event.getCode() == SDLK_RIGHT ? 8 : -8);
             return;
         }
         if (snap.journey == Client::NetworkJourney::Inactive && setupScreen == SetupScreen::Browser && focus == 0
@@ -2306,12 +2166,16 @@ namespace Duel6 {
         if (currentSnapshot.canonical && currentSnapshot.canonical->result.available
             && (finalSession != currentSnapshot.canonical->sessionId || finalMatch != currentSnapshot.canonical->matchId)) {
             finalScroll = {};
+            retainedScroll = {};
             finalSession = currentSnapshot.canonical->sessionId;
             finalMatch = currentSnapshot.canonical->matchId;
         }
         if (confirmation == Confirmation::None && currentSnapshot.journey == Client::NetworkJourney::Summary
             && focus == resultFocusIndex(currentSnapshot, localPlayers.size())
             && !finalSummaryPlan(currentSnapshot).layout.navigation.height) focus = 0;
+        if (confirmation == Confirmation::None && retainedResult(currentSnapshot)
+            && focus == resultFocusIndex(currentSnapshot, localPlayers.size())
+            && !retainedResultPlan(*currentSnapshot.canonical).layout.navigation.height) focus = 0;
         clearConfirmedPassword();
         const auto actions = matchFocus(currentSnapshot);
         if (confirmation == Confirmation::None && currentSnapshot.journey == Client::NetworkJourney::Match
@@ -2441,17 +2305,9 @@ namespace Duel6 {
                 moveFinalSummary(currentSnapshot, (uiDown && !controllerDown ? 1 : 0) - (uiUp && !controllerUp ? 1 : 0),
                                  (uiRight && !controllerRight ? 8 : 0) - (uiLeft && !controllerLeft ? 8 : 0));
             } else if (resultFocused && currentSnapshot.canonical) {
-                const bool retained = retainedResult(currentSnapshot);
-                const auto bounds = resultScrollBounds(*currentSnapshot.canonical, retained);
-                if (uiUp && !controllerUp)
-                    summaryScroll = std::clamp(summaryScroll - 1, 0, static_cast<int>(bounds.vertical));
-                if (uiDown && !controllerDown)
-                    summaryScroll = std::min<int>(static_cast<int>(bounds.vertical), summaryScroll + 1);
-                if (uiLeft && !controllerLeft)
-                    summaryHorizontal = std::clamp(summaryHorizontal - 8, 0,
-                                                   static_cast<int>(bounds.horizontal));
-                if (uiRight && !controllerRight)
-                    summaryHorizontal = std::min<int>(static_cast<int>(bounds.horizontal), summaryHorizontal + 8);
+                moveRetainedResult(*currentSnapshot.canonical,
+                        (uiDown && !controllerDown ? 1 : 0) - (uiUp && !controllerUp ? 1 : 0),
+                        (uiRight && !controllerRight ? 8 : 0) - (uiLeft && !controllerLeft ? 8 : 0));
             } else if (rankingFocused && currentSnapshot.canonical) {
                 const auto maximum = rankingMaximumScroll(*currentSnapshot.canonical, service.getVideo().getScreen().getClientWidth(),
                         service.getVideo().getScreen().getClientHeight(), true,
@@ -2505,9 +2361,6 @@ namespace Duel6 {
             if (stable && lastStableJourney != currentSnapshot.journey) {
                 if (currentSnapshot.journey == Client::NetworkJourney::Lobby) setupScroll = 0;
                 if (currentSnapshot.journey == Client::NetworkJourney::Match) rankingScroll = 0;
-                if (currentSnapshot.journey == Client::NetworkJourney::Summary) {
-                    summaryScroll = 0; summaryHorizontal = 0;
-                }
             }
             if (stable) lastStableJourney = currentSnapshot.journey;
             lastJourney = currentSnapshot.journey;
@@ -2935,7 +2788,7 @@ namespace Duel6 {
             const bool selected = focus == actions.session();
             drawButton(width - 184, actionY, 168, 34, snap.host ? "End session" : "Leave session", selected, true, true);
         }
-        if (tabScoreVisible(scoreOverlay, snap)) drawResult(state, false);
+        if (tabScoreVisible(scoreOverlay, snap)) drawActiveScore(state);
         if (interactive && confirmation != Confirmation::None) drawConfirmation();
     }
 
@@ -3259,7 +3112,7 @@ namespace Duel6 {
             drawText(42, 116, "Host settings and authoritative roster order are read-only.");
             drawButton(645, 54, 175, 24, "Leave session", focus == readyIndex + 1);
         }
-        if (state.result.available) drawResult(state, true);
+        if (state.result.available) drawRetainedResult(snap);
     }
 
     void NetworkMenu::drawSummary(const Client::NetworkRuntimeSnapshot &snap) const {
@@ -3295,6 +3148,49 @@ namespace Duel6 {
         FinalSummaryPresentation::move(finalScroll, finalSummaryPlan(snap).bounds, rows, columns);
     }
 
+    FinalSummaryPresentation::Plan NetworkMenu::retainedResultPlan(
+            const Network::Replication::CanonicalState &state) const {
+        using namespace FinalSummaryPresentation;
+        auto table = scoreTable();
+        if (const auto result = Network::Replication::retainedResultView(state.result))
+            table = resultScoreTable(*result, true);
+        return composeLobbyTable(table, LobbyTableViewport, retainedScroll);
+    }
+
+    void NetworkMenu::moveRetainedResult(const Network::Replication::CanonicalState &state, int rows, int columns) {
+        if (rows || columns)
+            FinalSummaryPresentation::move(retainedScroll, retainedResultPlan(state).bounds, rows, columns);
+    }
+
+    void NetworkMenu::drawRetainedResult(const Client::NetworkRuntimeSnapshot &snap) const {
+        const auto &state = *snap.canonical;
+        drawPanel(LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight,
+                  "RETAINED RESULT • SESSION ONLY");
+        drawText(50, 308, "State: " + state.result.state);
+        const auto plan = retainedResultPlan(state);
+        const auto &body = plan.layout.body;
+        drawField(42, CanvasHeight - body.y - body.height - 2, 766, body.height + 4);
+        renderer.quadXY(Vector(46, CanvasHeight - plan.layout.rows.y), Vector(758, 1), Color(170));
+        if (plan.bounds.horizontal) {
+            const auto &back = plan.layout.horizontalBack;
+            const auto &forward = plan.layout.horizontalForward;
+            const int y = CanvasHeight - back.y - back.height;
+            drawButton(back.x, y, back.width, back.height, "<", false, plan.scroll.horizontal > 0);
+            drawButton(forward.x, y, forward.width, forward.height, ">", false,
+                       plan.scroll.horizontal < plan.bounds.horizontal);
+            constexpr int trackWidth = 144;
+            const int thumb = std::max(16, trackWidth * body.width / plan.bounds.contentWidth);
+            const int position = (trackWidth - thumb) * plan.scroll.horizontal / plan.bounds.horizontal;
+            renderer.quadXY(Vector(back.x + back.width + 8, y + 5), Vector(trackWidth, 12), Color(170));
+            renderer.quadXY(Vector(back.x + back.width + 8 + position, y + 5), Vector(thumb, 12), Color(222));
+        }
+        FinalSummaryPresentation::renderCommands(renderer, font, plan, CanvasHeight);
+        const auto &nav = plan.layout.navigation;
+        if (nav.height)
+            drawFocusKeyline(nav.x, CanvasHeight - nav.y - nav.height, nav.width, nav.height,
+                             focus == resultFocusIndex(snap, localPlayers.size()));
+    }
+
     void NetworkMenu::drawRetainedContext(
             const Client::NetworkRuntimeSnapshot &snap, Int32 width, Int32 height) const {
         renderer.setViewMatrix(Matrix::IDENTITY);
@@ -3325,69 +3221,21 @@ namespace Duel6 {
         renderer.setViewMatrix(Matrix::IDENTITY);
     }
 
-    void NetworkMenu::drawResult(const Network::Replication::CanonicalState &state, bool retained) const {
-        const Int32 top = retained ? 350 : 450;
-        const Int32 bottom = retained ? 135 : state.phase == Network::Replication::Phase::FinalSummary ? 120 : 62;
-        const bool finalSummary = !retained && state.phase == Network::Replication::Phase::FinalSummary;
-        drawPanel(32, bottom, 786, top - bottom, finalSummary ? "" : retained
-                  ? "RETAINED RESULT • SESSION ONLY" : "AUTHORITATIVE SCORE • SESSION ONLY");
-        if (!finalSummary) {
-            drawText(50, top - 42, "State: " + (state.result.available ? state.result.state : "In progress"));
-            drawText(50, top - 62, "Match outcome: " + outcomeHeading(state.score.winner));
-            if (state.round) drawText(50, top - 80, "Last completed round " + std::to_string(state.completedRounds)
-                                              + ": " + outcomeHeading(state.round->outcome));
-        }
-        auto lines = resultLines(state);
-        const auto bounds = resultScrollBounds(state, retained);
-        const std::size_t appliedHorizontal = std::min<std::size_t>(summaryHorizontal, bounds.horizontal);
-        const std::size_t first = std::min<std::size_t>(summaryScroll, bounds.vertical);
-        // Sticky labels travel with their typed table rows; never infer section
-        // boundaries from display strings, which may also occur in player data.
-        const std::string section = lines.empty() ? "RESULT" : lines[first].section;
-        const std::string columns = lines.empty() ? "" : lines[first].columns;
-        const Int32 stickyBottom = finalSummary ? top - 50 : top - 122;
-        const Int32 stickyHeadingY = finalSummary ? top - 26 : top - 98;
-        const Int32 stickyColumnsY = finalSummary ? top - 44 : top - 116;
-        renderer.quadXY(Vector(42, stickyBottom), Vector(766, 42), Color(170));
-        renderer.quadXY(Vector(42, stickyHeadingY - 2), Vector(766, 18), Color(0, 0, 200));
-        drawText(50, stickyHeadingY, section, Color::WHITE);
-        drawText(50, stickyColumnsY, utf8Slice(columns, std::min(appliedHorizontal, utf8Length(columns)), 94));
-        drawField(42, bottom + 30, 766, stickyBottom - bottom - 30);
-        Int32 y = finalSummary ? top - 68 : top - 138;
-        std::size_t start = first;
-        if (start < lines.size() && lines[start].sectionHeading) ++start;
-        std::size_t shown = 0;
-        for (std::size_t index = start; index < lines.size() && shown < bounds.visibleRows; ++index, ++shown, y -= 18) {
-            if (retained && lines[index].section != section) break;
-            const std::size_t horizontal = std::min<std::size_t>(appliedHorizontal, utf8Length(lines[index].text));
-            drawText(50, y, utf8Slice(lines[index].text, horizontal, 94));
-        }
-        // Active-play Tab is informational: it has no result-scroll handlers.
-        // Keep the existing controls only in the two navigable result contexts.
-        if (retained || finalSummary) {
-            const auto snap = runtime.snapshot();
-            const bool focused = focus == resultFocusIndex(snap, localPlayers.size());
-            drawButton(50, bottom + 4, 32, 22, "<", false);
-            renderer.quadXY(Vector(82, bottom + 4), Vector(492, 22), Color(170));
-            drawButton(574, bottom + 4, 32, 22, ">", false);
-            if (bounds.horizontal != 0) {
-                const Float32 track = 476.0f;
-                const Float32 thumbWidth = std::max(24.0f, track * 94.0f / static_cast<Float32>(bounds.widest));
-                const Float32 position = static_cast<Float32>(appliedHorizontal) /
-                        static_cast<Float32>(bounds.horizontal) * (track - thumbWidth);
-                renderer.quadXY(Vector(90.0f + position, static_cast<Float32>(bottom + 9)),
-                                Vector(thumbWidth, 12.0f), Color(192));
-            }
-            drawFocusKeyline(50, bottom + 4, 556, 22, focused);
-            drawText(620, bottom + 8, "PgUp/PgDn • ←/→");
-        }
-        const std::string position = "Columns " + std::to_string(bounds.widest == 0 ? 0 : appliedHorizontal + 1) + "–"
-                + std::to_string(std::min(bounds.widest, appliedHorizontal + 94)) + "/"
-                + std::to_string(bounds.widest) + " • Rows "
-                + std::to_string(lines.empty() ? 0 : first + 1) + "–"
-                + std::to_string(std::min(lines.size(), first + bounds.visibleRows)) + "/"
-                + std::to_string(lines.size());
-        drawText(330 - static_cast<Int32>(utf8Length(position)) * 4, bottom + 8, position);
+    void NetworkMenu::drawActiveScore(const Network::Replication::CanonicalState &state) const {
+        // Active-play Tab is informational; validated active snapshots never
+        // carry a retained result. Keep its existing empty result presentation.
+        constexpr int Top = 450, Bottom = 62;
+        drawPanel(32, Bottom, 786, Top - Bottom, "AUTHORITATIVE SCORE • SESSION ONLY");
+        drawText(50, Top - 42, "State: In progress");
+        drawText(50, Top - 62, "Match outcome: " + outcomeHeading(state.score.winner));
+        if (state.round) drawText(50, Top - 80, "Last completed round " + std::to_string(state.completedRounds)
+                                          + ": " + outcomeHeading(state.round->outcome));
+        renderer.quadXY(Vector(42, Top - 122), Vector(766, 42), Color(170));
+        renderer.quadXY(Vector(42, Top - 100), Vector(766, 18), Color(0, 0, 200));
+        drawText(50, Top - 98, "RESULT", Color::WHITE);
+        drawField(42, Bottom + 30, 766, Top - 122 - Bottom - 30);
+        const std::string position = "Columns 0–0/0 • Rows 0–0/0";
+        drawText(330 - static_cast<Int32>(utf8Length(position)) * 4, Bottom + 8, position);
     }
 
     void NetworkMenu::drawConfirmation() const {

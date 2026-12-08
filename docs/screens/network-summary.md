@@ -28,7 +28,7 @@ The score table must show player display names and exactly `K`, `A`, `D`, `K/D`,
 
 Cumulative scores retain their completed-round scope. Team score rows must show summed player K, A, D, and PTS, with K/D calculated from the team's total kills and deaths rather than summed player ratios. Preserve authoritative player/team ordering and membership.
 
-The complete authoritative result remains available in [retained `NET-04-R` results](network-lobby.md#representative-layout), not as additional NET-06 content. The match outcome remains the configured final-round outcome, including `No winner` where applicable. The scoreboard does not identify a winner from its ranking. Active-play Tab, live ranking, non-final summaries, and the final-round delay retain their existing contracts.
+The [retained `NET-04-R` scoreboard](network-lobby.md#retained-result) has its own lobby presentation. The authoritative match outcome remains the configured final-round outcome, including `No winner` where applicable. The scoreboard does not identify a winner from its ranking. Active-play Tab, live ranking, non-final summaries, and the final-round delay retain their existing contracts.
 
 ## Navigation and significant variants
 
@@ -58,8 +58,8 @@ The complete authoritative result remains available in [retained `NET-04-R` resu
 
 ## Acceptance
 
-`SUMMARY-VIEW-AC-001`–`SUMMARY-VIEW-AC-005` cover common appearance, result meaning, complete score access, permissions, and persistence. `NET-RES-AC-001` covers complete departed and multiwinner detail in the retained lobby. Network round completion must retain its final delay before this screen; shared local appearance must not expose Return to lobby early. End session retains its existing availability during `NET-05`. Waiting players must not gain result rows before participation.
+`SUMMARY-VIEW-AC-001`–`SUMMARY-VIEW-AC-005` cover common appearance, result meaning, complete score access, permissions, and persistence. `NET-RES-AC-001` covers preservation of authoritative winners and access to departed score rows in the retained lobby. Network round completion must retain its final delay before this screen; shared local appearance must not expose Return to lobby early. End session retains its existing availability during `NET-05`. Waiting players must not gain result rows before participation.
 
-On a fitting completed result, verify the exact score columns and no details or navigation furniture. On a constrained result, verify access to all cumulative rows and full names and values through existing navigation, with feedback only for the overflowing axes. Verify that returning to the lobby preserves its full result detail and readiness reset.
+On a fitting completed result, verify the exact score columns and no details or navigation furniture. On a constrained result, verify access to all cumulative rows and full names and values through existing navigation, with feedback only for the overflowing axes. Verify that returning to the lobby retains its compact scoreboard and clears readiness.
 
 UX owns the coordinated representative coverage, including the [current SS-020 compact final capture](../design/screenshots/README.md#current-ss-020). Earlier visual artifacts do not establish acceptance of the common final-screen appearance.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="940" viewBox="0 0 900 940">
-  <title>NET-04-R — Lobby with retained complete outcomes</title>
-  <desc>Top-left wireframe coordinates. Fixed 850 by 700 logical menu canvas. Current membership and settings remain above a bounded retained-result region. Separate Participants and Players and Controls title strips show their current totals. Result rows retain working scrolling independently of outcome labels and footer actions. Plain host-only help identifies the existing reorder access path; the actual reorder action and pointer target remain focus-dependent. The compact Host readiness toggle leaves room for the named readiness reason before Start match. Values illustrate content extremes, not the required capture dataset.</desc>
+  <title>NET-04-R — Lobby with one retained scoreboard</title>
+  <desc>Top-left wireframe coordinates. Fixed 850 by 700 logical menu canvas. Current membership and settings remain above a bounded retained-result region with a fixed title and state and one cumulative score table. The fitting table has no navigation row. Separate Participants and Players and Controls title strips show their current totals. Plain host-only help identifies the existing reorder access path; the actual reorder action and pointer target remain focus-dependent. The compact Host readiness toggle leaves room for the named readiness reason before Start match. Values are schematic, not the required capture dataset.</desc>
   <rect width="900" height="940" fill="white"/>
   <g fill="none" stroke="black" stroke-width="1">
     <rect x="25" y="20" width="850" height="700"/>
@@ -10,17 +10,11 @@
     <rect x="62" y="294" width="176" height="18"/>
     <rect x="242" y="294" width="170" height="18"/>
     <rect x="49" y="360" width="802" height="215"/>
-    <path d="M49 438H851 M49 464H851 M49 537H851"/>
-    <rect x="830" y="464" width="21" height="73"/>
-    <rect x="833" y="480" width="15" height="20"/>
-    <rect x="62" y="546" width="26" height="20"/>
-    <rect x="96" y="550" width="395" height="12"/>
-    <rect x="96" y="550" width="100" height="12"/>
-    <rect x="500" y="546" width="26" height="20"/>
+    <path d="M49 393H851 M62 439H838 M62 506H838"/>
+    <rect x="62" y="419" width="776" height="142"/>
     <rect x="65" y="642" width="88" height="24"/>
     <rect x="433" y="642" width="210" height="24"/>
     <rect x="695" y="642" width="150" height="24"/>
-    <rect x="47" y="436" width="806" height="141" stroke-width="2"/>
     <path d="M25 740H875" stroke-dasharray="5 5"/>
   </g>
   <g font-family="sans-serif" font-size="14" fill="black">
@@ -58,23 +52,29 @@
       <text x="587" y="323">ANNOTATION: squares show toggle states.</text>
       <text x="587" y="337">ANNOTATION: UX-NET-04-006/019–031.</text>
     </g>
-    <text x="62" y="384">RETAINED RESULT • Session only • Completed</text>
-    <text x="62" y="408">Match outcome: 14 winners • See outcome rows</text>
-    <text x="62" y="430">Last completed round: 1 • 14 winners • See outcome rows</text>
-    <text x="62" y="456">Outcome scope     Complete display name / player identity / departure</text>
-    <text x="62" y="486">Match                    Winner name [scroll horizontally for full value] / P2 / Departed</text>
-    <text x="62" y="509">Match                    Next winner name / P3 / Connected</text>
-    <text x="62" y="532">Round 1                 Winner name / P2 / Departed</text>
-    <text x="69" y="561">&lt;</text><text x="507" y="561">&gt;</text>
-    <text x="542" y="562">Rows 1–3 / total • Columns 1–n / total</text>
+    <text x="62" y="384">RETAINED RESULT • SESSION ONLY</text>
+    <text x="62" y="410">State: Completed</text>
+    <text x="72" y="456">Alpha</text>
+    <text x="88" y="474">Ada</text>
+    <text x="88" y="492">Ben • Departed</text>
+    <text x="72" y="524">Bravo</text>
+    <text x="88" y="542">Cora</text>
+    <g text-anchor="end">
+      <text y="433"><tspan x="546">K</tspan><tspan x="606">A</tspan><tspan x="666">D</tspan><tspan x="740">K/D</tspan><tspan x="818">PTS</tspan></text>
+      <text y="456"><tspan x="546">3</tspan><tspan x="606">1</tspan><tspan x="666">2</tspan><tspan x="740">1.50</tspan><tspan x="818">3</tspan></text>
+      <text y="474"><tspan x="546">3</tspan><tspan x="606">0</tspan><tspan x="666">0</tspan><tspan x="740">3.00</tspan><tspan x="818">4</tspan></text>
+      <text y="492"><tspan x="546">0</tspan><tspan x="606">1</tspan><tspan x="666">2</tspan><tspan x="740">0.00</tspan><tspan x="818">−1</tspan></text>
+      <text y="524"><tspan x="546">2</tspan><tspan x="606">0</tspan><tspan x="666">3</tspan><tspan x="740">0.66</tspan><tspan x="818">2</tspan></text>
+      <text y="542"><tspan x="546">2</tspan><tspan x="606">0</tspan><tspan x="666">3</tspan><tspan x="740">0.66</tspan><tspan x="818">2</tspan></text>
+    </g>
     <text x="109" y="659" text-anchor="middle">Not ready</text><text x="165" y="659">Waiting for Host to be ready.</text>
     <text x="538" y="659" text-anchor="middle">Start match</text><text x="770" y="659" text-anchor="middle">End session</text>
     <text x="25" y="766">ANNOTATIONS — not interface copy; structure only, not production appearance</text>
-    <text x="25" y="794">Reading order: session → current membership/settings → retained outcomes → status → actions.</text>
-    <text x="25" y="820">Keep current membership separate from historical winners. Use retained identities after removal.</text>
-    <text x="25" y="846">Keep headings/footer fixed. Scroll all outcome winners, then settings, rounds and cumulative results.</text>
-    <text x="25" y="872">Preserve full 64 UTF-8-byte names and IDs. Clip only the viewport; do not split UTF-8 characters.</text>
+    <text x="25" y="794">Reading order: session → current membership/settings → retained scoreboard → status → actions.</text>
+    <text x="25" y="820">One cumulative table. Team rows stay next to nested players; non-Team results have player rows only.</text>
+    <text x="25" y="846">Keep state, headings and actions visible. Show existing score navigation only when content overflows.</text>
+    <text x="25" y="872">Preserve full 64 UTF-8-byte names and score values. Keep departure text separate from current membership.</text>
     <text x="25" y="898">Host reorder help is not clickable. Only baseline focus reveals the Reorder action and current person.</text>
-    <text x="25" y="924">UX-NET-04-008/014–018; retain existing result navigation. Diagram values are not capture requirements.</text>
+    <text x="25" y="924">UX-NET-04-008/010–018. An interruption before any completed round has no score rows.</text>
   </g>
 </svg>

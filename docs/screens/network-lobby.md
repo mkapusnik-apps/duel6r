@@ -31,10 +31,6 @@ A complete validated production admission must contain an exact final confirmati
 
 PR #83 review corrections supersede the earlier visual acceptance for this screen; replacement evidence is pending. Preserve both Team preferences under `NET-SET-001`–`NET-SET-003`, but expose no Team-control interaction targets in non-Team modes.
 
-The retained-result variant [NET-04-R](../design/wireframes/NET-04/NET-04-R.svg) reserves approximately 215 logical pixels below current membership/settings for historical results. Keep membership separate from departed historical identities. Use bounded outcome headings with a winner count and `See outcome rows` when names do not fit. Before existing results, provide outcome rows for every available match and round outcome, with complete display names, player identities, scope, and `Departed` labels independent of current membership. Horizontal and vertical scrolling must expose all text, including 64 UTF-8-byte names, without splitting UTF-8 characters. Keep headings, position indicators, and footer actions visible. See `NET-RES-001`–`NET-RES-002` and screenshot entry `SS-025`.
-
-Retained cumulative and per-round score tables use the same [score columns, formatting, and Team totals as NET-06](network-summary.md#score-columns), in their respective completed-match and per-round scopes. Keep the existing supporting detail: match settings and seed; round results and roster order; player identity, owner, rank, team, departure state, rounds played, shots, hits, wins, penalties, survival time, damage, and assisted damage; and cumulative team rank. Keep each field associated with its subject and scope, and keep complete names and identities accessible for duplicate or long names. Per-round detail must not invent a rank. Preserve complete values, fixed outcome labels, current membership/settings, existing result navigation, and lobby geometry.
-
 - Use the scaled retro canvas with session endpoint, `Host` or `Guest`, and exact participant/player totals as specified by the presentation authority.
 - Show participant Role, Connection, Readiness, and owned-player count in separate columns, such as `Guest | Reconnecting | Ready | 2`; do not combine these states into one ambiguous label.
 - Show each admitted player as one existing slot in authoritative roster order.
@@ -64,6 +60,14 @@ Retained cumulative and per-round score tables use the same [score columns, form
 - Present a retained result in a bounded result region below the session header and above the footer.
 - Let retained-result rows scroll without moving the result labels or footer actions.
 
+### Retained result
+
+In [NET-04-R](../design/wireframes/NET-04/NET-04-R.svg), show `Session only`, the result state (`Completed` or `Interrupted`), and one cumulative scoreboard separate from current membership and settings. Use the same [score columns, formatting, authoritative order, and Team totals as NET-06](network-summary.md#score-columns). Scores include only completed rounds in which each player participated. If an interruption occurs before any completed round, show the state and no score rows; never-spawned waiting players do not receive score rows.
+
+Keep each scored player row distinct, even if names match. Mark a departed player's scored row `Departed`. Keep complete names and values accessible at both ends of each overflowing axis, including 64 UTF-8-byte names without splitting characters. Use existing result navigation on overflowing axes; keep headings, state, and lobby actions visible. Do not show result navigation or position feedback for a fitting axis.
+
+Do not display match or last completed-round outcome, winner identities as outcomes, a round breakdown, historical match settings or seed, or supplemental player or team details. Do not add a winner cue or a detail view. This limits the lobby display only; [authoritative result data and its lifetime](../network-play-first-release.md#session-only-result-lifecycle) are unchanged. See `NET-RES-001`–`NET-RES-002`, `NET-RES-AC-001`, `NET-AC-018`, and screenshot entry `SS-025`.
+
 ## Navigation and significant variants
 
 - A participant edits only its own persons and controls; the host edits match settings and roster order.
@@ -83,14 +87,9 @@ Retained cumulative and per-round score tables use the same [score columns, form
 - Guest Leave opens `Leave session? Your players will be removed and you will return to Network.` Confirm removes the guest and enters guest `NET-01`; Cancel returns to the lobby.
 - Host End session opens `End session for everyone?` Confirm sends host to `NET-01` and guests to host-ended `NET-09`; Cancel returns to the lobby.
 - Admission remains available during active rounds and non-final delays, and closes at final outcome under NET-ADM-001 through NET-ADM-016; no new lobby join-in-progress control is added.
-- Completed and interrupted result rows remain labeled `Session only`; departed rows show `Departed`; starting a new match clears the retained result and session end discards it.
+- Starting a new match clears the retained result and session end discards it.
 - A completed result appears first in `NET-06` and remains available in this following lobby.
 - A removal batch leaving one roster player continues in the match under solo rules and must not return here with an interrupted result. Separately approved interruptions retain their existing direct-lobby result mapping.
-- An interrupted result must preserve the last completed-round number and outcome when one exists.
-- A retained result must show result state, match outcome, last completed-round outcome, and cumulative ranking as separate labeled values.
-- A retained completed match outcome must equal the configured final-round outcome.
-- A retained interrupted match outcome must be `No winner`.
-- A cumulative ranking leader must not receive a champion label or treatment.
 - Invalid authoritative settings must show `Match settings are invalid. Correct the settings and try again.`
 - Invalid authoritative settings must clear all readiness values.
 - Invalid authoritative settings must keep the lobby editable for a later Start match request.
@@ -101,8 +100,7 @@ Retained cumulative and per-round score tables use the same [score columns, form
 
 ## Truthful copy, disabled reasons, and input
 
-- Required separate labels include participant role, ownership, `Connected` or `Reconnecting`, readiness, and `Session only` where score history is visible.
-- Retained result labels must identify result state, match outcome, last completed-round outcome, and cumulative ranking.
+- Required separate labels include participant role, ownership, `Connected` or `Reconnecting`, and readiness.
 - Validation copy must not disclose a peer-supplied name, release value, capability, path, hash, count, credential, address, threshold, payload, or raw filesystem value.
 - Example Start reason: `Waiting for Guest 2 to be ready.` Example Ready reason: `Assign a control to Cora`.
 - Focus order follows participant-owned controls, Ready, host-owned settings where applicable, Start match, and Leave/End session. Read-only controls are skipped.

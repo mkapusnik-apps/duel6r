@@ -39,6 +39,7 @@ namespace Duel6::FinalSummaryPresentation {
         std::vector<Column> columns;
         std::vector<Row> rows;
     };
+    Table scoreTable();
     struct Model {
         Scope scope = Scope::Local;
         std::uint32_t completedRounds = 0;
@@ -97,6 +98,12 @@ namespace Duel6::FinalSummaryPresentation {
     // Font has a fixed half-height glyph advance. UTF-8 clipping in this module
     // uses code-point boundaries and exactly matches Font::getTextWidth.
     Plan compose(const Model &model, int clientWidth, int clientHeight, Scroll requested = {});
+    // Same table in top-left logical menu coordinates, without final-screen chrome.
+    Plan composeLobbyTable(const Table &table, Rect viewport, Scroll requested);
+    // Page within the rendered row viewport, including the space used by team separators.
+    void pageLobbyTable(Scroll &scroll, const Plan &plan, bool forward);
+    // Draw only the commands, under the caller's existing menu transform.
+    void renderCommands(Renderer &renderer, const Font &font, const Plan &plan, int canvasHeight);
     // Caller renders the full retained arena first (without an extra curtain,
     // ranking, final counter or outcome messages), then uses client orthographic
     // projection. No buffers are cleared. The plan owns ALL final-screen chrome.

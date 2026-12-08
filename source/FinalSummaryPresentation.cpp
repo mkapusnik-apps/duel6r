@@ -1,6 +1,7 @@
 #include "FinalSummaryPresentation.h"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 #include "Font.h"
 #include "renderer/Renderer.h"
@@ -9,6 +10,7 @@
 namespace Duel6::FinalSummaryPresentation {
     namespace {
         constexpr int Glyph = 8, Pitch = 18, ScoreHeight = 32, NavigationHeight = 36;
+        constexpr int LobbyTextHeight = 16, LobbyNavigationHeight = 28;
         const Color White(255), Black(0), Header(0, 0, 255);
 
         std::vector<std::size_t> boundaries(const std::string &text) {
@@ -58,7 +60,13 @@ namespace Duel6::FinalSummaryPresentation {
             return a;
         }
 
-        int scoreColumnWidth(const std::string &heading) {
+        int scoreColumnWidth(const std::string &heading, bool lobby) {
+            if (lobby) {
+                if (heading == "K" || heading == "A" || heading == "D") return 56;
+                if (heading == "K/D") return 72;
+                if (heading == "PTS") return 80;
+                return 0;
+            }
             if (heading == "K" || heading == "A" || heading == "D") return 64;
             if (heading == "K/D") return 96;
             if (heading == "PTS") return 80;
@@ -77,24 +85,30 @@ namespace Duel6::FinalSummaryPresentation {
             int height = ScoreHeight, width = 0;
         };
 
-        MeasuredTable measure(const Table &table) {
+        MeasuredTable measure(const Table &table, int minimumWidth = 0, bool lobby = false) {
+            const int height = lobby ? LobbyTextHeight : ScoreHeight;
             MeasuredTable measured;
+            measured.height = lobby ? Pitch : ScoreHeight;
             for (std::size_t i = 0; i < table.columns.size(); ++i) {
                 const auto &column = table.columns[i];
-                measured.widths.push_back(std::max(column.numeric ? scoreColumnWidth(column.heading) : 0,
-                        textWidth(column.heading, ScoreHeight) + (i == 0 ? 48 : 16)));
+                measured.widths.push_back(std::max(column.numeric ? scoreColumnWidth(column.heading, lobby) : 0,
+                        textWidth(column.heading, height) + (i == 0 ? 48 : 16)));
             }
             for (const auto &row: table.rows) {
                 if (row.teamSeparatorBefore) measured.height += 8;
                 measured.rowTops.push_back(measured.height);
-                measured.height += ScoreHeight;
+                measured.height += lobby ? Pitch : ScoreHeight;
                 for (std::size_t i = 0; i < row.cells.size() && i < measured.widths.size(); ++i) {
                     measured.widths[i] = std::max(measured.widths[i],
-                            textWidth(row.cells[i], ScoreHeight) + (i == 0 ? 48 : 16));
+                            textWidth(row.cells[i], height) + (i == 0 ? 48 : 16));
                 }
             }
             for (int width: measured.widths) measured.width += width;
-            measured.width = std::max(measured.width, textWidth("---SCORE---", ScoreHeight));
+            if (lobby && !measured.widths.empty() && measured.width < minimumWidth) {
+                measured.widths.front() += minimumWidth - measured.width;
+                measured.width = minimumWidth;
+            }
+            if (!lobby) measured.width = std::max(measured.width, textWidth("---SCORE---", ScoreHeight));
             return measured;
         }
 
@@ -126,6 +140,109 @@ namespace Duel6::FinalSummaryPresentation {
         int clampedOffset(std::int64_t value, int maximum) {
             return static_cast<int>(std::clamp<std::int64_t>(value, 0, maximum));
         }
+
+        void layoutTable(Plan &plan, const Table &table, const MeasuredTable &measured,
+                         int viewportHeight, Scroll requested, bool lobby = false) {
+            const int headerHeight = lobby ? Pitch : ScoreHeight;
+            auto &layout = plan.layout;
+            auto &bounds = plan.bounds;
+            bounds.contentHeight = measured.height;
+            bounds.contentWidth = measured.width;
+            bounds.totalRows = table.rows.size();
+            bounds.vertical = std::max(0, measured.height - viewportHeight);
+            bounds.horizontal = std::max(0, measured.width - layout.body.width);
+            std::vector<int> alignments{0, bounds.vertical};
+            for (const int rowTop: measured.rowTops)
+                alignments.push_back(clampedOffset(rowTop - headerHeight, bounds.vertical));
+            std::sort(alignments.begin(), alignments.end());
+            for (const int alignment: alignments)
+                while (bounds.verticalPositions.back() < alignment)
+                    bounds.verticalPositions.push_back(lobby ? alignment
+                            : std::min(alignment, bounds.verticalPositions.back() + Pitch));
+            plan.scroll = {clampedOffset(requested.vertical, bounds.vertical),
+                           clampedOffset(requested.horizontal, bounds.horizontal)};
+            layout.rows = {layout.body.x, layout.body.y + headerHeight, layout.body.width,
+                           std::max(0, viewportHeight - headerHeight)};
+        }
+
+        // Share measurement, row grouping, aligned columns and whole-glyph
+        // clipping. The lobby uses the menu's 16px type and inset list surfaces.
+        std::string drawTable(Plan &plan, const Table &table, const MeasuredTable &measured, bool lobby = false) {
+            const int height = lobby ? LobbyTextHeight : ScoreHeight;
+            const auto &layout = plan.layout;
+            const int tableLeft = layout.rows.x - plan.scroll.horizontal;
+            const Rect headerClip{layout.rows.x, layout.body.y, layout.rows.width, height};
+            int headingX = tableLeft;
+            for (std::size_t c = 0; c < measured.widths.size(); ++c) {
+                const auto &column = table.columns[c];
+                const int standard = !lobby && column.numeric ? scoreColumnWidth(column.heading, false) : 0;
+                const int tx = standard ? headingX + measured.widths[c] - standard + scoreHeadingInset(column.heading)
+                        : column.numeric ? headingX + measured.widths[c] - 8 - textWidth(column.heading, height)
+                        : headingX + 5;
+                clippedText(plan, tx, layout.body.y, column.heading, headerClip, height, lobby ? Black : White);
+                headingX += measured.widths[c];
+            }
+            std::size_t firstVisible = 0, lastVisible = 0;
+            std::optional<Color> teamSurface;
+            const Rect surfaceClip{layout.rows.x, layout.rows.y - 1, layout.rows.width, layout.rows.height + 1};
+            for (std::size_t r = 0; r < table.rows.size(); ++r) {
+                const auto &row = table.rows[r];
+                if (row.teamColor) teamSurface = row.teamColor->withAlpha(178);
+                const int y = layout.body.y + measured.rowTops[r] - plan.scroll.vertical;
+                if (row.teamSeparatorBefore) fill(plan,
+                        intersection({tableLeft, y - 6, measured.width, 2}, layout.rows),
+                        lobby ? Color(170) : Color(255, 255, 255, 178));
+                if (y < layout.rows.y || y + height > layout.rows.y + layout.rows.height) continue;
+                if (!firstVisible) firstVisible = r + 1;
+                lastVisible = r + 1;
+                if (lobby) {
+                    if (row.teamColor)
+                        fill(plan, intersection({tableLeft, y - 1, measured.width, Pitch}, surfaceClip), Color(222));
+                } else {
+                    const Color surface = row.teamColor ? *teamSurface : row.nested && teamSurface
+                            ? teamSurface->scale(0.2f) : Color(0, 0, 255, 178);
+                    fill(plan, intersection({tableLeft, y - 1, measured.width, height}, surfaceClip), surface);
+                }
+                int x = tableLeft;
+                for (std::size_t c = 0; c < measured.widths.size(); ++c) {
+                    if (c < row.cells.size()) {
+                        const bool numeric = table.columns[c].numeric;
+                        const Color color = lobby || row.teamColor ? Black : numeric ? Color::YELLOW : row.identityColor;
+                        if (c > 0) clippedText(plan, x, y, "|", layout.rows, height,
+                                              lobby || row.teamColor ? Black : Color::YELLOW);
+                        const int tx = numeric
+                                ? x + measured.widths[c] - (lobby ? 8 : 0) - textWidth(row.cells[c], height)
+                                : x + (lobby ? row.nested ? 24 : 8 : c == 0 ? row.teamColor ? 0 : 5 : 16);
+                        clippedText(plan, tx, y, row.cells[c], layout.rows, height, color);
+                    }
+                    x += measured.widths[c];
+                }
+            }
+            if (plan.bounds.vertical) {
+                const Rect track{layout.body.x + layout.body.width + 4, layout.rows.y, 8, layout.rows.height};
+                fill(plan, track, lobby ? Color(170) : Color(0, 0, 0, 120));
+                const int viewportHeight = layout.rows.y - layout.body.y + layout.rows.height;
+                const int thumb = std::min(track.height, std::max(16,
+                        track.height * viewportHeight / std::max(1, plan.bounds.contentHeight)));
+                const int y = track.y + static_cast<int>(static_cast<std::int64_t>(track.height - thumb)
+                        * plan.scroll.vertical / plan.bounds.vertical);
+                fill(plan, {track.x + 1, y, 6, thumb}, Color(192));
+            }
+            std::string feedback;
+            if (plan.bounds.vertical) feedback = "Rows " + std::to_string(firstVisible) + "-" + std::to_string(lastVisible)
+                    + "/" + std::to_string(plan.bounds.totalRows);
+            if (plan.bounds.horizontal) {
+                if (!feedback.empty()) feedback += " / ";
+                feedback += "Position " + std::to_string(plan.scroll.horizontal / Glyph + 1) + "-"
+                        + std::to_string(std::min(plan.bounds.contentWidth, plan.scroll.horizontal + layout.rows.width) / Glyph)
+                        + "/" + std::to_string((plan.bounds.contentWidth + Glyph - 1) / Glyph);
+            }
+            return feedback;
+        }
+    }
+
+    Table scoreTable() {
+        return {{{""}, {"K", true}, {"A", true}, {"D", true}, {"K/D", true}, {"PTS", true}}, {}};
     }
 
     bool Rect::contains(int px, int py) const {
@@ -161,9 +278,6 @@ namespace Duel6::FinalSummaryPresentation {
         const auto measured = measure(table);
         const int maximumWidth = std::max(1, G::maximumStatusContentWidth(clientWidth));
         const int viewportWidth = std::min(maximumWidth, measured.width);
-        plan.bounds.contentHeight = measured.height;
-        plan.bounds.contentWidth = measured.width;
-        plan.bounds.totalRows = table.rows.size();
         const int frameHeight = G::BaseHeight - ScoreHeight;
         const int maximumHeight = std::max(1, clearBottom - 16);
         const bool navigation = measured.width > viewportWidth || measured.height + frameHeight > maximumHeight;
@@ -190,25 +304,12 @@ namespace Duel6::FinalSummaryPresentation {
         const int documentViewportHeight = std::max(0, layout.body.height - navHeight);
         if (navigation) layout.navigation = {layout.body.x, layout.body.y + documentViewportHeight,
                                             layout.body.width, 24};
-        plan.bounds.vertical = std::max(0, plan.bounds.contentHeight - documentViewportHeight);
-        plan.bounds.horizontal = std::max(0, plan.bounds.contentWidth - layout.body.width);
-        // Keep 18px steps but include complete-row alignments in both directions.
-        std::vector<int> alignments{0, plan.bounds.vertical};
-        for (const int rowTop: measured.rowTops)
-            alignments.push_back(clampedOffset(rowTop - ScoreHeight, plan.bounds.vertical));
-        std::sort(alignments.begin(), alignments.end());
-        for (const int alignment: alignments)
-            while (plan.bounds.verticalPositions.back() < alignment)
-                plan.bounds.verticalPositions.push_back(std::min(alignment, plan.bounds.verticalPositions.back() + Pitch));
+        layoutTable(plan, table, measured, documentViewportHeight, requested);
         if (network && plan.bounds.horizontal) {
             layout.horizontalBack = {layout.navigation.x, layout.navigation.y, 32, 24};
             layout.horizontalForward = {layout.navigation.x + layout.navigation.width - 32,
                                          layout.navigation.y, 32, 24};
         }
-        plan.scroll = {clampedOffset(requested.vertical, plan.bounds.vertical),
-                        clampedOffset(requested.horizontal, plan.bounds.horizontal)};
-        layout.rows = {layout.body.x, layout.body.y + ScoreHeight, layout.body.width,
-                        std::max(0, documentViewportHeight - ScoreHeight)};
 
         fill(plan, {0, 0, clientWidth, clientHeight}, Color(128, 0, 0, model.curtainAlpha));
         fill(plan, panel, Color(255, 255, 255, 80));
@@ -221,66 +322,9 @@ namespace Duel6::FinalSummaryPresentation {
             text(plan, (clientWidth - textWidth(waiting, WaitingHeight)) / 2, layout.status.y, waiting, WaitingHeight);
         }
 
-        const int tableLeft = layout.rows.x - plan.scroll.horizontal;
-        const Rect headerClip{layout.rows.x, layout.body.y, layout.rows.width, ScoreHeight};
-        int headingX = tableLeft;
-        for (std::size_t c = 0; c < measured.widths.size(); ++c) {
-            const auto &column = table.columns[c];
-            const int standard = column.numeric ? scoreColumnWidth(column.heading) : 0;
-            const int tx = standard ? headingX + measured.widths[c] - standard + scoreHeadingInset(column.heading)
-                    : column.numeric ? headingX + measured.widths[c] - 8 - textWidth(column.heading, ScoreHeight)
-                    : headingX + 5;
-            clippedText(plan, tx, layout.body.y, column.heading, headerClip, ScoreHeight);
-            headingX += measured.widths[c];
-        }
-        std::size_t firstVisible = 0, lastVisible = 0;
-        std::optional<Color> teamSurface;
-        const Rect surfaceClip{layout.rows.x, layout.rows.y - 1, layout.rows.width, layout.rows.height + 1};
-        for (std::size_t r = 0; r < table.rows.size(); ++r) {
-            const auto &row = table.rows[r];
-            if (row.teamColor) teamSurface = row.teamColor->withAlpha(178);
-            const int y = layout.body.y + measured.rowTops[r] - plan.scroll.vertical;
-            if (row.teamSeparatorBefore) fill(plan,
-                    intersection({tableLeft, y - 6, measured.width, 2}, layout.rows), Color(255, 255, 255, 178));
-            if (y < layout.rows.y || y + ScoreHeight > layout.rows.y + layout.rows.height) continue;
-            if (!firstVisible) firstVisible = r + 1;
-            lastVisible = r + 1;
-            const Color surface = row.teamColor ? *teamSurface : row.nested && teamSurface
-                    ? teamSurface->scale(0.2f) : Color(0, 0, 255, 178);
-            fill(plan, intersection({tableLeft, y - 1, measured.width, ScoreHeight}, surfaceClip), surface);
-            int x = tableLeft;
-            for (std::size_t c = 0; c < measured.widths.size(); ++c) {
-                if (c < row.cells.size()) {
-                    const bool numeric = table.columns[c].numeric;
-                    const Color color = row.teamColor ? Black : numeric ? Color::YELLOW : row.identityColor;
-                    if (c > 0) clippedText(plan, x, y, "|", layout.rows, ScoreHeight, row.teamColor ? Black : Color::YELLOW);
-                    const int tx = numeric ? x + measured.widths[c] - textWidth(row.cells[c], ScoreHeight)
-                            : x + (c == 0 ? row.teamColor ? 0 : 5 : 16);
-                    clippedText(plan, tx, y, row.cells[c], layout.rows, ScoreHeight, color);
-                }
-                x += measured.widths[c];
-            }
-        }
-        if (plan.bounds.vertical) {
-            const Rect track{layout.body.x + layout.body.width + 4, layout.rows.y, 8, layout.rows.height};
-            fill(plan, track, Color(0, 0, 0, 120));
-            const int thumb = std::min(track.height, std::max(16,
-                    track.height * documentViewportHeight / std::max(1, plan.bounds.contentHeight)));
-            const int y = track.y + static_cast<int>(static_cast<std::int64_t>(track.height - thumb)
-                    * plan.scroll.vertical / plan.bounds.vertical);
-            fill(plan, {track.x + 1, y, 6, thumb}, Color(192));
-        }
+        const auto feedback = drawTable(plan, table, measured);
         if (navigation) {
             const auto &nav = layout.navigation;
-            std::string feedback;
-            if (plan.bounds.vertical) feedback = "Rows " + std::to_string(firstVisible) + "-" + std::to_string(lastVisible)
-                    + "/" + std::to_string(plan.bounds.totalRows);
-            if (plan.bounds.horizontal) {
-                if (!feedback.empty()) feedback += " / ";
-                feedback += "Position " + std::to_string(plan.scroll.horizontal / Glyph + 1) + "-"
-                        + std::to_string(std::min(plan.bounds.contentWidth, plan.scroll.horizontal + layout.rows.width) / Glyph)
-                        + "/" + std::to_string((plan.bounds.contentWidth + Glyph - 1) / Glyph);
-            }
             // Local feedback is read-only: no new clickable controls or bindings.
             if (network && plan.bounds.horizontal) {
                 button(plan, layout.horizontalBack, "<", plan.scroll.horizontal > 0, false, false);
@@ -314,15 +358,47 @@ namespace Duel6::FinalSummaryPresentation {
         return plan;
     }
 
-    void render(Renderer &renderer, const Font &font, const Plan &plan) {
-        const auto view = renderer.getViewMatrix(), model = renderer.getModelMatrix();
-        renderer.setViewMatrix(Matrix::IDENTITY);
-        renderer.setModelMatrix(Matrix::IDENTITY);
-        renderer.enableDepthTest(false);
-        renderer.enableDepthWrite(false);
+    Plan composeLobbyTable(const Table &table, Rect viewport, Scroll requested) {
+        Plan plan;
+        auto &layout = plan.layout;
+        const auto measured = measure(table, viewport.width, true);
+        layout.body = viewport;
+        if (measured.width > viewport.width || measured.height > viewport.height) {
+            layout.body.height -= LobbyNavigationHeight;
+            layout.navigation = {viewport.x, viewport.y + viewport.height - 22, viewport.width, 22};
+        }
+        layoutTable(plan, table, measured, layout.body.height, requested, true);
+        auto feedback = drawTable(plan, table, measured, true);
+        const auto &nav = layout.navigation;
+        if (plan.bounds.vertical) feedback += " • PgUp/PgDn";
+        if (plan.bounds.horizontal) {
+            layout.horizontalBack = {nav.x, nav.y, 32, nav.height};
+            layout.horizontalForward = {nav.x + nav.width - 32, nav.y, 32, nav.height};
+            feedback += " • ←/→";
+        }
+        const int feedbackInset = plan.bounds.horizontal ? 192 : 0;
+        const Rect feedbackBounds{nav.x + feedbackInset, nav.y,
+                nav.width - feedbackInset - (plan.bounds.horizontal ? 40 : 0), nav.height};
+        clippedText(plan, feedbackBounds.x + (feedbackBounds.width - textWidth(feedback)) / 2,
+                    nav.y + 3, feedback, feedbackBounds, LobbyTextHeight, Black);
+        return plan;
+    }
+
+    void pageLobbyTable(Scroll &scroll, const Plan &plan, bool forward) {
+        const auto &positions = plan.bounds.verticalPositions;
+        const int offset = plan.scroll.vertical;
+        // Keep enough overlap that a whole glyph row cannot be clipped on both
+        // pages. Round toward the current page so separators cannot eat that overlap.
+        const int span = std::max(0, plan.layout.rows.height - LobbyTextHeight + 1);
+        scroll.vertical = forward
+                ? *std::prev(std::upper_bound(positions.begin(), positions.end(), offset + span))
+                : *std::lower_bound(positions.begin(), positions.end(), offset - span);
+    }
+
+    void renderCommands(Renderer &renderer, const Font &font, const Plan &plan, int canvasHeight) {
         for (const auto &command: plan.commands) {
             const auto &rect = command.bounds;
-            const Vector bottomLeft(rect.x, plan.layout.height - rect.y - rect.height);
+            const Vector bottomLeft(rect.x, canvasHeight - rect.y - rect.height);
             if (command.kind == Command::Kind::Text)
                 font.print(bottomLeft.x, bottomLeft.y, 0, command.color, command.text, static_cast<float>(command.size));
             else {
@@ -333,6 +409,15 @@ namespace Duel6::FinalSummaryPresentation {
             }
         }
         renderer.setBlendFunc(BlendFunc::None);
+    }
+
+    void render(Renderer &renderer, const Font &font, const Plan &plan) {
+        const auto view = renderer.getViewMatrix(), model = renderer.getModelMatrix();
+        renderer.setViewMatrix(Matrix::IDENTITY);
+        renderer.setModelMatrix(Matrix::IDENTITY);
+        renderer.enableDepthTest(false);
+        renderer.enableDepthWrite(false);
+        renderCommands(renderer, font, plan, plan.layout.height);
         renderer.enableDepthWrite(true);
         renderer.setModelMatrix(model);
         renderer.setViewMatrix(view);

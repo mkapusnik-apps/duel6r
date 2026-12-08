@@ -8,7 +8,7 @@ The [functional contract](../overlay-game-over.md#common-final-screen-contract),
 
 - This screen presents only completed results. Follow UX-FINAL-012 for static copy.
 - The match outcome equals the configured final-round outcome.
-- Outcome identities, settings, per-round results, and supplemental cumulative details remain in the [retained lobby result](../network-lobby.md#representative-layout), not in this panel.
+- The lobby's [retained scoreboard](../network-lobby.md#retained-result) has its own presentation; no state or departure text is added to this panel.
 - The cumulative ranking leader does not receive a champion label or treatment.
 - Final-summary departure never reevaluates the completed outcome; the retained lobby result uses `Departed`.
 - Guest Leave, full-deadline reconnect, and intentional host End session variants and confirmations remain in the specification.
