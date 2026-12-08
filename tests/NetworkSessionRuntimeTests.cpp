@@ -8040,6 +8040,12 @@ namespace {
             return snapshot.journey == Journey::Lobby && snapshot.canonical
                    && snapshot.canonical->participants.size() == count;
         };
+        const auto hasReadiness = [](const auto &snapshot, auto participantId, bool ready) {
+            return snapshot.canonical && std::any_of(snapshot.canonical->participants.begin(),
+                    snapshot.canonical->participants.end(), [&](const auto &participant) {
+                        return participant.participantId == participantId && participant.ready == ready;
+                    });
+        };
 
 #if defined(__linux__) && defined(D6R_DEDICATED_SERVICE)
         std::atomic<bool> stop{false};
@@ -8088,18 +8094,24 @@ namespace {
         D6R_REQUIRE(pump(10s, [&] { return lobbyCount(host.snapshot(), 2) && lobbyCount(guest.snapshot(), 2); }));
         const auto guestId = guest.snapshot().localParticipantId;
         for (const auto *peer: {&host, &guest}) {
-            D6R_REQUIRE(participantReady(peer->snapshot(), hostId));
-            D6R_REQUIRE(!participantReady(peer->snapshot(), guestId));
+            const auto snapshot = peer->snapshot();
+            D6R_REQUIRE(hasReadiness(snapshot, hostId, true));
+            D6R_REQUIRE(hasReadiness(snapshot, guestId, false));
         }
 
-        const auto twoReady = [&] {
-            host.setReady(true);
-            guest.setReady(true);
+        const auto waitForTwoReady = [&] {
             D6R_REQUIRE(pump(5s, [&] {
-                return everyParticipantReady(host.snapshot(), true) && everyParticipantReady(guest.snapshot(), true);
+                for (const auto *peer: {&host, &guest}) {
+                    const auto snapshot = peer->snapshot();
+                    if (!lobbyCount(snapshot, 2) || !hasReadiness(snapshot, hostId, true)
+                        || !hasReadiness(snapshot, guestId, true)) return false;
+                }
+                return true;
             }));
         };
-        twoReady();
+        // The host's vote is already confirmed; no duplicate may arrive after admission.
+        guest.setReady(true);
+        waitForTwoReady();
         std::uint64_t priorMatch = 0;
         if (followingLobby) {
             host.startMatch();
@@ -8116,7 +8128,9 @@ namespace {
                 }
                 return true;
             }));
-            twoReady();
+            host.setReady(true);
+            guest.setReady(true);
+            waitForTwoReady();
         }
 
         D6R_REQUIRE(newcomer.join(endpoint, root.string(), {player("Newcomer")}));
@@ -8128,8 +8142,8 @@ namespace {
         D6R_REQUIRE(newcomerId && newcomerId != hostId && newcomerId != guestId);
         for (const auto *peer: {&host, &guest, &newcomer}) {
             const auto snapshot = peer->snapshot();
-            D6R_REQUIRE(participantReady(snapshot, hostId) && participantReady(snapshot, guestId));
-            D6R_REQUIRE(!participantReady(snapshot, newcomerId));
+            D6R_REQUIRE(hasReadiness(snapshot, hostId, true) && hasReadiness(snapshot, guestId, true));
+            D6R_REQUIRE(hasReadiness(snapshot, newcomerId, false));
         }
         const auto lobby = host.snapshot();
         const auto &participants = lobby.canonical->participants;
