@@ -4,7 +4,7 @@
 
 Hosted Start accepts 1–15 connected participants and roster players under existing validity/readiness checks, without solo confirmation. NET-ADM-001–016 and NET-SOLO-001–006 own ongoing admission, eligible spawn and solo play in both hosting variants after dedicated controller commitment. Gameplay admission enters current NET-05, immediately participating or waiting for the next eligible round. Final outcome closes admission; lobby Return reopens it. Never-spawned waiting players retain admitted ownership into this lobby without match-participation result rows. Dedicated controller End/Leave/expiry retains its session-ending precedence and participants never acquire service-process ownership.
 
-Admission closes and reopens under [NET-ADM-001 through NET-ADM-005](../network-play-first-release.md), not at host Start. New admission while gameplay runs enters `NET-05` directly. Lobby readiness behavior is unchanged. The player-host must be able to read publication availability and retry failed publication under NET-DIR-015 without ending the session. Functional acceptance uses NET-AC-007 and NET-DIR-AC-004.
+Admission closes and reopens under [NET-ADM-001 through NET-ADM-005](../network-play-first-release.md), not at host Start. New admission while gameplay runs enters `NET-05` directly. The player-host must be able to read publication availability and retry failed publication under NET-DIR-015 without ending the session. Functional acceptance uses NET-AC-006, NET-AC-007, and NET-DIR-AC-004.
 
 ### Public pilot functional contract
 
@@ -77,7 +77,8 @@ Do not display match or last completed-round outcome, winner identities as outco
 - A person edit, control edit, or host roster-order change must clear every participant's readiness.
 - `NET-04` must not permit an admitted participant to add, remove, or transfer one player slot.
 - A host-alone lobby is valid and may Start with `1 <= connected participants <= players <= 15` when each participant owns at least one valid player and all participants are connected and ready. One player alone is not a disabled reason and needs no extra confirmation.
-- Any configuration, roster, admission, expiry, or intentional-leave mutation clears every participant's readiness and displays the reason.
+- On successful admission, show the authoritative readiness states under [NET-AC-006](../network-play-first-release.md#acceptance-criteria), not a readiness reset. On the Host view, use the existing named Start match reason when an unready participant blocks Start.
+- Any configuration, roster, expiry, or intentional-leave mutation clears every participant's readiness and displays the reason.
 - A disconnected admitted guest row changes Connection to `Reconnecting`, retains its prior readiness text, and blocks Start with `Waiting for <participant> to reconnect`.
 - Reconnect restores prior readiness unless another clearing mutation occurred. Expiry or intentional Leave removes that participant and players and clears every remaining readiness value.
 - Reconnect must restore the same reserved player identities and ownership.

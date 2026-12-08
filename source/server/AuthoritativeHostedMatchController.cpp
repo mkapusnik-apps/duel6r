@@ -111,11 +111,10 @@ namespace Duel6::Server::Authoritative {
             return true;
         }
         if (currentStage != HostedMatchStage::Lobby) return false;
-        if (explicitReadinessRequired) {
-            for (auto &participant: participants) {
-                const auto found = readiness.find(participant.participantId);
-                participant.ready = found != readiness.end() && found->second;
-            }
+        // A roster refresh supplies membership, not new readiness votes.
+        // Keep confirmed votes by identity; new arrivals have no vote yet.
+        for (auto &participant: participants) {
+            participant.ready = participantReady(participant.participantId);
         }
         auto nextReadiness = replicatedReadiness(participants);
         const auto update = replication.updateLobby(
@@ -426,7 +425,6 @@ namespace Duel6::Server::Authoritative {
                 lastReplicatedPhase = activeMatch->phase();
             }
             currentStage = HostedMatchStage::MatchActive;
-            explicitReadinessRequired = false;
         }
         else if (started.code == OutcomeCode::RuntimeFailed) {
             discardSessionResults();
@@ -503,7 +501,6 @@ namespace Duel6::Server::Authoritative {
                 activeMatch.reset();
                 if (interrupted) {
                     clearReadiness();
-                    explicitReadinessRequired = true;
                     currentStage = HostedMatchStage::Lobby;
                 } else currentStage = HostedMatchStage::FinalSummary;
             }
@@ -525,7 +522,6 @@ namespace Duel6::Server::Authoritative {
         if (!lobby) return false;
         (void) replicationConnections.broadcast(*lobby);
         clearReadiness();
-        explicitReadinessRequired = true;
         currentStage = HostedMatchStage::Lobby;
         return true;
     }

@@ -504,11 +504,11 @@ D6R_TEST_CASE("NET-ADM live admission preserves existing readiness and gives no 
     D6R_REQUIRE(host.admitGuest(2, 20, {102}, false));
     D6R_REQUIRE(host.setReady(1, 10, true));
     D6R_REQUIRE(host.setReady(2, 20, true));
-    const auto arrival = host.admitGuest(3, 30, {103}, false, false);
+    const auto arrival = host.admitGuest(3, 30, {103}, false);
     D6R_REQUIRE(arrival);
     D6R_REQUIRE(host.ready(1) && host.ready(2) && !host.ready(3));
-    D6R_REQUIRE(!host.admitGuest(4, 40, {102}, false, false));
-    D6R_REQUIRE(!host.admitGuest(3, 50, {104}, false, false));
+    D6R_REQUIRE(!host.admitGuest(4, 40, {102}, false));
+    D6R_REQUIRE(!host.admitGuest(3, 50, {104}, false));
     D6R_REQUIRE(host.ready(1) && host.ready(2));
 }
 
@@ -666,7 +666,7 @@ D6R_TEST_CASE("guest reconnect retains non-current context and one positive 30 s
     D6R_REQUIRE_EQ(std::string(ReconnectExpiredCopy), std::string(guest.failureCopy()));
 }
 
-D6R_TEST_CASE("admission clears readiness and accepted reconnect requires current full state and rotates authority") {
+D6R_TEST_CASE("newcomer starts unready and accepted reconnect requires current full state and rotates authority") {
     ManualClock time;
     CredentialSource source;
     std::vector<ParticipantId> disconnected;
@@ -805,7 +805,8 @@ D6R_TEST_CASE("failed reconnect delivery restores the original credential and fi
     D6R_REQUIRE(host.reconnectDeliverySucceeded(2, 22));
     D6R_REQUIRE(!host.reconnectDeliverySucceeded(2, 22));
     D6R_REQUIRE(host.admitGuest(3, 30, {3}, true).has_value());
-    D6R_REQUIRE(!host.ready(1) && !host.ready(2) && !host.ready(3));
+    D6R_REQUIRE(host.ready(1) && host.ready(2) && !host.ready(3));
+    D6R_REQUIRE(!host.allConnectedAndReady());
 }
 
 D6R_TEST_CASE("compatibility rejection is terminal to the attempt but preserves the reservation") {
@@ -943,17 +944,29 @@ D6R_TEST_CASE("missing grant still retains complete context but cannot manufactu
     D6R_REQUIRE_EQ(std::string(ReconnectExpiredCopy), std::string(guest.failureCopy()));
 }
 
-D6R_TEST_CASE("admission and explicit clearing mutations clear every lifecycle readiness value") {
+D6R_TEST_CASE("issue-227 lobby admission preserves lifecycle votes and only the newcomer must confirm") {
     ManualClock time;
     CredentialSource source;
-    HostSessionLifecycle host(874, 1, 10, {1}, time.clock(), source.random(), {});
-    D6R_REQUIRE(host.admitGuest(2, 20, {2}, true).has_value());
-    D6R_REQUIRE(!host.ready(2));
-    D6R_REQUIRE(host.admitGuest(3, 30, {3}, true).has_value());
-    D6R_REQUIRE(!host.ready(2));
-    D6R_REQUIRE(!host.ready(3));
-    D6R_REQUIRE(host.clearReadiness());
-    D6R_REQUIRE(!host.ready(2) && !host.ready(3));
+    for (const bool remoteHost: {false, true}) {
+        HostSessionLifecycle host(874, 1, 10, {1}, time.clock(), source.random(), {}, remoteHost);
+        if (remoteHost) D6R_REQUIRE(host.admitGuest(1, 10, {1}, true));
+        D6R_REQUIRE(host.setReady(1, 10, true));
+        D6R_REQUIRE(host.admitGuest(2, 20, {2}, true));
+        D6R_REQUIRE(host.ready(1) && !host.ready(2));
+        D6R_REQUIRE(host.setReady(2, 20, true));
+        D6R_REQUIRE(host.allConnectedAndReady());
+
+        D6R_REQUIRE(host.admitGuest(3, 30, {3}, true));
+        D6R_REQUIRE(host.ready(1) && host.ready(2) && !host.ready(3));
+        D6R_REQUIRE(!host.allConnectedAndReady());
+        D6R_REQUIRE(host.setReady(3, 30, true));
+        D6R_REQUIRE(host.allConnectedAndReady());
+        D6R_REQUIRE(host.setReady(2, 20, false));
+        D6R_REQUIRE(host.admitGuest(4, 40, {4}, true));
+        D6R_REQUIRE(host.ready(1) && !host.ready(2) && host.ready(3) && !host.ready(4));
+        D6R_REQUIRE(host.clearReadiness());
+        D6R_REQUIRE(!host.ready(1) && !host.ready(2) && !host.ready(3) && !host.ready(4));
+    }
 }
 
 D6R_TEST_CASE("successful reserved Leave closes its attempt and removes the reservation once") {

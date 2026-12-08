@@ -321,7 +321,7 @@ namespace Duel6::Network::Lifecycle {
     }
 
     std::optional<ReconnectGrant> HostSessionLifecycle::admitGuest(ParticipantId participantId,
-            ConnectionId connectionId, std::vector<PlayerId> ownedPlayers, bool readyValue, bool lobby) {
+            ConnectionId connectionId, std::vector<PlayerId> ownedPlayers, bool readyValue) {
         if (sessionEnded || operationActive || participantId == 0 || (!remoteHost && participantId == hostParticipantId) || connectionId == 0
             || ownedPlayers.empty() || participants.size() >= MaximumLifecycleParticipants - (remoteHost ? 0 : 1)
             || participants.count(participantId) || nextReservationId == 0
@@ -338,10 +338,6 @@ namespace Duel6::Network::Lifecycle {
         ReconnectGrant grant{sessionId, participantId, reservationId, reservation->credential()};
         grant.hostingKind = remoteHost ? HostingKind::Dedicated : HostingKind::PlayerHosted;
         (void) readyValue;
-        if (lobby) {
-            hostReady = false;
-            for (auto &[id, participant]: participants) participant.ready = false;
-        }
         Participant participant;
         participant.connectionId = connectionId; participant.players = std::move(ownedPlayers);
         participant.ready = false; participant.reservationId = reservationId;
