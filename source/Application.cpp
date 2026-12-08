@@ -270,6 +270,7 @@ namespace Duel6 {
             // the frame's stale context (including pointer release events).
             if (requestClose || (Context::exists() && (!context.isCurrent() || context.isClosed()))) return;
         }
+        context.inputEventsCollected();
     }
 
     void Application::syncUpdateAndRender(Context &context) {

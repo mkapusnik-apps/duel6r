@@ -18,7 +18,7 @@ The host starts this screen from `NET-04` after all participants are ready and c
 
 The [common arena presentation contract](play-fullscreen.md#common-arena-presentation-contract) owns `PRES-ARENA-001`–`PRES-ARENA-012` and `PRES-ARENA-AC-001`–`PRES-ARENA-AC-005`. It applies to live play, both round-end phases, waiting views, and retained or restored arena context. Network settings, ownership, input, timing, solo/waiting rules, and outcome authority remain unchanged. Whole final-screen presentation follows [SUMMARY-VIEW](overlay-game-over.md#common-final-screen-contract), not the active-round or non-final score overlay.
 
-Non-final round-summary content follows [UI-RND-011–013 and AC-RND-001](../features.md#status-ranking-and-shared-arena-view). [NET-05-R](../design/screens/NET-05.md#non-final-round-summary-parity) uses Local Play OVER-02 as its appearance reference while retaining this screen's network status, outcome/countdown, navigation, and role-specific controls. This change excludes the final-round delay and NET-06.
+Non-final round-summary content follows [UI-RND-011–013 and AC-RND-001](../features.md#status-ranking-and-shared-arena-view). [NET-05-R](../design/screens/NET-05.md#non-final-round-summary-parity) uses Local Play OVER-02 as its appearance reference while retaining this screen's network status, outcome/countdown, navigation, and role-specific controls. NET-05-R does not apply to the [final-round delay](#final-round-delay) or NET-06.
 
 ## Representative layout
 
@@ -118,16 +118,21 @@ The explicit confirmation variant [NET-05-C](../design/wireframes/NET-05/NET-05-
 - Contact loss, silence, refusal, unreachable, reset, timeout, host crash, host-machine/listener loss, temporary failure, or no response shows guest `NET-07` for the full original deadline. Only an accepted intentional host End notice shows `NET-09`; there is no migration.
 - A round outcome must start one six-second round-end phase.
 - The first second must show that arena updates continue.
-- The final five seconds must show a frozen round state and a countdown to automatic advancement.
-- In a non-final summary, use the authoritative remaining round-end time for [OVER-02's next-round countdown](overlay-round-over.md#states-controls-and-recovery) in both phases. Keep `World active • 1s` and `Round frozen` as distinct phase cues outside the score panel. Do not repeat the next-round countdown there. The final-round delay keeps its existing presentation.
+- The final five seconds must show a frozen round state and a countdown to the next round or, after the last round, to final results.
+- In a non-final summary, use the authoritative remaining round-end time for [OVER-02's next-round countdown](overlay-round-over.md#states-controls-and-recovery) in both phases. Keep `World active • 1s` and `Round frozen` as distinct phase cues outside the score panel. Do not repeat the next-round countdown there.
 - A non-final round must advance automatically when the countdown ends.
-- The host may activate `Advance round` only after the round outcome exists.
+- The host may activate `Advance round` only after the round outcome exists and another configured round remains.
 - A guest must not receive an `Advance round` action.
 - An arbitrary key press must not advance a network round.
 - Shift+F1 must not force advancement before a winner exists.
-- The final round must enter `NET-06` and must not show `Advance round`.
 - Host `End session` must remain distinct from round advancement.
 - Accepted host `End session` must discard all session-only results.
+
+### Final-round delay
+
+- After the authoritative outcome of the last configured round, retain `World active • 1s` during the first-second active phase. During the frozen phase show `Round frozen • Final results in <seconds>s` instead of a next-round countdown. Use the authoritative remaining delay rounded up to whole seconds; show `1s` as the minimum while the delay is visible.
+- In both phases, omit `Advance round` entirely. It must not be a focus stop, pointer target, or activation through keyboard, controller, or a shortcut such as F9. The former button area and advance input must not trigger another session action. The host retains `End session`, the guest retains `Leave session`, and existing ranking navigation, phase-specific input ownership, and confirmation protections remain unchanged.
+- On normal completion, enter [NET-06](network-summary.md) automatically when the existing authoritative delay ends. Do not start another round or require user input. Completed-result actions are available only in NET-06.
 
 ## Truthful copy, disabled reasons, and input
 

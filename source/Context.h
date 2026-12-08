@@ -72,6 +72,9 @@ namespace Duel6 {
 
         virtual void joyDeviceRemovedEvent(const JoyDeviceRemovedEvent & event) = 0;
 
+        // Runs after the application pumps input, before the next render.
+        virtual void inputEventsCollected() {}
+
         virtual void update(Float32 elapsedTime) = 0;
 
         virtual void render() const = 0;
