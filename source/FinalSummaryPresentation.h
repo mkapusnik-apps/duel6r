@@ -100,6 +100,8 @@ namespace Duel6::FinalSummaryPresentation {
     Plan compose(const Model &model, int clientWidth, int clientHeight, Scroll requested = {});
     // Same table in top-left logical menu coordinates, without final-screen chrome.
     Plan composeLobbyTable(const Table &table, Rect viewport, Scroll requested);
+    // Page within the rendered row viewport, including the space used by team separators.
+    void pageLobbyTable(Scroll &scroll, const Plan &plan, bool forward);
     // Draw only the commands, under the caller's existing menu transform.
     void renderCommands(Renderer &renderer, const Font &font, const Plan &plan, int canvasHeight);
     // Caller renders the full retained arena first (without an extra curtain,

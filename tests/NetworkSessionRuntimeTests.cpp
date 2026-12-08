@@ -3373,9 +3373,9 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
             f.menu.runtime.players = f.menu.localPlayers;
             f.menu.runtime.sampledActions.resize(15);
             const auto fingerprint = lobbyConfigurationFingerprint(f.menu.runtime.snapshot());
+            const float scale = std::min(1.35f, std::min(float(size.first) / 850, float(size.second) / 700));
+            const int tx = (size.first - int(850 * scale)) / 2, ty = (size.second - int(700 * scale)) / 2;
             const auto click = [&](int x, int y) {
-                const float scale = std::min(1.35f, std::min(float(size.first) / 850, float(size.second) / 700));
-                const int tx = (size.first - int(850 * scale)) / 2, ty = (size.second - int(700 * scale)) / 2;
                 f.menu.pointerHeld = false;
                 f.click(tx + int(x * scale), ty + int(y * scale));
                 f.click(tx + int(x * scale), ty + int(y * scale), false);
@@ -3385,7 +3385,9 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
                 if (retained) {
                     D6R_REQUIRE(f.text("Person: Slot " + std::to_string(slot + 1)));
                     D6R_REQUIRE(f.frame(46, 350, 180, 22, 2));
-                    D6R_REQUIRE(f.text("State: Completed") && f.text("PgUp/PgDn • ←/→"));
+                    D6R_REQUIRE(f.text("State: Completed"));
+                    D6R_REQUIRE_EQ(0, f.menu.retainedResultPlan(state).layout.navigation.height);
+                    D6R_REQUIRE(!f.text("<") && !f.text(">"));
                     click(230, 376); // The old controls location no longer activates the field.
                     D6R_REQUIRE_EQ(static_cast<int>(slot * 2), f.menu.focus);
                     click(230, 359);
@@ -3399,6 +3401,20 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
                 }
                 D6R_REQUIRE_EQ(static_cast<int>(slot * 2 + 1), f.menu.focus);
                 D6R_REQUIRE_EQ(fingerprint, lobbyConfigurationFingerprint(f.menu.runtime.snapshot()));
+            }
+            if (retained) {
+                const auto wheel = [&](int x, int y) {
+                    f.menu.mouseWheelEvent(MouseWheelEvent(tx + int(x * scale), ty + int(y * scale), 0, -1));
+                };
+                const int ownedControlFocus = f.menu.focus;
+                const int membershipScroll = f.menu.setupScroll;
+                wheel(100, 200); // The fitting scoreboard is not a membership surface.
+                D6R_REQUIRE_EQ(ownedControlFocus, f.menu.focus);
+                D6R_REQUIRE_EQ(membershipScroll, f.menu.setupScroll);
+                D6R_REQUIRE_EQ(0, f.menu.retainedScroll.vertical);
+                wheel(100, 422); // Scrolling membership still advances its offset and focus.
+                D6R_REQUIRE_EQ(30, f.menu.focus);
+                D6R_REQUIRE_EQ(membershipScroll + 1, f.menu.setupScroll);
             }
             if (!host) {
                 f.menu.runtime.pendingHostCommands.clear(); f.menu.runtime.pendingGuestCommands.clear();
@@ -8666,6 +8682,66 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
     D6R_REQUIRE(!f.text("ROUND RESULTS • Departed") && !f.text("<") && !f.text(">"));
 }
 
+D6R_TEST_CASE("NET-04-R keyboard paging reaches every retained score in both directions") {
+    namespace A = Server::Authoritative;
+    namespace R = Network::Replication;
+    ReviewMenuFixture f;
+    for (const bool teams: {false, true}) {
+        f.lobby(false, true);
+        f.menu.retainedScroll = {};
+        auto &state = *f.menu.runtime.current.canonical;
+        A::SessionResult result;
+        result.config.hostParticipantId = 1; result.config.seed = 1234; result.config.roundLimit = 1;
+        result.config.fixedLevel = "levels/duel_01.json";
+        result.config.playableLevels = {result.config.fixedLevel}; result.config.enabledWeapons = {"pistol"};
+        result.completedRounds = 1; result.finalNoWinner = true;
+        A::RoundResult round;
+        round.roundNumber = 1; round.level = result.config.fixedLevel; round.noWinner = true;
+        std::set<std::string> expected;
+        if (teams) {
+            result.config.mode = A::Mode::TeamDeathmatch; result.config.teamCount = 4;
+            result.teams = {{A::Team::Alpha, 0, {}}, {A::Team::Bravo, 0, {}},
+                            {A::Team::Charlie, 0, {}}, {A::Team::Delta, 0, {}}};
+            expected = {"Alpha", "Bravo", "Charlie", "Delta"};
+        }
+        for (unsigned index = 0; index < 13; ++index) {
+            A::PlayerResultRow player;
+            player.playerId = 101 + index; player.participantId = 1; player.rosterOrder = index;
+            player.displayName = "Scored " + std::to_string(index + 1);
+            player.statistics.roundsPlayed = 1; player.rounds = {player.statistics};
+            if (teams) {
+                auto &team = result.teams[index % result.teams.size()];
+                player.team = team.team; team.rankedPlayerIds.push_back(player.playerId);
+            }
+            round.rosterOrder.push_back(player.playerId);
+            expected.insert(player.displayName);
+            result.players.push_back(std::move(player));
+        }
+        result.rounds = {round};
+        const auto bytes = A::serializeSessionResult(result);
+        D6R_REQUIRE(bytes);
+        state.completedRounds = 1; state.result = {true, true, "Completed", *bytes};
+        D6R_REQUIRE(R::retainedResultView(state.result));
+        const auto initial = f.menu.retainedResultPlan(state);
+        D6R_REQUIRE_EQ(0, initial.bounds.horizontal);
+        D6R_REQUIRE(initial.bounds.vertical > 0);
+        for (const bool forward: {true, false}) {
+            const int end = forward ? initial.bounds.vertical : 0;
+            std::set<std::string> visible;
+            for (std::size_t page = 0; ; ++page) {
+                D6R_REQUIRE(page < initial.bounds.verticalPositions.size());
+                f.draw();
+                for (const auto &label: expected) if (f.text(label)) visible.insert(label);
+                const int before = f.menu.retainedScroll.vertical;
+                if (before == end) break;
+                f.key(forward ? SDLK_PAGEDOWN : SDLK_PAGEUP);
+                D6R_REQUIRE(forward ? f.menu.retainedScroll.vertical > before : f.menu.retainedScroll.vertical < before);
+            }
+            D6R_REQUIRE(expected == visible);
+        }
+    }
+}
+
 D6R_TEST_CASE("Compact network score columns keep exact Team totals and duplicate display names") {
     namespace A = Server::Authoritative;
     namespace R = Network::Replication;
@@ -8759,6 +8835,10 @@ D6R_TEST_CASE("Compact network score columns keep exact Team totals and duplicat
     D6R_REQUIRE(f.text("State: Completed"));
     f.click(100, 200);
     D6R_REQUIRE_EQ(0, f.menu.focus); // No result target for a fitting table.
+    f.menu.mouseWheelEvent(MouseWheelEvent(100, 200, 1, -1));
+    D6R_REQUIRE_EQ(0, f.menu.focus);
+    D6R_REQUIRE_EQ(0, f.menu.retainedScroll.vertical);
+    D6R_REQUIRE_EQ(0, f.menu.retainedScroll.horizontal);
     // The disabled publication slot and non-interactive result must both be
     // skipped when traversing backwards from the first owned control.
     f.menu.runtime.current.directoryAvailable = true;

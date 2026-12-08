@@ -1414,18 +1414,27 @@ namespace Duel6 {
             rankingScroll = std::clamp(rankingScroll - event.getAmountY(), 0, static_cast<int>(maximum));
             return;
         }
-        if (snap.journey == Client::NetworkJourney::Lobby
-            && (!snap.canonical || !snap.canonical->result.available
-                || focus != resultFocusIndex(snap, localPlayers.size()))) {
+        if (snap.journey == Client::NetworkJourney::Lobby) {
+            if (retainedResult(snap)) {
+                if (focus == resultFocusIndex(snap, localPlayers.size())) {
+                    moveRetainedResult(*snap.canonical, -event.getAmountY(), event.getAmountX() * 8);
+                    return;
+                }
+                const auto &screen = service.getVideo().getScreen();
+                const auto width = screen.getClientWidth(), height = screen.getClientHeight();
+                const auto scale = canvasScale(width, height);
+                if (scale <= 0) return;
+                const int x = int((event.getX() - (width - Int32(CanvasWidth * scale)) / 2) / scale);
+                const int y = int((event.getY() - (height - Int32(CanvasHeight * scale)) / 2) / scale);
+                // A read-only result panel must not move current membership or focus.
+                if (pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) return;
+            }
             const auto maximum = snap.canonical && snap.canonical->result.available
                     ? std::max(snap.canonical->players.size(), snap.canonical->participants.size()) - 1
                     : snap.canonical ? lobbyMaximumScroll(*snap.canonical) : 0;
             setupScroll = std::clamp(setupScroll - event.getAmountY(), 0, static_cast<int>(maximum));
             focus = static_cast<int>(localPlayers.size()) * 2;
-            return;
         }
-        if (retainedResult(snap))
-            moveRetainedResult(*snap.canonical, -event.getAmountY(), event.getAmountX() * 8);
     }
 
     void NetworkMenu::moveFocus(int direction) {
@@ -1974,7 +1983,8 @@ namespace Duel6 {
                 moveFinalSummary(snap, event.getCode() == SDLK_PAGEDOWN ? 8 : -8, 0);
                 return;
             }
-            moveRetainedResult(*snap.canonical, event.getCode() == SDLK_PAGEDOWN ? 8 : -8, 0);
+            FinalSummaryPresentation::pageLobbyTable(retainedScroll, retainedResultPlan(*snap.canonical),
+                                                     event.getCode() == SDLK_PAGEDOWN);
             return;
         }
         if (snap.journey == Client::NetworkJourney::Match && !tabScoreVisible(scoreOverlay, snap)

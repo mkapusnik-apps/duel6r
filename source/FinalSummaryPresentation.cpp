@@ -1,6 +1,7 @@
 #include "FinalSummaryPresentation.h"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 #include "Font.h"
 #include "renderer/Renderer.h"
@@ -381,6 +382,17 @@ namespace Duel6::FinalSummaryPresentation {
         clippedText(plan, feedbackBounds.x + (feedbackBounds.width - textWidth(feedback)) / 2,
                     nav.y + 3, feedback, feedbackBounds, LobbyTextHeight, Black);
         return plan;
+    }
+
+    void pageLobbyTable(Scroll &scroll, const Plan &plan, bool forward) {
+        const auto &positions = plan.bounds.verticalPositions;
+        const int offset = plan.scroll.vertical;
+        // Keep enough overlap that a whole glyph row cannot be clipped on both
+        // pages. Round toward the current page so separators cannot eat that overlap.
+        const int span = std::max(0, plan.layout.rows.height - LobbyTextHeight + 1);
+        scroll.vertical = forward
+                ? *std::prev(std::upper_bound(positions.begin(), positions.end(), offset + span))
+                : *std::lower_bound(positions.begin(), positions.end(), offset - span);
     }
 
     void renderCommands(Renderer &renderer, const Font &font, const Plan &plan, int canvasHeight) {
