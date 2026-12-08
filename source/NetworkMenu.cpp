@@ -1,5 +1,6 @@
 #include "NetworkMenu.h"
 #include "ArenaRoundCounter.h"
+#include "GameSettingsPresentation.h"
 #include "NetworkRoundSummary.h"
 #include "RoundSummaryCounter.h"
 
@@ -574,23 +575,26 @@ namespace Duel6 {
         };
 
         constexpr Int32 LobbySettingLeft = 584;
-        constexpr Int32 LobbySettingTop = 430;
-        constexpr Int32 LobbySettingWidth = 226;
-        constexpr Int32 LobbySettingHeight = 19;
-        constexpr Int32 LobbySettingStride = 24;
-        constexpr int LobbySettingCount = 9;
 
-        LobbySettingRectangle lobbySettingRectangle(int index, bool retained = false) {
-            if (retained) return {408 + (index % 2) * 204, 440 - (index / 2) * 22, 198, 18};
-            return {LobbySettingLeft, LobbySettingTop - index * LobbySettingStride,
-                    LobbySettingWidth, LobbySettingHeight};
-        }
+        using SettingRow = GameSettingsPresentation::Row;
+        // Focus IDs stay in activation order, independently of screen position.
+        constexpr std::array LobbySettingFocusOrder{
+                SettingRow::Mode, SettingRow::Teams, SettingRow::FriendlyFire, SettingRow::LevelPlan,
+                SettingRow::Level, SettingRow::Rounds, SettingRow::Assistance, SettingRow::QuickLiquid,
+                SettingRow::BurnableTrees};
 
-        std::vector<int> visibleLobbySettings(bool team) {
-            std::vector<int> indices;
-            for (int index = 0; index < LobbySettingCount; ++index)
-                if (team || (index != 1 && index != 2)) indices.push_back(index);
-            return indices;
+        std::optional<LobbySettingRectangle> lobbySettingRectangle(SettingRow row, bool team, bool retained) {
+            using namespace GameSettingsPresentation;
+            if (!visible(row, team)) return std::nullopt;
+            if (!retained) return LobbySettingRectangle{LobbySettingLeft, stackY(row, team, 427), 226, 19};
+
+            const int firstRight = stackIndex(SettingRow::Assistance, team);
+            const int lastRight = stackIndex(SettingRow::Rounds, team);
+            const int index = stackIndex(row, team);
+            const bool right = index >= firstRight && index <= lastRight;
+            const int columnRow = right ? index - firstRight
+                    : index > lastRight ? index - (lastRight - firstRight + 1) : index;
+            return LobbySettingRectangle{right ? 612 : 408, 440 - columnRow * 22, 198, 18};
         }
 
         LobbyControlRectangles lobbyControlRectangles(std::size_t offset, bool retained) {
@@ -1365,13 +1369,11 @@ namespace Duel6 {
                 return;
             }
             if (snap.host) {
-                const auto settings = visibleLobbySettings(snap.canonical->settings.mode == "Team deathmatch");
-                for (std::size_t row = 0; row < settings.size(); ++row) {
-                    const int index = settings[row];
-                    const auto rectangle = lobbySettingRectangle(static_cast<int>(row), retained);
-                    if (pointerInside(x, y, rectangle.left, rectangle.bottom,
-                                      rectangle.width, rectangle.height)) {
-                        focus = readyIndex + 1 + index; activate(); return;
+                const bool team = snap.canonical->settings.mode == "Team deathmatch";
+                for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
+                    const auto rect = lobbySettingRectangle(LobbySettingFocusOrder[index], team, retained);
+                    if (rect && pointerInside(x, y, rect->left, rect->bottom, rect->width, rect->height)) {
+                        focus = readyIndex + 1 + static_cast<int>(index); activate(); return;
                     }
                 }
                 std::vector<Network::Replication::PlayerState> roster = snap.canonical->players;
@@ -3067,10 +3069,10 @@ namespace Duel6 {
         const Int32 settingsLeft = state.result.available ? 406 : LobbySettingLeft - 6;
         const Int32 settingsWidth = 816 - settingsLeft;
         drawPanel(settingsLeft, settingsBottom, settingsWidth, 482 - settingsBottom, "HOST MATCH SETTINGS");
-        const std::vector<std::string> settingLabels{
-                "Mode", "Teams", "Friendly fire", "", "Level", "Rounds 1–99",
+        const std::array<std::string, LobbySettingFocusOrder.size()> settingLabels{
+                "Mode:", "Teams:", "Friendly fire", "", "Level:", "Rounds 1–99:",
                 "Assistance", "Quick Liquid", "Burnable Trees"};
-        const std::vector<std::string> settingValues{
+        const std::array<std::string, LobbySettingFocusOrder.size()> settingValues{
                 state.settings.mode, std::to_string(state.settings.teamCount), onOff(state.settings.friendlyFire),
                 state.settings.levelPlan, levelDisplayName(state.settings.fixedLevel),
                 std::to_string(state.settings.roundLimit), onOff(state.settings.assistance),
@@ -3159,32 +3161,42 @@ namespace Duel6 {
             }
         }
         const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
-        const auto settings = visibleLobbySettings(state.settings.mode == "Team deathmatch");
-        for (std::size_t row = 0; row < settings.size(); ++row) {
-            const int index = settings[row];
-            const auto rectangle = lobbySettingRectangle(static_cast<int>(row), retainedResult);
-            const bool selected = snap.host && focus == readyIndex + 1 + index;
-            const bool toggle = index == 2 || index >= 6;
+        const bool team = state.settings.mode == "Team deathmatch";
+        const Int32 fontHeight = font.getCharHeight();
+        const Int32 charWidth = fontHeight / 2;
+        for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
+            using namespace GameSettingsPresentation;
+            const auto row = LobbySettingFocusOrder[index];
+            const auto rect = lobbySettingRectangle(row, team, retainedResult);
+            if (!rect) continue;
+            const auto &rectangle = *rect;
+            const bool selected = snap.host && focus == readyIndex + 1 + static_cast<int>(index);
             const auto &label = settingLabels[index];
             const auto &value = settingValues[index];
-            const Int32 textY = rectangle.bottom + (rectangle.height - 16) / 2;
-            if (toggle) {
+            const Int32 textY = rectangle.bottom + (rectangle.height - fontHeight) / 2;
+            const Int32 labelX = rectangle.left + 4;
+            const Int32 right = rectangle.left + rectangle.width - 4;
+            if (isToggle(row)) {
                 if (snap.host) {
-                    renderer.quadXY(Vector(rectangle.left + 2, rectangle.bottom + 1), Vector(16, 16), Color(192));
-                    drawBevel(rectangle.left + 2, rectangle.bottom + 1, 16, 16, value == "On");
+                    const Int32 boxY = rectangle.bottom + (rectangle.height - CheckboxSize) / 2;
+                    renderer.quadXY(Vector(labelX, boxY), Vector(CheckboxSize, CheckboxSize), Color(192));
+                    drawBevel(labelX, boxY, CheckboxSize, CheckboxSize, value == "On");
                 }
-                const Int32 textX = rectangle.left + (snap.host ? 22 : 4);
-                drawClippedText(textX, textY, label + ": " + value,
-                                static_cast<std::size_t>((rectangle.left + rectangle.width - 2 - textX) / 8));
+                const Int32 textX = labelX + (snap.host ? CheckboxLabelOffset : 0);
+                drawClippedText(textX, textY, label + ": " + value, static_cast<std::size_t>((right - textX) / charWidth));
             } else {
-                // These are still single forward-cycle rows, not Spinner or Textbox controls.
-                const std::string prefix = (snap.host ? "↻ " : "") + (label.empty() ? "" : label + ": ");
-                const Int32 valueX = rectangle.left + 2 + static_cast<Int32>(utf8Length(prefix)) * 8;
-                drawText(rectangle.left + 2, textY, prefix);
-                if (snap.host) drawField(valueX, rectangle.bottom, rectangle.left + rectangle.width - valueX,
-                                         rectangle.height);
-                drawClippedText(valueX + 2, textY, value,
-                                static_cast<std::size_t>((rectangle.left + rectangle.width - valueX - 4) / 8));
+                const bool compact = row == SettingRow::Teams || row == SettingRow::Rounds;
+                const Int32 insetLeft = compact ? right - 68 : label.empty() ? labelX : rectangle.left + 48;
+                const Int32 markerX = right - 12;
+                const Int32 valueRight = (snap.host ? markerX : right) - 4;
+                drawText(labelX, textY, label);
+                if (snap.host) {
+                    drawField(insetLeft, rectangle.bottom, right - insetLeft, rectangle.height);
+                    drawText(markerX, textY, "↻");
+                }
+                if (compact) drawText(valueRight - font.getTextWidth(value, fontHeight), textY, value);
+                else drawClippedText(insetLeft + 4, textY, value,
+                                     static_cast<std::size_t>((valueRight - insetLeft - 4) / charWidth));
             }
             drawFocusKeyline(rectangle.left, rectangle.bottom, rectangle.width, rectangle.height, selected);
         }

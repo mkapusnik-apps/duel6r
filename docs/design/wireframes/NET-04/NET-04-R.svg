@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="940" viewBox="0 0 900 940">
   <title>NET-04-R — Lobby with one retained scoreboard</title>
-  <desc>Top-left wireframe coordinates. Fixed 850 by 700 logical menu canvas. Current membership and settings remain above a bounded retained-result region with a fixed title and state and one cumulative score table. The fitting table has no navigation row. Separate Participants and Players and Controls title strips show their current totals. Plain host-only help identifies the existing reorder access path; the actual reorder action and pointer target remain focus-dependent. The dedicated Host has no static consequence guidance. The compact Host readiness button says Ready for the unready Host and leaves room for the named reason. The Host end action reads End for All. Values are schematic, not the required capture dataset.</desc>
+  <desc>Top-left wireframe coordinates. Fixed 850 by 700 logical menu canvas. Current membership and settings remain above a bounded retained-result region with a fixed title and state and one cumulative score table. Mode, Team settings and the two network-only level rows occupy the left settings column; Assistance, Quick Liquid, Burnable Trees and Rounds occupy the right. The fitting table has no navigation row. Separate Participants and Players and Controls title strips show their current totals. Plain host-only help identifies the existing reorder access path; the actual reorder action and pointer target remain focus-dependent. The dedicated Host has no static consequence guidance. The compact Host readiness button says Ready for the unready Host and leaves room for the named reason. The Host end action reads End for All. Values are schematic, not the required capture dataset.</desc>
   <rect width="900" height="940" fill="white"/>
   <g fill="none" stroke="black" stroke-width="1">
     <rect x="25" y="20" width="850" height="700"/>
@@ -35,21 +35,22 @@
         <rect x="587" y="206" width="126" height="22"/><rect x="719" y="206" width="126" height="22"/>
         <rect x="587" y="238" width="126" height="22"/><rect x="719" y="238" width="126" height="22"/>
         <rect x="587" y="270" width="126" height="22"/>
-        <rect x="628" y="145" width="82" height="16"/><rect x="774" y="145" width="68" height="16"/>
-        <rect x="738" y="177" width="104" height="16"/><rect x="628" y="209" width="82" height="16"/>
-        <rect x="813" y="209" width="29" height="16"/>
-        <rect x="590" y="177" width="16" height="16"/><rect x="590" y="241" width="16" height="16"/>
-        <rect x="722" y="241" width="16" height="16"/><rect x="590" y="273" width="16" height="16"/>
+        <rect x="616" y="145" width="94" height="16"/><rect x="668" y="177" width="42" height="16"/>
+        <rect x="590" y="241" width="120" height="16"/><rect x="617" y="273" width="93" height="16"/>
+        <rect x="800" y="241" width="42" height="16"/>
+        <rect x="590" y="209" width="16" height="16"/><rect x="722" y="145" width="16" height="16"/>
+        <rect x="722" y="177" width="16" height="16"/><rect x="722" y="209" width="16" height="16"/>
       </g>
-      <path d="M592 180L604 190 M604 180L592 190 M592 244L604 254 M604 244L592 254 M592 276L604 286 M604 276L592 286" fill="none" stroke="black"/>
-      <text x="590" y="157">↻ Mode:</text><text x="630" y="157">Team deathmatch</text><text x="722" y="157">↻ Teams:</text><text x="778" y="157">4</text>
-      <text x="609" y="189">Friendly fire: On</text><text x="722" y="189">↻</text><text x="740" y="189">Shuffle all levels</text>
-      <text x="590" y="221">↻ Level:</text><text x="630" y="221">Selected level</text><text x="722" y="221">↻ Rounds 1–99:</text><text x="817" y="221">99</text>
-      <text x="609" y="253">Assistance: On</text><text x="741" y="253">Quick Liquid: Off</text>
-      <text x="609" y="285">Burnable Trees: On</text>
-      <text x="587" y="307">ANNOTATION: one target per row; ↻ cycles.</text>
-      <text x="587" y="323">ANNOTATION: squares show toggle states.</text>
-      <text x="587" y="337">ANNOTATION: UX-NET-04-006/019–031.</text>
+      <path d="M592 212L604 222 M604 212L592 222 M724 148L736 158 M736 148L724 158 M724 212L736 222 M736 212L724 222" fill="none" stroke="black"/>
+      <text x="589" y="157">Mode:</text><text x="618" y="157">Team deathmatch</text><text x="702" y="157">↻</text>
+      <text x="590" y="189">Teams:</text><text x="671" y="189">4</text><text x="700" y="189">↻</text>
+      <text x="609" y="221">Friendly fire: On</text>
+      <text x="593" y="253">Shuffle all levels</text><text x="700" y="253">↻</text>
+      <text x="590" y="285">Level:</text><text x="620" y="285">Selected level</text><text x="700" y="285">↻</text>
+      <text x="741" y="157">Assistance: On</text>
+      <text x="741" y="189">Quick Liquid: Off</text>
+      <text x="741" y="221">Burnable Trees: On</text>
+      <text x="722" y="253">Rounds 1–99:</text><text x="803" y="253">99</text><text x="832" y="253">↻</text>
     </g>
     <text x="62" y="384">RETAINED RESULT • SESSION ONLY</text>
     <text x="62" y="410">State: Completed</text>

@@ -3585,7 +3585,7 @@ D6R_TEST_CASE("UX-NET-04 participant width top and settings bottom align without
                 if (!host) {
                     D6R_REQUIRE(f.text("Host settings and authoritative roster order are read-only."));
                     D6R_REQUIRE(f.text("Leave session") && !f.text("End for All") && !f.text("End session"));
-                    D6R_REQUIRE(!f.text("↻ Mode: ") && !f.text("Start match (disabled)"));
+                    D6R_REQUIRE(!f.text("↻") && !f.text("Start match (disabled)"));
                 }
             }
     }
@@ -3870,7 +3870,7 @@ D6R_TEST_CASE("UX-NET-04 composed lobby keeps fifteen owned slots pointer target
                 D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty() && f.menu.runtime.pendingGuestCommands.empty());
                 D6R_REQUIRE_EQ(fingerprint, lobbyConfigurationFingerprint(f.menu.runtime.snapshot()));
                 f.draw(); D6R_REQUIRE(f.text("Leave session") && !f.text("End for All") && !f.text("End session"));
-                D6R_REQUIRE(!f.text("↻ Mode: ") && !f.text("Directory: Unavailable • Retry publication (F5)"));
+                D6R_REQUIRE(!f.text("↻") && !f.text("Directory: Unavailable • Retry publication (F5)"));
             }
         }
 }
@@ -6290,30 +6290,63 @@ D6R_TEST_CASE("UX-NET-04 settings retain bounded cycle values checkbox states an
         state.settings.friendlyFire = state.settings.assistance = state.settings.burnableTrees = true;
         state.settings.quickLiquid = false; state.settings.roundLimit = 99;
         state.settings.levelPlan = "Shuffle all levels";
-        state.settings.fixedLevel = "levels/" + std::string(40, 'x') + "ž.json";
+        state.settings.fixedLevel = "levels/ž" + std::string(40, 'x') + ".json";
         f.menu.focus = host ? 3 : 0; // One row-level Mode stop, or a guest-owned value.
         const auto before = lobbyConfigurationFingerprint(f.menu.runtime.snapshot());
         f.draw();
         for (const auto &text: {"Team deathmatch", "Shuffle all levels", "99", "Friendly fire: On",
                                "Assistance: On", "Quick Liquid: Off", "Burnable Trees: On"})
             D6R_REQUIRE(f.text(text));
-        D6R_REQUIRE_EQ(host, f.text("↻ Mode: "));
-        D6R_REQUIRE_EQ(host, f.text("↻ Rounds 1–99: "));
-        D6R_REQUIRE_EQ(!host, f.text("Rounds 1–99: "));
+        D6R_REQUIRE(f.text("Mode:") && f.text("Rounds 1–99:"));
+        D6R_REQUIRE_EQ(host, f.text("↻"));
         const int left = retained ? 408 : 584;
-        const int bottom = retained ? 440 : 430;
+        const int bottom = retained ? 440 : 427;
         const int width = retained ? 198 : 226;
         D6R_REQUIRE_EQ(host, f.frame(left - 2, bottom - 2, width + 4, (retained ? 18 : 19) + 4, 2));
+        const auto textAt = [&](const std::string &text, int x, int y) {
+            const auto &quad = reviewTextQuad(f, text, 16);
+            D6R_REQUIRE(quad.vertices[0].x >= x && quad.vertices[2].x <= x + width - 4);
+            D6R_REQUIRE_EQ(float(y), quad.vertices[0].y);
+        };
+        const int modifierLeft = retained ? 612 : left;
+        textAt("Team deathmatch", left, bottom + 1);
+        textAt("Teams:", left, retained ? 419 : 400);
+        textAt("Friendly fire: On", left, retained ? 397 : 372);
+        textAt("Assistance: On", modifierLeft, retained ? 441 : 344);
+        textAt("Quick Liquid: Off", modifierLeft, retained ? 419 : 316);
+        textAt("Burnable Trees: On", modifierLeft, retained ? 397 : 288);
+        textAt("99", modifierLeft, retained ? 375 : 260);
+        textAt("Shuffle all levels", left, retained ? 375 : 232);
+        const auto levelName = "ž" + std::string(retained ? (host ? 13 : 15) : (host ? 17 : 18), 'x') + "…";
+        const int levelY = retained ? 353 : 204;
+        textAt(levelName, left, levelY);
+        const auto &level = reviewTextQuad(f, levelName, 16);
+        const auto &mode = reviewTextQuad(f, "Team deathmatch", 16);
+        int markers = 0, insets = 0;
+        for (const auto &quad: f.recorder.quads) {
+            if (quad.vertices[0].x < left || quad.vertices[2].x > 810
+                || quad.vertices[0].y < (retained ? 352 : 203) || quad.vertices[2].y > bottom + 19) continue;
+            if (quad.material.getTexture() == Texture{} && quad.material.getColor() == Color::WHITE) ++insets;
+            if (std::none_of(f.font.fontCache.entryList.begin(), f.font.fontCache.entryList.end(), [&](const auto &entry) {
+                return entry.texture == quad.material.getTexture() && entry.text == "↻";
+            })) continue;
+            ++markers;
+            if (quad.vertices[0].y == levelY) D6R_REQUIRE(level.vertices[2].x < quad.vertices[0].x);
+            if (quad.vertices[0].y == bottom + 1 && quad.vertices[0].x < left + width)
+                D6R_REQUIRE(mode.vertices[2].x < quad.vertices[0].x);
+        }
+        D6R_REQUIRE_EQ(host ? 5 : 0, markers);
+        D6R_REQUIRE_EQ(host ? 5 : 0, insets);
         // Checked and unchecked squares use opposite MENU-01 bevels; guests get neither.
-        const int squareX = left + 2;
-        const int squareY = retained ? 419 : 383;
+        const int squareX = left + 4;
+        const int squareY = retained ? 397 : 372;
         const auto checked = std::find_if(f.recorder.lines.begin(), f.recorder.lines.end(), [&](const auto &line) {
             return line.start.x == squareX && line.start.y == squareY
                 && line.end.x == squareX && line.end.y == squareY + 15 && line.color == Color::BLACK;
         });
         D6R_REQUIRE_EQ(host, checked != f.recorder.lines.end());
-        const int offX = retained ? 614 : 586;
-        const int offY = retained ? 375 : 263;
+        const int offX = modifierLeft + 4;
+        const int offY = retained ? 419 : 316;
         const auto unchecked = std::find_if(f.recorder.lines.begin(), f.recorder.lines.end(), [&](const auto &line) {
             return line.start.x == offX && line.start.y == offY
                 && line.end.x == offX && line.end.y == offY + 15 && line.color == Color(235);
@@ -6325,7 +6358,7 @@ D6R_TEST_CASE("UX-NET-04 settings retain bounded cycle values checkbox states an
                 [&](const auto &item) { return item.texture == quad.material.getTexture(); });
             if (entry == f.font.fontCache.entryList.end()) continue;
             const float x = quad.vertices[0].x, y = quad.vertices[0].y;
-            if (x < left || y < (retained ? 351 : 238) || y > bottom + 1) continue;
+            if (x < left || y < (retained ? 351 : 203) || y > bottom + 1) continue;
             D6R_REQUIRE_EQ(16.0f, quad.vertices[2].y - y);
             const int rowLeft = retained && x >= 612 ? 612 : left;
             D6R_REQUIRE(quad.vertices[2].x <= rowLeft + width - 2);
@@ -6334,7 +6367,9 @@ D6R_TEST_CASE("UX-NET-04 settings retain bounded cycle values checkbox states an
         D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty());
         state.settings.mode = "Deathmatch";
         f.draw();
-        D6R_REQUIRE(!f.text("Friendly fire: On") && !f.text("↻ Teams: ") && !f.text("Teams: "));
+        D6R_REQUIRE(!f.text("Friendly fire: On") && !f.text("Teams:"));
+        textAt("Assistance: On", modifierLeft, retained ? 441 : 400);
+        textAt("Shuffle all levels", left, retained ? 419 : 288);
     }
 }
 
@@ -6394,20 +6429,20 @@ D6R_TEST_CASE("dedicated controller uses current whole-row settings and guests c
     menu.runtime.current.canonical->settings.mode = "Team deathmatch";
     menu.hostSetup.localPlayerNames = {"Ada"}; menu.hostSetup.roundLimit = 99;
     menu.hostSetup.localPlayerAppearances = {menu.localPlayers[0].appearance};
-    f.click(590, 312); // Same Round-limit row as the player-hosted layout.
+    f.click(590, 268); // Same Round-limit row as the player-hosted layout.
     D6R_REQUIRE_EQ(8, menu.focus); D6R_REQUIRE_EQ(1u, menu.hostSetup.roundLimit);
     D6R_REQUIRE_EQ(1u, menu.runtime.pendingGuestCommands.size());
     const auto command = Network::HostComposition::deserialize(menu.runtime.pendingGuestCommands.front());
     D6R_REQUIRE(command && command->kind == Network::HostComposition::Kind::UpdateSetup && command->setup);
     D6R_REQUIRE_EQ(1u, command->setup->roundLimit);
-    f.click(590, 312, false);
+    f.click(590, 268, false);
     menu.keyEvent(KeyPressEvent(SDLK_RETURN, SysEvent::ButtonState::PRESSED, 0, true));
     D6R_REQUIRE_EQ(1u, menu.runtime.pendingGuestCommands.size());
     f.lobby(false); menu.runtime.current.publicSession = true;
     menu.runtime.current.canonical->settings.mode = "Team deathmatch";
-    f.click(590, 312); D6R_REQUIRE_EQ(0, menu.focus);
+    f.click(590, 268); D6R_REQUIRE_EQ(0, menu.focus);
     D6R_REQUIRE_EQ(1u, menu.runtime.pendingGuestCommands.size());
-    f.draw(); D6R_REQUIRE(!f.text("↻ Mode: ") && f.text("Mode: "));
+    f.draw(); D6R_REQUIRE(!f.text("↻") && f.text("Mode:"));
     D6R_REQUIRE(!f.text("Directory: Unavailable • Retry publication (F5)"));
 }
 
@@ -6420,27 +6455,72 @@ D6R_TEST_CASE("UX-NET-04 settings preserve whole-row press wrap toggles traversa
     menu.hostSetup.localPlayerAppearances = {menu.localPlayers[0].appearance};
     menu.hostSetup.roundLimit = 99;
     menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
-    f.click(590, 312); // Existing round row: press once, regardless of subregion.
+    f.click(590, 312); // The former Rounds label now falls between displayed rows.
+    f.click(590, 312, false);
+    D6R_REQUIRE_EQ(0, menu.focus); D6R_REQUIRE(menu.runtime.pendingHostCommands.empty());
+    f.click(590, 268); // New Rounds label: one press, not a textbox.
     D6R_REQUIRE_EQ(8, menu.focus); D6R_REQUIRE_EQ(1u, menu.hostSetup.roundLimit);
     D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
-    f.click(590, 312, false);
+    f.click(590, 268, false);
     menu.keyEvent(KeyPressEvent(SDLK_RETURN, SysEvent::ButtonState::PRESSED, 0, true));
     D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
     f.key(SDLK_9); D6R_REQUIRE_EQ(1u, menu.hostSetup.roundLimit); // Not a textbox.
     f.key(SDLK_TAB); D6R_REQUIRE_EQ(9, menu.focus);
     const bool assistance = menu.hostSetup.assistance;
-    f.click(795, 290); D6R_REQUIRE_EQ(!assistance, menu.hostSetup.assistance);
+    f.click(795, 352); D6R_REQUIRE_EQ(!assistance, menu.hostSetup.assistance);
     D6R_REQUIRE_EQ(std::size_t(2), menu.runtime.pendingHostCommands.size());
     menu.availableLevels = {"levels/duel_01.json", "levels/duel_02.json"};
     menu.hostSetup.levelPlan = "Random level";
-    f.click(590, 336); D6R_REQUIRE_EQ(std::string("Fixed level"), menu.hostSetup.levelPlan);
+    f.click(795, 240); D6R_REQUIRE_EQ(std::string("Fixed level"), menu.hostSetup.levelPlan);
     menu.runtime.supervisor.reset();
     const auto rejectedRounds = menu.hostSetup.roundLimit;
-    f.click(795, 312); D6R_REQUIRE_EQ(rejectedRounds, menu.hostSetup.roundLimit);
+    f.click(795, 268); D6R_REQUIRE_EQ(rejectedRounds, menu.hostSetup.roundLimit);
     const auto queued = menu.runtime.pendingHostCommands.size();
     f.lobby(false);
-    f.click(590, 312); f.key(SDLK_9);
+    f.click(590, 268); f.key(SDLK_9);
     D6R_REQUIRE_EQ(0, menu.focus); D6R_REQUIRE_EQ(queued, menu.runtime.pendingHostCommands.size());
+}
+
+D6R_TEST_CASE("UX-NET-04 settings hit targets follow the compact columns and collapse hidden Team rows") {
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    f.lobby(true, true);
+    auto &state = *menu.runtime.current.canonical;
+    state.settings.mode = menu.hostSetup.mode = "Team deathmatch";
+    menu.hostSetup.teamCount = 4;
+    menu.hostSetup.localPlayerNames = {"Ada"};
+    menu.hostSetup.localPlayerAppearances = {menu.localPlayers[0].appearance};
+    menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
+    menu.availableLevels = {"levels/duel_01.json", "levels/duel_02.json"};
+    menu.hostSetup.fixedLevel = menu.availableLevels.front();
+    menu.hostSetup.levelPlan = "Shuffle all levels";
+    const auto click = [&](int x, int y) { f.click(x, y); f.click(x, y, false); };
+    click(797, 383); // Trailing cycle marker on the right, not a separate focus stop.
+    D6R_REQUIRE_EQ(8, menu.focus);
+    D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
+    click(500, 360); // The left column's displayed Level works even under a non-fixed plan.
+    D6R_REQUIRE_EQ(7, menu.focus);
+    D6R_REQUIRE_EQ(menu.availableLevels.back(), menu.hostSetup.fixedLevel);
+    D6R_REQUIRE_EQ(std::string("Fixed level"), menu.hostSetup.levelPlan);
+    D6R_REQUIRE_EQ(std::size_t(2), menu.runtime.pendingHostCommands.size());
+    click(608, 450); // Gap between columns.
+    D6R_REQUIRE_EQ(std::size_t(2), menu.runtime.pendingHostCommands.size());
+
+    for (bool retained: {true, false}) {
+        f.lobby(true, retained);
+        menu.hostSetup.mode = "Deathmatch";
+        menu.hostSetup.teamCount = 0;
+        const int x = retained ? 500 : 590;
+        click(x, retained ? 360 : 212); // Team layout's old Level allocation is now empty.
+        D6R_REQUIRE_EQ(0, menu.focus);
+        const auto commands = menu.runtime.pendingHostCommands.size();
+        const bool assistance = menu.hostSetup.assistance;
+        click(x, retained ? 427 : 408); // The displayed row fills the first vacated Team slot.
+        D6R_REQUIRE_EQ(retained ? 6 : 9, menu.focus);
+        D6R_REQUIRE_EQ(retained ? assistance : !assistance, menu.hostSetup.assistance);
+        if (retained) D6R_REQUIRE_EQ(std::string("Shuffle all levels"), menu.hostSetup.levelPlan);
+        D6R_REQUIRE_EQ(commands + 1, menu.runtime.pendingHostCommands.size());
+    }
 }
 
 D6R_TEST_CASE("UX-NET review retained host reorder help is inert until baseline keyboard or controller focus") {

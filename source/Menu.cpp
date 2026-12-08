@@ -36,6 +36,7 @@
 #include "input/PlayerControls.h"
 #include "TextureManager.h"
 #include "Menu.h"
+#include "GameSettingsPresentation.h"
 #include "Game.h"
 #include "File.h"
 #include "Font.h"
@@ -57,6 +58,8 @@
 
 namespace Duel6 {
     namespace {
+        constexpr Int32 GameSettingsFirstY = 540;
+
         const std::string &personDataPath() {
 #ifdef D6_MACOS_PLATFORM
             return MacLocal::personDataPath();
@@ -374,46 +377,44 @@ namespace Duel6 {
             }
         });
 
+        using namespace GameSettingsPresentation;
         initializeGameModes();
         gameModeSwitch = new Gui::Spinner(gui);
         gameModeSwitch->addItem(gameModes[0]->getName());
         gameModeSwitch->addItem(gameModes[1]->getName());
         gameModeSwitch->addItem("Teams");
-        gameModeSwitch->setPosition(654, 540, 182, 20);
+        gameModeSwitch->setPosition(654, GameSettingsFirstY, 182, 20);
 
         teamCountLabel = new Gui::Label(gui);
         teamCountLabel->setCaption("Num. of Team");
-        teamCountLabel->setPosition(654, 512, 96, 20);
+        teamCountLabel->setPosition(654, stackY(Row::Teams, true, GameSettingsFirstY), 96, 20);
 
         teamCountSwitch = new Gui::Spinner(gui);
         teamCountSwitch->addItem("2", 2);
         teamCountSwitch->addItem("3", 3);
         teamCountSwitch->addItem("4", 4);
-        teamCountSwitch->setPosition(750, 512, 86, 20);
+        teamCountSwitch->setPosition(750, stackY(Row::Teams, true, GameSettingsFirstY), 86, 20);
         teamCountSwitch->onToggled([this](Int32) {
             updatePlayerColors();
         });
 
         friendlyFireCheckBox = new Gui::CheckBox(gui, false);
         friendlyFireCheckBox->setLabel("Friendly Fire");
-        friendlyFireCheckBox->setPosition(654, 484, 170, 20);
+        friendlyFireCheckBox->setPosition(654, stackY(Row::FriendlyFire, true, GameSettingsFirstY), 170, 20);
 
         globalAssistanceCheckBox = new Gui::CheckBox(gui, true);
         globalAssistanceCheckBox->setLabel("Assistance");
-        globalAssistanceCheckBox->setPosition(654, 510, 170, 20);
 
         quickLiquidCheckBox = new Gui::CheckBox(gui, true);
         quickLiquidCheckBox->setLabel("Quick Liquid");
-        quickLiquidCheckBox->setPosition(654, 482, 170, 20);
 
         burnableTreesCheckBox = new Gui::CheckBox(gui, game->getSettings().isBurnableTrees());
         burnableTreesCheckBox->setLabel("Burnable Trees");
-        burnableTreesCheckBox->setPosition(654, 454, 170, 20);
 
         roundsTextbox = new Gui::Textbox(gui);
         roundsTextbox->setLabel("Rounds");
         roundsTextbox->setLabelLeft(true);
-        roundsTextbox->setPosition(792, 424, 4, 4, D6_NUM_CHR);
+        roundsTextbox->setPosition(792, stackY(Row::Rounds, false, GameSettingsFirstY) - 4, 4, 4, D6_NUM_CHR);
         updateRoundsTextbox();
 
         gameModeSwitch->onToggled([this](Int32) {
@@ -699,18 +700,22 @@ namespace Duel6 {
     }
 
     void Menu::updateGameSettingsLayout() {
-        bool showTeamSettings = isTeamModeSelected();
-        teamCountLabel->setVisible(showTeamSettings);
-        teamCountSwitch->setVisible(showTeamSettings);
-        friendlyFireCheckBox->setVisible(showTeamSettings);
+        using namespace GameSettingsPresentation;
+        const bool showTeamSettings = isTeamModeSelected();
+        teamCountLabel->setVisible(visible(Row::Teams, showTeamSettings));
+        teamCountSwitch->setVisible(visible(Row::Teams, showTeamSettings));
+        friendlyFireCheckBox->setVisible(visible(Row::FriendlyFire, showTeamSettings));
         equalizeButton->setVisible(showTeamSettings);
         shuffleButton->setVisible(showTeamSettings);
 
-        Int32 offset = showTeamSettings ? -54 : 0;
-        globalAssistanceCheckBox->setPosition(654, 510 + offset, 170, 20);
-        quickLiquidCheckBox->setPosition(654, 482 + offset, 170, 20);
-        burnableTreesCheckBox->setPosition(654, 454 + offset, 170, 20);
-        roundsTextbox->setLocation(792, 424 + offset);
+        // Keep the existing spacing after the Mode spinner and the textbox's own alignment.
+        const auto controlY = [showTeamSettings](Row row) {
+            return stackY(row, showTeamSettings, GameSettingsFirstY) - (showTeamSettings ? 0 : 2);
+        };
+        globalAssistanceCheckBox->setPosition(654, controlY(Row::Assistance), 170, 20);
+        quickLiquidCheckBox->setPosition(654, controlY(Row::QuickLiquid), 170, 20);
+        burnableTreesCheckBox->setPosition(654, controlY(Row::BurnableTrees), 170, 20);
+        roundsTextbox->setLocation(792, controlY(Row::Rounds) - 2);
     }
 
     void Menu::updatePlayerColors() {

@@ -1,8 +1,8 @@
 # NET-04 — Lobby and retained results
 
-Functional authority: [NET-04](../../screens/network-lobby.md), `NET-OWN-002`–`NET-OWN-009`, `NET-DIR-001`–`NET-DIR-007/015`, and `NET-PUB-001`–`NET-PUB-015`. Pilot states: `NET-04-PUBLIC-CONTROLLER` and `NET-04-PUBLIC-GUEST`. Structural sources: [NET-04](../wireframes/NET-04/NET-04.svg) and develop's [NET-04-R](../wireframes/NET-04/NET-04-R.svg).
+Functional authority: [NET-04](../../screens/network-lobby.md), `NET-OWN-002`–`NET-OWN-009`, `NET-DIR-001`–`NET-DIR-007/015`, and `NET-PUB-001`–`NET-PUB-015`. Pilot states: `NET-04-PUBLIC-CONTROLLER` and `NET-04-PUBLIC-GUEST`. Structural sources: [NET-04](../wireframes/NET-04/NET-04.svg) and [NET-04-R](../wireframes/NET-04/NET-04-R.svg).
 
-Visual impact: adopt the ordinary aligned-panel refinement from develop `675c405a921fae235f1ac1ca37eb7e84ed988065` over the headless baseline `a5d3e441beff05242449a616a3af1559fbaef663`. Preserve existing unified appearance, whole-row settings, retained results, role consequences, and reorder indication. The geometry requirements below compose the wider ordinary Participants region with the dedicated header clearance; they do not change permissions or add controls.
+Both lobbies use the aligned-panel geometry below. Host Match Settings follows the Local Play [Game Settings layout](../../screens/wireframes/menu-main.md) within its existing panel. The settings use a common presentation where practical, not common input behavior or settings ownership.
 
 ## Presentation and allocation
 
@@ -13,7 +13,7 @@ The [unified visual baseline](../../design.md#unified-network-presentation) appl
 - **UX-NET-04-003** Participant and roster sections must use fixed headings above inset list bodies. Right-align the current admitted participant and player totals as bare, non-interactive numbers in the `PARTICIPANTS` and `PLAYERS AND CONTROLS` title strips, respectively. Use the session totals, including reconnecting reservations, not visible rows, local ownership counts, or historical result totals. NET-04-R uses a compact `PLAYERS AND CONTROLS` title strip above its roster and owned controls.
 - **UX-NET-04-004** Role, Connection, Readiness, and Owned must remain separate participant columns.
 - **UX-NET-04-005** Owned editable values must retain a field boundary distinct from remote read-only values.
-- **UX-NET-04-006** Host settings must use the MENU-01 inset-value and square checkbox-state vocabulary inside their existing whole-row controls without adding spinner arrows or toggle targets.
+- **UX-NET-04-006** Host settings must use the MENU-01 inset-value and square checkbox-state vocabulary with one target per setting, without adding spinner arrows or separate toggle targets.
 - **UX-NET-04-007** Guest settings must retain a read-only explanation without actionable frames.
 - **UX-NET-04-008** Existing actions must retain persistent boundaries, except NET-04-R's focus-dependent reorder action, which must retain its persistent host-only capability indication.
 - **UX-NET-04-009** In both lobby layouts and hosting variants, the Host and Guest readiness buttons must name the action they offer: `Ready` when the local participant's authoritative readiness is `Not ready` and `Not Ready` when it is `Ready`. The Readiness column must still show each participant's current state as `Ready` or `Not ready`. In the ordinary lobby, align the toggle with the footer actions and match the retained lobby's bounds for the same role in both hosting variants. Keep the toggle and its target stable across readiness states. On the Host view, show the existing `Waiting for <participant> to be ready.` reason once, on that row immediately to the right of the toggle, whether it names `Host` or a numbered `Guest`. Keep the full reason clear of `Start match` and its focus outline. In both lobby layouts, place the existing `All participants are ready.` status once, to the left of `Start match` on the same row, without reserving a separate line for it. It is not an action or a focus stop. Keep other Start reasons and Guest read-only feedback in their existing placements. Omit the static optional-script notice in the lobby; the network restriction is unchanged.
@@ -35,21 +35,21 @@ Use the Local Play score table's aligned numeric columns and Team grouping insid
 
 ### Current host game-settings appearance
 
-- **UX-NET-04-019** Settings must retain their existing order and whole-row activation bounds.
-- **UX-NET-04-020** NET-04 must retain its vertical settings stack, and NET-04-R must retain its compact row-major two-column settings grid.
-- **UX-NET-04-021** Mode, Team count, Level plan, Fixed level, and Round limit must show inset current values without separate directional buttons or dropdown indicators.
-- **UX-NET-04-022** Host cycling rows must show a plain `↻` cycle marker inside the existing row without a separate frame or target.
-- **UX-NET-04-023** Friendly fire, Assistance, Quick Liquid, and Burnable Trees must show a 16-logical-pixel square state indicator beside their labels inside the existing toggle row.
+- **UX-NET-04-019** Keep the existing settings focus traversal. Only the displayed row may activate its setting by pointer. Its one target includes the label, inset value or state indicator.
+- **UX-NET-04-020** In `NET-04`, stack Mode, Teams, Friendly fire, Assistance, Quick Liquid, Burnable Trees, and Rounds in that visual order, followed by the network-only level plan and level rows. In `NET-04-R`, keep a compact two-column layout above the result: Mode, Teams, Friendly fire, level plan and level on the left; Assistance, Quick Liquid, Burnable Trees and Rounds on the right. Align both columns at the top and use the existing compact retained-panel density.
+- **UX-NET-04-021** Use a wide inset for Mode. Keep the Teams and Rounds labels beside compact right-aligned value fields. Keep the two level rows together with wide inset values. Do not add separate directional buttons or dropdown indicators.
+- **UX-NET-04-022** Host cycling rows must show a plain `↻` at the trailing edge inside the inset value surface without a separate frame or target.
+- **UX-NET-04-023** Friendly fire, Assistance, Quick Liquid, and Burnable Trees must align their 16-logical-pixel square state indicators to the left of their labels in the applicable stack.
 - **UX-NET-04-024** Toggle rows must retain readable On or Off text as well as the square state indicator.
 - **UX-NET-04-025** Round limit must show `Rounds 1–99` and its current value without a caret, focus underscore, or typing instruction.
 - **UX-NET-04-026** Each setting must use one row-level focus keyline without separate label, value, or indicator focus stops.
-- **UX-NET-04-027** Hidden Team rows must leave no visible placeholder or interaction target.
-- **UX-NET-04-028** Guest settings must show current values and On or Off text without host cycle markers or enabled checkbox treatment.
+- **UX-NET-04-027** In non-Team modes, the following rows in the same stack must move up without visible placeholders or interaction targets for the hidden Team rows.
+- **UX-NET-04-028** Guest settings must follow the same grouping and show current values and On or Off text without Host cycle markers, actionable frames, or enabled checkbox treatment.
 - **UX-NET-04-029** Full supported mode and level-plan values must remain readable at the standard text size in both layouts.
-- **UX-NET-04-030** Long fixed-level names must remain contained within the existing value bounds without splitting UTF-8 characters.
+- **UX-NET-04-030** Long fixed-level names must remain inside the value area without covering the cycle marker or splitting UTF-8 characters.
 - **UX-NET-04-031** Settings appearance must not add a help row, move the owning geometry defined below, or cover adjacent membership, results, status, or actions.
 
-These current develop requirements apply equally to the service-confirmed controller. Preserve forward cycling, whole-row pointer press, no held repeat, existing Tab/directional traversal, Enter/Space/controller Confirm, host-only authority, readiness clearing, content-blocked availability, and hidden Team rows. Do not import local Spinner or Textbox interaction. Keep Fixed level available under the existing level-plan behavior. Preserve existing Team preferences and reorder access.
+This presentation applies to player hosts and service-confirmed controllers. Preserve forward cycling, whole-row pointer press, no held repeat, existing Tab/directional traversal, Enter/Space/controller Confirm, host-only authority, readiness clearing, and content-blocked availability. Do not import local spinner or text-entry behavior. Keep the Level row available under every level plan and preserve its existing Fixed level selection behavior. Preserve existing Team preferences and reorder access.
 
 ### Ordinary and retained lobby geometry
 
@@ -76,7 +76,7 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 - **UX-NET-04-032** Ordinary Participants must match the 526-logical-pixel Players And Controls width for both roles and hosting variants.
 - **UX-NET-04-033** Ordinary player-hosted Participants must align its top with Host Match Settings at 482 for both Host and Guest.
 - **UX-NET-04-034** Ordinary dedicated Host Participants must use the space beneath the endpoint without reserving a guidance line. Ordinary dedicated Guest Participants must retain top 476 to clear the existing endpoint and guidance.
-- **UX-NET-04-035** Ordinary Host Match Settings must align its bottom with Players and Controls without moving setting rows or adding targets.
+- **UX-NET-04-035** Ordinary Host Match Settings must align its bottom with Players and Controls for each role. The settings stack must fit inside that panel without adding targets.
 - **UX-NET-04-036** Use reclaimed vertical space in both ordinary Host list bodies to fit three complete participant rows and seven complete roster rows at the existing row heights. Keep the headings fixed and all supported rows accessible through scrolling.
 - **UX-NET-04-037** Ordinary list scrolling must use the visible capacity of each role: three participant and seven roster rows for Host, and two participant and six roster rows for Guest.
 - **UX-NET-04-038** Participant headings, inset body, clipping, and interaction regions must use the same current owning bounds without narrowing the displayed columns.
