@@ -6,8 +6,7 @@ Representative viewport: native 1280 by 900 px. The compact scoreboard retains t
 
 The [functional contract](../overlay-game-over.md#common-final-screen-contract), [NET-06 binding](../../design/screens/NET-06.md) and [appearance owner](../../design.md#shared-final-presentation) define the compact panel. Its body contains only the cumulative score table, with a single `---SCORE---` heading and no additional details or controls. External annotations are not UI.
 
-- The exact `Session only` label is visible with the authoritative final results.
-- This screen presents only a `Completed` result.
+- This screen presents only completed results. Follow UX-FINAL-012 for static copy.
 - The match outcome equals the configured final-round outcome.
 - Outcome identities, settings, per-round results, and supplemental cumulative details remain in the [retained lobby result](../network-lobby.md#representative-layout), not in this panel.
 - The cumulative ranking leader does not receive a champion label or treatment.
@@ -16,7 +15,7 @@ The [functional contract](../overlay-game-over.md#common-final-screen-contract),
 - Keyboard/controller focus is explicit and does not depend on color.
 - An interrupted result enters `NET-04` directly and never appears here.
 - The table shows display names and Team group names with `K`, `A`, `D`, `K/D`, and `PTS`.
-- The fitting table has no scrollbar, scroll arrows, position feedback, or empty navigation row. When the table overflows, keep the heading and column headings visible above the bounded body, with feedback only for the overflowing axes. The fixed in-panel footer shows final `Rounds` on the left and `End of Game` on the right. Required status/persistence/waiting copy and role actions remain outside the panel.
+- The fitting table has no scrollbar, scroll arrows, position feedback, or empty navigation row. When the table overflows, keep the heading and column headings visible above the bounded body, with feedback only for the overflowing axes. The fixed in-panel footer shows final `Rounds` on the left and `End of Game` on the right. The Guest waiting line and role actions remain outside the panel.
 - Wide result tables provide an internal horizontal scroll control and keep their column headings visible.
 
 Representative: [NET-06 / SS-020 compact final](../../design/screenshots/README.md#current-ss-020).

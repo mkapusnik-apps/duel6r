@@ -139,22 +139,22 @@ namespace Duel6::FinalSummaryPresentation {
         auto &layout = plan.layout;
         layout.width = clientWidth; layout.height = clientHeight;
         const bool network = model.scope != Scope::Local;
+        const bool guest = model.scope == Scope::NetworkGuest;
+        constexpr int WaitingHeight = 16;
         const std::string counter = "Rounds: " + std::to_string(model.completedRounds);
         const std::string completion = "End of Game";
         const std::vector<Action> allowed = model.scope == Scope::NetworkHost
                 ? std::vector<Action>{Action::ReturnToLobby, Action::EndSession}
-                : model.scope == Scope::NetworkGuest ? std::vector<Action>{Action::Leave} : std::vector<Action>{};
-        std::vector<std::string> status;
+                : guest ? std::vector<Action>{Action::Leave} : std::vector<Action>{};
         int clearBottom = clientHeight - 16;
         if (network) {
-            status = {"Completed / Session only", "Not saved to local statistics or Elo"};
-            if (model.scope == Scope::NetworkGuest)
-                status.insert(status.begin(), "Waiting for host to return to lobby or end session");
             const int actionWidth = model.scope == Scope::NetworkHost ? 436 : 200;
             layout.footer = {(clientWidth - actionWidth) / 2, clientHeight - 16 - 40, actionWidth, 40};
-            layout.status = {16, layout.footer.y - 16 - int(status.size()) * Pitch,
-                             clientWidth - 32, int(status.size()) * Pitch};
-            clearBottom = layout.status.y - 16;
+            clearBottom = layout.footer.y - 16;
+            if (guest) {
+                layout.status = {16, clearBottom - WaitingHeight, clientWidth - 32, WaitingHeight};
+                clearBottom = layout.status.y - 16;
+            }
         }
 
         const auto &table = model.cumulative;
@@ -216,8 +216,10 @@ namespace Duel6::FinalSummaryPresentation {
         fill(plan, layout.title, Header);
         text(plan, panel.x + (panel.width - textWidth("---SCORE---", 32)) / 2,
              panel.y + ScoreSummaryGeometry::CaptionTop, "---SCORE---", 32);
-        for (std::size_t i = 0; i < status.size(); ++i)
-            text(plan, (clientWidth - textWidth(status[i])) / 2, layout.status.y + int(i) * Pitch, status[i]);
+        if (guest) {
+            const std::string waiting = "Waiting for host to return to lobby or end session";
+            text(plan, (clientWidth - textWidth(waiting, WaitingHeight)) / 2, layout.status.y, waiting, WaitingHeight);
+        }
 
         const int tableLeft = layout.rows.x - plan.scroll.horizontal;
         const Rect headerClip{layout.rows.x, layout.body.y, layout.rows.width, ScoreHeight};

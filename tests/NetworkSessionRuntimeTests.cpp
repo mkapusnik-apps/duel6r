@@ -7918,13 +7918,19 @@ D6R_TEST_CASE("Fitting NET-06 Host and Guest show only cumulative scores and ret
         for (const auto &[y, row]: table) cells.push_back(row);
         D6R_REQUIRE_EQ((std::vector<std::vector<std::string>>{{"K", "A", "D", "K/D", "PTS"},
                 {"Ada", "4", "0", "0", " 4.00", "4"}, {"Bea", "2", "2", "4", " 0.50", "4"}}), cells);
-        std::set<std::string> expected{"---SCORE---", "Rounds: 2", "End of Game",
-                "Completed / Session only", "Not saved to local statistics or Elo"};
+        const std::string waiting = "Waiting for host to return to lobby or end session";
+        std::set<std::string> expected{"---SCORE---", "Rounds: 2", "End of Game"};
         if (host) expected.insert({"Return to lobby", "End session"});
-        else expected.insert({"Leave", "Waiting for host to return to lobby or end session"});
+        else expected.insert({"Leave", waiting});
         D6R_REQUIRE_EQ(expected, chrome);
+        const auto checkStatusText = [&] {
+            D6R_REQUIRE_EQ(!host, f.text(waiting));
+            D6R_REQUIRE(!f.text("Completed / Session only"));
+            D6R_REQUIRE(!f.text("Not saved to local statistics or Elo"));
+        };
         f.draw();
         for (const auto &value: expected) D6R_REQUIRE(f.text(value));
+        checkStatusText();
 
         f.key(SDLK_TAB);
         D6R_REQUIRE_EQ(host ? 1 : 0, f.menu.focus);
@@ -7943,6 +7949,7 @@ D6R_TEST_CASE("Fitting NET-06 Host and Guest show only cumulative scores and ret
         f.draw();
         D6R_REQUIRE(f.text("---SCORE---") && f.text("Ada") && f.text("Bea"));
         D6R_REQUIRE(!f.text("No winner") && !f.text("MATCH SETTINGS"));
+        checkStatusText();
         f.key(SDLK_ESCAPE);
         D6R_REQUIRE(f.menu.confirmation == NetworkMenu::Confirmation::None);
     }
@@ -8001,6 +8008,10 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
     D6R_REQUIRE_EQ(1u, initial.actions.size());
     D6R_REQUIRE_EQ(F::Action::Leave, initial.actions.front().state.action);
     const auto &leave = initial.actions.front().bounds;
+    D6R_REQUIRE_EQ(16, initial.layout.height - leave.y - leave.height);
+    D6R_REQUIRE_EQ(16, initial.layout.status.height);
+    D6R_REQUIRE_EQ(16, leave.y - initial.layout.status.y - initial.layout.status.height);
+    D6R_REQUIRE_EQ(16, initial.layout.status.y - initial.layout.panel.y - initial.layout.panel.height);
     const auto click = [&](const F::Rect &rect) { f.click(rect.x + 5, initial.layout.height - rect.y - 5); };
     f.key(SDLK_TAB);
     D6R_REQUIRE_EQ(1, f.menu.focus); // Overflow retains a navigation focus target.
@@ -8026,8 +8037,8 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
         D6R_REQUIRE_EQ(initial.layout.status.y, p.layout.status.y);
         D6R_REQUIRE_EQ(leave.y, p.actions.front().bounds.y);
         D6R_REQUIRE_EQ(F::Action::Leave, *F::hitAction(p, leave.x + 5, leave.y + 5));
-        const std::set<std::string> fixed{"---SCORE---", "Rounds: 1", "End of Game", "Completed / Session only",
-                "Not saved to local statistics or Elo", "Waiting for host to return to lobby or end session", "Leave"};
+        const std::set<std::string> fixed{"---SCORE---", "Rounds: 1", "End of Game",
+                "Waiting for host to return to lobby or end session", "Leave"};
         std::set<std::string> visible;
         Rows rows;
         std::vector<std::string> headings;
@@ -8044,6 +8055,8 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
                 rows[c.bounds.y + p.scroll.vertical].push_back(c.text);
         }
         for (const auto &value: fixed) D6R_REQUIRE(visible.count(value));
+        D6R_REQUIRE(!visible.count("Completed / Session only"));
+        D6R_REQUIRE(!visible.count("Not saved to local statistics or Elo"));
         D6R_REQUIRE(!visible.count("No winner") && !visible.count("MATCH SETTINGS") && !visible.count("Departed"));
         if (right) D6R_REQUIRE_EQ((std::vector<std::string>{"K", "A", "D", "K/D", "PTS"}), headings);
         for (const auto &[y, cells]: rows) seen[y] = cells;

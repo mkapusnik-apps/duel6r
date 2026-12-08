@@ -114,14 +114,30 @@ D6R_TEST_CASE("Compact finals have one score heading and a distinct split round-
         }
         D6R_REQUIRE_EQ(0, local.layout.footer.height);
         D6R_REQUIRE_EQ(0, local.layout.status.height);
+        sameRect({}, host.layout.status);
+        for (const auto *p: {&host, &guest}) {
+            D6R_REQUIRE(!hasText(*p, "Completed / Session only"));
+            D6R_REQUIRE(!hasText(*p, "Not saved to local statistics or Elo"));
+        }
+        const std::string waiting = "Waiting for host to return to lobby or end session";
+        D6R_REQUIRE(!hasText(host, waiting));
+        D6R_REQUIRE_EQ(1, std::count_if(guest.commands.begin(), guest.commands.end(), [&](const auto &c) {
+            return c.kind == Command::Kind::Text && c.text == waiting;
+        }));
+        const auto &line = findText(guest, waiting);
+        D6R_REQUIRE_EQ(16, guest.layout.status.height);
+        D6R_REQUIRE_EQ(guest.layout.status.y, line.bounds.y);
+        D6R_REQUIRE_EQ(guest.layout.status.height, line.bounds.height);
+        D6R_REQUIRE_EQ(size.first, 2 * line.bounds.x + line.bounds.width);
         D6R_REQUIRE_EQ(16, size.second - host.layout.footer.y - host.layout.footer.height);
         D6R_REQUIRE_EQ(16, size.second - guest.layout.footer.y - guest.layout.footer.height);
+        D6R_REQUIRE(host.layout.panel.y + host.layout.panel.height + 16 <= host.layout.footer.y);
         D6R_REQUIRE_EQ(16, guest.layout.footer.y - guest.layout.status.y - guest.layout.status.height);
         D6R_REQUIRE(guest.layout.panel.y + guest.layout.panel.height + 16 <= guest.layout.status.y);
     }
 }
 
-D6R_TEST_CASE("A solo completed network result uses one score row and keeps external status") {
+D6R_TEST_CASE("A solo completed network result uses one score row and keeps the Guest waiting line") {
     auto model = ordinary();
     const auto local = compose(model, 1280, 720);
     for (const auto *removed: {"Local Play", "Match outcome: Final winner",
@@ -137,9 +153,9 @@ D6R_TEST_CASE("A solo completed network result uses one score row and keeps exte
     model.scope = Scope::NetworkGuest;
     model.cumulative.rows.resize(1); // permitted solo result, not a new winner
     const auto solo = compose(model, 850, 700);
-    D6R_REQUIRE(hasText(solo, "Completed / Session only"));
+    D6R_REQUIRE(!hasText(solo, "Completed / Session only"));
     D6R_REQUIRE(hasText(solo, "Waiting for host to return to lobby or end session"));
-    D6R_REQUIRE(hasText(solo, "Not saved to local statistics or Elo"));
+    D6R_REQUIRE(!hasText(solo, "Not saved to local statistics or Elo"));
     D6R_REQUIRE(!hasText(solo, "No winner"));
     D6R_REQUIRE_EQ(std::size_t(1), solo.bounds.totalRows);
     D6R_REQUIRE_EQ(192, solo.layout.panel.height);
@@ -375,6 +391,12 @@ D6R_TEST_CASE("Network score navigation exposes furniture only for the overflowi
     D6R_REQUIRE(std::none_of(vertical.commands.begin(), vertical.commands.end(), [](const auto &c) {
         return c.text.find("Position ") != std::string::npos;
     }));
+    tall.scope = Scope::NetworkHost;
+    const auto host = compose(tall, 850, 700);
+    D6R_REQUIRE(host.bounds.vertical > 0);
+    sameRect({}, host.layout.status);
+    D6R_REQUIRE_EQ(16, host.layout.panel.y);
+    D6R_REQUIRE_EQ(16, host.layout.footer.y - host.layout.panel.y - host.layout.panel.height);
 }
 
 D6R_TEST_CASE("Fitting compact local table has actual interim width no navigation and no reserved network rows") {
