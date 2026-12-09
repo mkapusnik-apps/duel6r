@@ -1176,7 +1176,7 @@ namespace Duel6 {
             }
         }
 
-        if (event.getCode() == SDLK_ESCAPE) {
+        if (event.getCode() == SDLK_ESCAPE && !event.isRepeat()) {
             close();
         }
     }

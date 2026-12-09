@@ -80,8 +80,8 @@ namespace Duel6::Client {
                   std::shared_ptr<const Network::SessionPassword> password = {},
                   std::string expectedSessionId = {}, std::optional<bool> expectedDedicated = {});
         void cancel();
-        void leave();
-        void endSession();
+        bool leave();
+        bool endSession();
         void setReady(bool ready);
         void startMatch();
         void returnToLobby();
@@ -155,6 +155,7 @@ namespace Duel6::Client {
         void enqueueGuestAction(Network::Lifecycle::ParticipantActionKind kind);
         void enqueueHostCommand(std::vector<std::uint8_t> payload);
         void drainHostCommands();
+        bool requestDeparture(bool end);
         void stopGuest();
     };
 }

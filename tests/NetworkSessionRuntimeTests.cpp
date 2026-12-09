@@ -364,7 +364,7 @@ D6R_TEST_CASE("issue-38 guest participant commands preserve order and reconnect 
     }
 
     runtime.current.journey = Client::NetworkJourney::Reconnecting;
-    runtime.leave();
+    D6R_REQUIRE(runtime.leave());
     D6R_REQUIRE_EQ(1u, runtime.pendingGuestCommands.size());
     const auto leave = Network::Lifecycle::deserializeParticipantAction(
             runtime.pendingGuestCommands.front());
@@ -372,6 +372,30 @@ D6R_TEST_CASE("issue-38 guest participant commands preserve order and reconnect 
     D6R_REQUIRE(leave->kind == Network::Lifecycle::ParticipantActionKind::Leave);
     D6R_REQUIRE(runtime.current.journey == Client::NetworkJourney::Cancelling);
     D6R_REQUIRE_EQ(std::string("Leaving session…"), runtime.current.status);
+}
+
+D6R_TEST_CASE("Runtime rejects stale departures without replacing a terminal outcome") {
+    using Journey = Client::NetworkJourney;
+    for (int role : {0, 1, 2}) for (auto terminal : {Journey::Failure, Journey::HostEnded}) {
+        Client::NetworkSessionRuntime runtime;
+        const bool host = role != 0;
+        runtime.current.host = host;
+        runtime.current.publicSession = role == 2;
+        runtime.current.localParticipantId = 17;
+        runtime.current.canonical = canonical(91, Network::Replication::Phase::Lobby);
+        runtime.current.journey = Journey::Lobby;
+        if (role == 1) runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
+        const auto visible = runtime.snapshot();
+        D6R_REQUIRE(visible.journey == Journey::Lobby);
+        // The confirmation saw Lobby, then the service/worker finished before dispatch.
+        runtime.current.journey = terminal;
+        const std::string failure = terminal == Journey::Failure ? "The session cannot be restored." : "";
+        runtime.current.failure = failure;
+        D6R_REQUIRE(!(host ? runtime.endSession() : runtime.leave()));
+        D6R_REQUIRE(runtime.snapshot().journey == terminal);
+        D6R_REQUIRE_EQ(failure, runtime.snapshot().failure);
+        D6R_REQUIRE(!runtime.pendingHostEnd && runtime.pendingGuestCommands.empty());
+    }
 }
 
 D6R_TEST_CASE("issue-38 admitted local slot count is immutable while valid same-count rebinding remains editable") {
@@ -2462,6 +2486,43 @@ D6R_TEST_CASE("Direct failure and host-ended screens close to main menu without 
     }
 }
 
+D6R_TEST_CASE("Failure supersedes an armed network departure and does not inherit its input") {
+    using Journey = Client::NetworkJourney;
+    using Confirmation = NetworkMenu::Confirmation;
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    for (bool host : {false, true}) for (bool afterDispatch : {false, true}) {
+        f.pushFreshContext();
+        f.lobby(host);
+        menu.setupScreen = host ? NetworkMenu::SetupScreen::Host : NetworkMenu::SetupScreen::Join;
+        menu.showConfirmation(host ? Confirmation::End : Confirmation::Leave);
+        menu.update(0); f.draw();
+        D6R_REQUIRE(menu.confirmationInputArmed);
+        auto &state = menu.runtime.current;
+        if (afterDispatch) {
+            state.publicSession = host;
+            f.key(SDLK_RETURN);
+            D6R_REQUIRE(state.journey == Journey::Cancelling && menu.departure != Confirmation::None);
+            f.draw(); // The last visible screen is now the inert status panel.
+        }
+        state.journey = Journey::Failure;
+        state.failure = "The session cannot be restored.";
+        state.retryBlockReason = Client::NetworkRetryBlockReason::TerminalReconnect;
+        f.key(SDLK_RETURN);
+        D6R_REQUIRE(state.journey == Journey::Failure);
+        D6R_REQUIRE(!menu.runtime.pendingHostEnd);
+        D6R_REQUIRE_EQ(afterDispatch ? 1u : 0u, menu.runtime.pendingGuestCommands.size());
+        menu.update(0); // An already drawn confirmation cannot now activate Edit setup.
+        f.key(SDLK_RETURN);
+        D6R_REQUIRE(state.journey == Journey::Failure && menu.departure == Confirmation::None && !menu.isClosed());
+        f.draw();
+        D6R_REQUIRE(f.text("The session cannot be restored.") && f.text("Edit setup"));
+        D6R_REQUIRE(!f.text("Leave session?") && !f.text("End session for everyone?"));
+        f.key(SDLK_RETURN); // A fresh input on the rendered Failure retains Edit setup.
+        D6R_REQUIRE(state.journey == Journey::Inactive && !menu.isClosed());
+    }
+}
+
 D6R_TEST_CASE("NET-ENTRY production SDL queue hands off entry release shortcuts pointers and return to the current context") {
     char name[] = "network-modal-queue-tests"; char *arguments[] = {name};
     Application application(1, arguments);
@@ -2469,11 +2530,12 @@ D6R_TEST_CASE("NET-ENTRY production SDL queue hands off entry release shortcuts 
     Context::push(main);
     struct PopContexts { ~PopContexts() { while (Context::exists()) Context::pop(); } } pop;
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
-    const auto queueKey = [&](SDL_Keycode code, bool down = true) {
+    const auto queueKey = [&](SDL_Keycode code, bool down = true, bool repeat = false) {
         SDL_Event event{};
         event.type = down ? SDL_KEYDOWN : SDL_KEYUP;
         event.key.state = down ? SDL_PRESSED : SDL_RELEASED;
         event.key.keysym.sym = code;
+        event.key.repeat = repeat;
         D6R_REQUIRE_EQ(1, SDL_PushEvent(&event));
     };
     const auto queuePointer = [&](int x, int y, bool down) {
@@ -2562,33 +2624,61 @@ D6R_TEST_CASE("NET-ENTRY production SDL queue hands off entry release shortcuts 
         D6R_REQUIRE(initialEntry.at(y * initialEntry.getWidth() + x)
                     == reopenedEntry.at(y * reopenedEntry.getWidth() + x));
     D6R_REQUIRE(!menu.pointerHeld); // The release was correctly consumed by the parent, not this context.
-    queueKey(SDLK_ESCAPE); queueKey(SDLK_ESCAPE, false); frameEvents(); frameEvents();
+    queueKey(SDLK_RETURN); queueKey(SDLK_RETURN, false); frameEvents();
+    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host);
+    queueKey(SDLK_ESCAPE);
+    queueKey(SDLK_ESCAPE, true, true);
+    queueKey(SDLK_ESCAPE, false);
+    frameEvents(); D6R_REQUIRE(Context::getCurrent().is(main)); D6R_REQUIRE(queued());
+    frameEvents();
     D6R_REQUIRE_EQ(initialDepth, Context::contextStack.size());
+    D6R_REQUIRE(!main.isClosed() && !application.input.isPressed(SDLK_ESCAPE));
     D6R_REQUIRE_EQ(std::string("7"), main.roundsTextbox->getText());
+    queueKey(SDLK_ESCAPE); frameEvents();
+    D6R_REQUIRE(!Context::exists()); // A fresh Escape still quits MENU-01.
 }
 
 D6R_TEST_CASE("NET-ENTRY common Direct return retains one endpoint and clears scoped secrets") {
-    ReviewMenuFixture f;
-    auto &menu = f.menu;
-    menu.setupScreen = NetworkMenu::SetupScreen::Entry; menu.focus = 1;
-    f.key(SDLK_RETURN);
-    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser);
-    menu.focus = 3; f.key(SDLK_RETURN);
-    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Join && !menu.browserSelection);
-    menu.address = "192.168.1.23"; menu.port = "34567";
+    char name[] = "network-direct-return-tests"; char *arguments[] = {name};
+    Application application(1, arguments);
+    auto &main = *application.menu;
+    auto &menu = *main.networkMenu;
+    Context::push(main);
+    struct PopContexts { ~PopContexts() { while (Context::exists()) Context::pop(); } } pop;
+    const auto key = [&](SDL_Keycode code) {
+        application.keyEvent(Context::getCurrent(), KeyPressEvent(code, SysEvent::ButtonState::PRESSED, 0));
+        if (Context::getCurrent().isClosed()) Context::pop();
+        application.keyEvent(Context::getCurrent(), KeyPressEvent(code, SysEvent::ButtonState::RELEASED, 0));
+    };
+    const auto openBrowser = [&] {
+        key(SDLK_F2);
+        D6R_REQUIRE(menu.isCurrent() && menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+        key(SDLK_TAB); key(SDLK_RETURN);
+        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser);
+    };
+    const auto direct = [&] {
+        menu.focus = 3; key(SDLK_RETURN);
+        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Join && !menu.browserSelection);
+    };
+    openBrowser(); direct();
     menu.address = "operator.example.test"; menu.port = "45678";
     menu.focus = 2; menu.enterText("A B");
     D6R_REQUIRE(menu.password == "A B");
-    f.key(SDLK_ESCAPE);
-    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry && menu.focus == 0);
+    key(SDLK_ESCAPE);
+    D6R_REQUIRE(main.isCurrent() && menu.isClosed());
     D6R_REQUIRE(menu.password.empty());
-    // Even stale state must not cross entry into a different hosting authority.
-    menu.password = "synthetic-private-only"; menu.hostSetup.password = std::make_shared<Network::SessionPassword>(menu.password);
+
+    // A prior browser binding must not transfer its endpoint, authority or
+    // secrets when the user exits the browser and explicitly opens Host.
+    openBrowser();
+    menu.playerHostedAddress = menu.address; menu.playerHostedPort = menu.port;
+    menu.address = "different.example.test"; menu.port = "56789";
     menu.browserSelection = Client::DirectoryListing{}; menu.joinFromBrowser = true;
-    menu.entryRuntimeAvailable = false; f.key(SDLK_RETURN);
-    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
-    D6R_REQUIRE(menu.browserSelection && menu.hostSetup.password);
-    menu.entryRuntimeAvailable = true; f.key(SDLK_RETURN);
+    menu.password = "synthetic-private-only";
+    menu.hostSetup.password = std::make_shared<Network::SessionPassword>(menu.password);
+    key(SDLK_ESCAPE);
+    D6R_REQUIRE(main.isCurrent() && !menu.browserSelection && !menu.hostSetup.password && menu.password.empty());
+    key(SDLK_F2); key(SDLK_RETURN);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
     D6R_REQUIRE(!menu.browserSelection && !menu.joinFromBrowser);
     D6R_REQUIRE(menu.passwordFeedback.empty());
@@ -2596,8 +2686,9 @@ D6R_TEST_CASE("NET-ENTRY common Direct return retains one endpoint and clears sc
     D6R_REQUIRE_EQ(std::string("operator.example.test"), menu.address);
     D6R_REQUIRE_EQ(std::string("45678"), menu.port);
     D6R_REQUIRE(menu.runtime.snapshot().journey == Client::NetworkJourney::Inactive);
-    f.key(SDLK_ESCAPE); menu.focus = 1; f.key(SDLK_RETURN);
-    menu.focus = 3; f.key(SDLK_RETURN);
+    key(SDLK_ESCAPE);
+    D6R_REQUIRE(main.isCurrent());
+    openBrowser(); direct();
     D6R_REQUIRE(menu.address == "operator.example.test" && menu.port == "45678");
     D6R_REQUIRE(menu.password.empty());
 }
@@ -2868,6 +2959,7 @@ D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves inde
     using Journey = Client::NetworkJourney;
     ReviewMenuFixture f;
     auto &menu = f.menu;
+    f.pushFreshContext();
     f.key(SDLK_RETURN);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
     f.draw();
@@ -2935,7 +3027,9 @@ D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves inde
     menu.focus = 0; f.key(SDLK_RETURN); // Edit setup after non-retriable failure.
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0 && menu.sessionName == name);
     f.key(SDLK_ESCAPE);
+    D6R_REQUIRE(menu.isClosed()); Context::pop();
     D6R_REQUIRE(menu.sessionName.empty());
+    menu.open(menu.localPlayers, {}, {}, {}, menu.resolveAppearance);
     f.key(SDLK_RETURN);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.sessionName.empty());
     D6R_REQUIRE(Network::Trust::validSessionName(u8" \u00a0\u3000") && !Network::Trust::validPublicSessionName(u8" \u00a0\u3000"));
@@ -7076,6 +7170,7 @@ D6R_TEST_CASE("PR83 Application Return repeat Tab and modal input isolation for 
     for (const bool host : {false, true}) {
         menu.runtime.current = {};
         menu.runtime.current.host = host;
+        menu.runtime.current.publicSession = host;
         menu.runtime.current.localParticipantId = host ? 1 : 2;
         menu.runtime.current.journey = Client::NetworkJourney::Match;
         menu.runtime.current.canonical = canonical(91, Network::Replication::Phase::ActiveRound);

@@ -191,7 +191,10 @@ namespace Duel6::Client {
             };
             dependencies.guestRecoveryPresentation = [this](auto journey, auto seconds, std::string_view failure) {
                 std::lock_guard<std::mutex> lock(mutex);
-                if (current.journey == NetworkJourney::Cancelling) return;
+                if (current.journey == NetworkJourney::Cancelling
+                    && (!current.canonical || guestCancelled.load()
+                        || (journey != Network::Lifecycle::GuestJourney::HostEnded
+                            && journey != Network::Lifecycle::GuestJourney::ConnectionFailure))) return;
                 if (journey == Network::Lifecycle::GuestJourney::Reconnecting) {
                     if (!restoringOwnedConfiguration) {
                         // Resolve enqueue versus commit from the fresh recovery
@@ -585,6 +588,10 @@ namespace Duel6::Client {
         {
             std::lock_guard<std::mutex> lock(mutex);
             if (!supervisor) return;
+            if (pendingHostEnd && current.journey != NetworkJourney::Cancelling) {
+                pendingHostEnd = false; // The supervisor published a newer outcome.
+                return;
+            }
             if (!pendingHostCommands.empty()) {
                 command = std::move(pendingHostCommands.front());
                 pendingHostCommands.pop_front();
@@ -671,20 +678,30 @@ namespace Duel6::Client {
           current.status = "Cancelling session…"; current.failure.clear(); }
         if (supervisor) (void) supervisor->cancelStartup(); else guestCancelled = true;
     }
-    void NetworkSessionRuntime::leave() {
-        if (supervisor) return;
+    bool NetworkSessionRuntime::requestDeparture(bool end) {
         std::lock_guard<std::mutex> lock(mutex);
-        if (current.journey == NetworkJourney::Reconnecting) pendingGuestCommands.clear();
-        pendingGuestCommands.push_back(Network::Lifecycle::serializeParticipantAction({
-                current.canonical ? current.canonical->sessionId : 0, current.localParticipantId,
-                Network::Lifecycle::ParticipantActionKind::Leave}));
-        current.journey = NetworkJourney::Cancelling; current.status = "Leaving session…";
+        // The guest worker or supervisor can publish a terminal outcome after
+        // the UI reads its snapshot. Validate and enqueue under the same lock.
+        if (current.host != end || !current.canonical || current.localParticipantId == 0
+            || (current.journey != NetworkJourney::Lobby && current.journey != NetworkJourney::Match
+                && current.journey != NetworkJourney::Summary && current.journey != NetworkJourney::Reconnecting))
+            return false;
+        if (supervisor) {
+            if (!end || supervisor->snapshot().state != HostServiceState::Active) return false;
+            pendingHostEnd = true;
+        } else {
+            if (end && !current.publicSession) return false;
+            if (current.journey == NetworkJourney::Reconnecting) pendingGuestCommands.clear();
+            pendingGuestCommands.push_back(Network::Lifecycle::serializeParticipantAction({
+                    current.canonical->sessionId, current.localParticipantId,
+                    Network::Lifecycle::ParticipantActionKind::Leave}));
+        }
+        current.journey = NetworkJourney::Cancelling;
+        current.status = end ? "Ending session…" : "Leaving session…";
+        return true;
     }
-    void NetworkSessionRuntime::endSession() {
-        if (!supervisor) { leave(); return; }
-        { std::lock_guard<std::mutex> lock(mutex); current.journey = NetworkJourney::Cancelling;
-          current.status = "Ending session…"; pendingHostEnd = supervisor != nullptr; }
-    }
+    bool NetworkSessionRuntime::leave() { return requestDeparture(false); }
+    bool NetworkSessionRuntime::endSession() { return requestDeparture(true); }
     NetworkRuntimeSnapshot NetworkSessionRuntime::snapshot() const {
         std::lock_guard<std::mutex> lock(mutex); return current;
     }
@@ -711,9 +728,7 @@ namespace Duel6::Client {
         // service still ends it at the unchanged reservation deadline.
         const auto before = snapshot();
         if (before.publicSession && before.host && before.canonical && guestWorker.joinable()
-            && before.journey != NetworkJourney::Inactive && before.journey != NetworkJourney::Failure
-            && before.journey != NetworkJourney::HostEnded) {
-            leave();
+            && (before.journey == NetworkJourney::Cancelling || endSession())) {
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
             while (std::chrono::steady_clock::now() < deadline
                    && snapshot().journey == NetworkJourney::Cancelling)

@@ -744,6 +744,7 @@ namespace Duel6 {
         sampleNavigationOnOpen = true;
         renderedFinalActions.reset();
         renderingJourney = Client::NetworkJourney::Inactive;
+        renderedConfirmation = false;
         controllerConfirmPress = {}; keyboardConfirmPress = {};
         lastJourney = Client::NetworkJourney::Inactive;
         lastStableJourney = Client::NetworkJourney::Inactive;
@@ -1641,12 +1642,16 @@ namespace Duel6 {
         if (departure != Confirmation::None) return;
         reconcileRestoredLocalPlayers();
         auto snap = runtime.snapshot();
+        clearConfirmedPassword();
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             // Do not turn a press on an old Leave confirmation into either a
             // new Leave request or dismissal of an unseen host-ended notice.
             if (renderingJourney == snap.journey) close();
             return;
         }
+        if (snap.journey == Client::NetworkJourney::Failure
+            && (confirmation != Confirmation::None || renderedConfirmation
+                || renderingJourney == Client::NetworkJourney::Cancelling)) return;
         if (!finalActionsWereRendered(snap)) return;
         if (inputSnapshot) {
             using Journey = Client::NetworkJourney;
@@ -1665,14 +1670,14 @@ namespace Duel6 {
                         || before->settings.roundLimit != now->settings.roundLimit))) return;
             }
         }
-        clearConfirmedPassword();
         if (confirmation != Confirmation::None) {
             if (focus == 0) {
                 if (!confirmationInputArmed) return;
+                const bool accepted = confirmation == Confirmation::End ? runtime.endSession() : runtime.leave();
+                if (!accepted) return;
                 departure = confirmation; confirmation = Confirmation::None;
                 clearPassword();
                 clearSessionName();
-                if (departure == Confirmation::End) runtime.endSession(); else runtime.leave();
             } else { confirmation = Confirmation::None; focus = 0; }
             return;
         }
@@ -1908,11 +1913,14 @@ namespace Duel6 {
     void NetworkMenu::back() {
         if (departure != Confirmation::None) return;
         const auto snap = runtime.snapshot();
+        clearConfirmedPassword();
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             if (renderingJourney == snap.journey) close();
             return;
         }
-        clearConfirmedPassword();
+        if (snap.journey == Client::NetworkJourney::Failure
+            && (confirmation != Confirmation::None || renderedConfirmation
+                || renderingJourney == Client::NetworkJourney::Cancelling)) return;
         if (hostAddressSelectorOpen) { hostAddressSelectorOpen = false; focus = 1; return; }
         if (confirmation != Confirmation::None) { confirmation = Confirmation::None; focus = 0; return; }
         if (!finalActionsWereRendered(snap)) return;
@@ -2199,10 +2207,10 @@ namespace Duel6 {
             runtime.suppressGameplayInput(true);
             runtime.update();
             const auto snap = runtime.snapshot();
-            if (snap.journey == Client::NetworkJourney::Inactive
-                || (snap.journey == Client::NetworkJourney::Failure
-                    && snap.retryBlockReason != Client::NetworkRetryBlockReason::CleanupInProgress)) close();
-            return;
+            if (snap.journey == Client::NetworkJourney::Inactive) { close(); return; }
+            if (snap.journey != Client::NetworkJourney::Failure
+                && snap.journey != Client::NetworkJourney::HostEnded) return;
+            departure = Confirmation::None;
         }
         hostAddressRefreshElapsed += elapsedTime;
         if (hostAddressRefreshElapsed >= 1 && setupScreen == SetupScreen::Host
@@ -3331,6 +3339,7 @@ namespace Duel6 {
     }
 
     void NetworkMenu::drawConfirmation() const {
+        renderedConfirmation = true;
         renderer.setViewMatrix(Matrix::IDENTITY);
         const auto width = service.getVideo().getScreen().getClientWidth();
         const auto height = service.getVideo().getScreen().getClientHeight();
@@ -3375,6 +3384,7 @@ namespace Duel6 {
             snap.status = departure == Confirmation::End ? "Ending session…" : "Leaving session…";
         }
         renderingJourney = snap.journey;
+        renderedConfirmation = false;
         renderedFinalActions = finalActionView(snap);
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             drawRetainedContext(snap, width, height);
@@ -3644,7 +3654,7 @@ namespace Duel6 {
             drawButton(576, 270, 220, 34, joinFromBrowser ? "Return to browser" : "Return to main menu", focus == selected);
             if (!canRetry && !publicSecurityFailure(snap) && !snap.selectedSessionChanged) drawWrappedText(54, 238, retryReason, 92, 4);
         }
-        if (confirmation != Confirmation::None) drawConfirmation();
+        if (confirmation != Confirmation::None && snap.journey != Client::NetworkJourney::Failure) drawConfirmation();
         renderer.setViewMatrix(Matrix::IDENTITY);
     }
 }

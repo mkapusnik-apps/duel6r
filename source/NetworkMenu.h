@@ -133,6 +133,7 @@ namespace Duel6 {
         Confirmation pointerConfirmation = Confirmation::None;
         Client::NetworkJourney pointerJourney = Client::NetworkJourney::Inactive;
         mutable Client::NetworkJourney renderingJourney = Client::NetworkJourney::Inactive;
+        mutable bool renderedConfirmation = false;
         mutable std::optional<FinalActionView> renderedFinalActions;
 
         void beforeStart(Context *) override;
