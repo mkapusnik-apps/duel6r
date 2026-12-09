@@ -2411,6 +2411,7 @@ D6R_TEST_CASE("NET-ENTRY actual main menu backdrop and context dispatch isolate 
     const auto checkRetained = [&] {
         D6R_REQUIRE_EQ(players, main.playerListBox->size()); D6R_REQUIRE_EQ(persons, main.personListBox->size());
         D6R_REQUIRE_EQ(std::string("7"), main.roundsTextbox->getText());
+        D6R_REQUIRE_EQ(7, application.gameSettings.getMaxRounds());
         D6R_REQUIRE(main.gameModeSwitch->currentValue() == mode);
     };
     key(SDLK_F2);
@@ -2428,7 +2429,37 @@ D6R_TEST_CASE("NET-ENTRY actual main menu backdrop and context dispatch isolate 
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host);
     key(SDLK_ESCAPE); D6R_REQUIRE(menu.isClosed()); Context::pop();
     D6R_REQUIRE(Context::getCurrent().is(main)); checkRetained();
-    key(SDLK_F2); D6R_REQUIRE(Context::getCurrent().is(menu) && menu.focus == 0);
+
+    main.roundsTextbox->setText("0"); main.applyRoundsTextbox();
+    const auto focusRounds = [&] {
+        click(main.roundsTextbox->getX() + 8, main.roundsTextbox->getY() - 8);
+        D6R_REQUIRE(main.roundsTextbox->isFocused());
+    };
+    focusRounds();
+    application.textInputEvent(main, TextInputEvent("7"));
+    click(24, 674); // Clicking away from nonempty text does not apply the draft.
+    D6R_REQUIRE(!main.roundsTextbox->isFocused());
+    const auto checkDraft = [&] {
+        D6R_REQUIRE_EQ(std::string("7"), main.roundsTextbox->getText());
+        D6R_REQUIRE_EQ(0, application.gameSettings.getMaxRounds());
+    };
+    checkDraft();
+    for (bool browser : {false, true}) {
+        key(SDLK_F2);
+        D6R_REQUIRE(menu.isCurrent() && menu.setupScreen == NetworkMenu::SetupScreen::Entry && menu.focus == 0);
+        menu.render();
+        if (browser) {
+            click(425, 352);
+            D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser);
+        }
+        checkDraft();
+        if (browser) click(693, 48); else click(425, 305);
+        D6R_REQUIRE(menu.isClosed()); Context::pop();
+        D6R_REQUIRE(main.isCurrent());
+        checkDraft();
+    }
+    focusRounds(); key(SDLK_RETURN);
+    checkRetained(); // The usual Enter action, not the Network round trip, applied 7.
 }
 
 D6R_TEST_CASE("Confirmed guest departure keeps pending delivery inert and never renders entry") {

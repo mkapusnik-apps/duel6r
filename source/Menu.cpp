@@ -1115,7 +1115,8 @@ namespace Duel6 {
     }
 
     void Menu::beforeStart(Context *prevContext) {
-        updateRoundsTextbox();
+        // Network play overlays this menu without applying its Local Play draft.
+        if (!networkMenu || prevContext != networkMenu.get()) updateRoundsTextbox();
         loadPersonData(personDataPath());
         joyRescan();
         SDL_ShowCursor(SDL_ENABLE);
