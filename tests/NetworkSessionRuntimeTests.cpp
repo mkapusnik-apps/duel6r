@@ -2564,7 +2564,8 @@ D6R_TEST_CASE("Reconnect cannot dismiss a failure before rendering its contextua
     ReviewMenuFixture f;
     ReviewController controller(f);
     auto &menu = f.menu;
-    for (bool browser : {false, true}) {
+    for (auto button : {SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_BACK})
+    for (bool browser : {false, true}) for (bool heldBeforeRender : {false, true}) {
         f.pushFreshContext();
         f.lobby(false);
         menu.setupScreen = NetworkMenu::SetupScreen::Join;
@@ -2582,23 +2583,23 @@ D6R_TEST_CASE("Reconnect cannot dismiss a failure before rendering its contextua
         D6R_REQUIRE(!menu.isClosed() && menu.runtime.snapshot().journey == Journey::Failure && menu.focus == 0);
 
         menu.update(0); // Observe Failure before the next render.
-        controller.setButton(SDL_CONTROLLER_BUTTON_B, true);
+        controller.setButton(button, heldBeforeRender); // Also exercises an empty pre-render batch.
         f.draw();
         D6R_REQUIRE(f.text(browser ? "Return to browser" : "Return to main menu"));
-        controller.setButton(SDL_CONTROLLER_BUTTON_B, true); // No intervening update; this is still the old edge.
-        menu.update(0);
-        D6R_REQUIRE(!menu.isClosed() && menu.runtime.snapshot().journey == Journey::Failure);
-        controller.setButton(SDL_CONTROLLER_BUTTON_B, false);
+        controller.setButton(button, true); // Fresh only if the pre-render batch did not see a press.
+        if (heldBeforeRender) {
+            menu.update(0);
+            D6R_REQUIRE(!menu.isClosed() && menu.runtime.snapshot().journey == Journey::Failure);
+            controller.setButton(button, false);
+            controller.setButton(button, true); // Observe release and fresh press without an intervening update.
+        }
         menu.update(0);
         if (browser) {
-            controller.pulse(SDL_CONTROLLER_BUTTON_B);
             D6R_REQUIRE(!menu.isClosed() && menu.setupScreen == NetworkMenu::SetupScreen::Browser);
             D6R_REQUIRE(menu.browser.requested != std::chrono::steady_clock::time_point{});
             D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Inactive);
-        } else {
-            f.key(SDLK_ESCAPE);
-            D6R_REQUIRE(menu.isClosed());
-        }
+        } else D6R_REQUIRE(menu.isClosed());
+        controller.setButton(button, false);
     }
 }
 
@@ -6950,10 +6951,12 @@ D6R_TEST_CASE("PR83 capture flat bundle menu Host Join Retry and effective level
             D6R_REQUIRE_EQ(std::string("The selected port is unavailable. Choose another port and try again."),
                            host.runtime.snapshot().failure);
             ::close(descriptor); close.descriptor = -1;
-            host.focus = 0; enter(host);
+            host.focus = 0; host.render(); enter(host);
         } else enter(host);
         D6R_REQUIRE(pump([&] { return host.runtime.snapshot().journey == Client::NetworkJourney::Lobby; }, 10s));
-        if (transitions == 0) guest.focus = 0; // Retry, rather than re-entering setup.
+        if (transitions == 0) {
+            guest.focus = 0; guest.render(); // Retry the visible failure, not a new setup.
+        }
         enter(guest);
         D6R_REQUIRE(pump([&] { return guest.runtime.snapshot().journey == Client::NetworkJourney::Lobby; }, 10s));
         const auto ready = [&] {

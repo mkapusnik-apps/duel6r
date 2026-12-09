@@ -59,6 +59,19 @@ namespace Duel6 {
                 held = pressed;
             }
         };
+        struct FailurePress {
+            bool held = false, seen = false;
+            void collect(bool pressed, bool visible) {
+                if (!pressed || !visible) seen = false;
+                else if (!held) seen = true;
+                held = pressed;
+            }
+            bool take() {
+                const bool pressed = seen;
+                seen = false;
+                return pressed;
+            }
+        };
         AppService &service;
         Renderer &renderer;
         Font &font;
@@ -122,7 +135,7 @@ namespace Duel6 {
         bool controllerLeft = false, controllerRight = false;
         bool controllerSessionBack = false;
         bool sampleNavigationOnOpen = false;
-        bool polledFailureInputWasUnseen = false;
+        FailurePress failureBackPress, failureSessionBackPress, failureConfirmPress;
         PolledConfirmPress controllerConfirmPress, keyboardConfirmPress;
         Client::NetworkJourney lastJourney = Client::NetworkJourney::Inactive;
         Client::NetworkJourney lastStableJourney = Client::NetworkJourney::Inactive;

@@ -742,7 +742,7 @@ namespace Duel6 {
         confirmation = departure = Confirmation::None; scoreOverlay = false;
         consumedKeyboardActions = 0; previousRoundSummary = false;
         sampleNavigationOnOpen = true;
-        polledFailureInputWasUnseen = false;
+        failureBackPress = {}; failureSessionBackPress = {}; failureConfirmPress = {};
         renderedFinalActions.reset();
         renderingJourney = Client::NetworkJourney::Inactive;
         controllerConfirmPress = {}; keyboardConfirmPress = {};
@@ -2188,20 +2188,25 @@ namespace Duel6 {
 
     void NetworkMenu::inputEventsCollected() {
         if (departure != Confirmation::None) return;
-        // Latch pre-render input until update samples its held state, even if
-        // a rendered frame does not run an update before the next event batch.
-        if (renderingJourney != Client::NetworkJourney::Failure) polledFailureInputWasUnseen = true;
         const auto &controllers = service.getInput().getJoys();
         const auto *controls = localPlayers.empty() ? nullptr : localPlayers.front().controls;
         const auto *shoot = controls ? &controls->getShoot() : nullptr;
         const auto *key = dynamic_cast<const KeyboardButton *>(shoot);
-        const bool controllerHeld = std::any_of(controllers.begin(), controllers.end(), [](const auto &controller) {
-            return controller.isPressed(GameController::CONTROLLER_BUTTON_A);
-        }) || (shoot && !key && shoot->isPressed());
+        const auto pressed = [&](auto button) {
+            return std::any_of(controllers.begin(), controllers.end(), [button](const auto &controller) {
+                return controller.isPressed(button);
+            });
+        };
+        const bool controllerHeld = pressed(GameController::CONTROLLER_BUTTON_A) || (shoot && !key && shoot->isPressed());
+        const bool keyboardHeld = key && key->isPressed();
         // A render can expose new actions before update polls Confirm. Keep the
         // view each source actually saw, even across frames without an update.
         controllerConfirmPress.collect(controllerHeld, renderedFinalActions);
-        keyboardConfirmPress.collect(key && key->isPressed(), renderedFinalActions);
+        keyboardConfirmPress.collect(keyboardHeld, renderedFinalActions);
+        const bool failureVisible = renderingJourney == Client::NetworkJourney::Failure;
+        failureConfirmPress.collect(controllerHeld || keyboardHeld, failureVisible);
+        failureBackPress.collect(pressed(GameController::CONTROLLER_BUTTON_B) || (controls && controls->getPick().isPressed()), failureVisible);
+        failureSessionBackPress.collect(pressed(GameController::CONTROLLER_BUTTON_BACK), failureVisible);
     }
 
     void NetworkMenu::update(Float32 elapsedTime) {
@@ -2334,12 +2339,20 @@ namespace Duel6 {
         const auto priorConfirmation = confirmation;
         const bool firstPoll = sampleNavigationOnOpen;
         sampleNavigationOnOpen = false;
-        const bool unseenFailureInput = currentSnapshot.journey == Client::NetworkJourney::Failure
-                && (polledFailureInputWasUnseen || !actionsWereRendered(currentSnapshot));
-        polledFailureInputWasUnseen = false;
-        if (!firstPoll && !unseenFailureInput && sessionBack && !controllerSessionBack) back();
+        const bool failure = currentSnapshot.journey == Client::NetworkJourney::Failure;
+        const bool backOnFailure = failureBackPress.take();
+        const bool sessionBackOnFailure = failureSessionBackPress.take();
+        const bool confirmOnFailure = failureConfirmPress.take();
+        if (!firstPoll && !failure && sessionBack && !controllerSessionBack) back();
         controllerSessionBack = sessionBack;
         if (isCurrent() && isClosed()) return;
+        if (failure && (backOnFailure || sessionBackOnFailure)) {
+            // These edges saw the failure when pressed, not just at update time.
+            // Back wins over simultaneous Confirm, including on browser recovery.
+            controllerBack = uiBack; controllerConfirm = uiConfirm;
+            back();
+            return;
+        }
         const bool roundSummary = currentSnapshot.journey == Client::NetworkJourney::Match && actions.roundSummary;
         const bool gameplayActive = currentSnapshot.journey == Client::NetworkJourney::Match
                 && currentSnapshot.canonical
@@ -2354,7 +2367,7 @@ namespace Duel6 {
             if (duplicate & Network::Input::Crouch) controllerDown = uiDown;
             if (duplicate & Network::Input::MoveLeft) controllerLeft = uiLeft;
             if (duplicate & Network::Input::MoveRight) controllerRight = uiRight;
-            const bool enteredState = firstPoll || unseenFailureInput || currentSnapshot.journey != lastJourney
+            const bool enteredState = firstPoll || currentSnapshot.journey != lastJourney
                     || roundSummary != previousRoundSummary || confirmation != priorConfirmation;
             if (enteredState) {
                 controllerConfirm = uiConfirm; controllerBack = uiBack;
@@ -2365,10 +2378,11 @@ namespace Duel6 {
             const int resultFocus = resultFocusIndex(currentSnapshot, localPlayers.size());
             const bool resultFocused = confirmation == Confirmation::None && resultFocus >= 0 && focus == resultFocus;
             const bool rankingFocused = confirmation == Confirmation::None && roundSummary && focus == actions.ranking();
-            if (uiBack && !controllerBack) {
+            if (!failure && uiBack && !controllerBack) {
                 back();
                 controllerConfirm = uiConfirm;
-            } else if (uiConfirm && !controllerConfirm) {
+            } else if (failure ? confirmOnFailure && !(duplicate & Network::Input::Shoot)
+                               : uiConfirm && !controllerConfirm) {
                 const auto finalActions = finalActionView(currentSnapshot);
                 const auto &press = keyboardConfirm == SDLK_UNKNOWN ? controllerConfirmPress : keyboardConfirmPress;
                 if (!finalActions || press.view == finalActions)
