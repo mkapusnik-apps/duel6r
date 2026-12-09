@@ -418,7 +418,7 @@ The host application's local supervisor may detect that its own hosted service s
 
 ### Explicit cancel, leave, and end actions
 
-- Guest `Leave` in `NET-04` requires the [lobby confirmation](screens/network-lobby.md#navigation-and-significant-variants). Confirm → guest `MENU-01`; Cancel → current lobby.
+- Guest departure from `NET-04` requires the [lobby confirmation](screens/network-lobby.md#navigation-and-significant-variants). Confirm → guest `MENU-01`; Cancel → current lobby.
 - Guest `Leave session` during `NET-05` requires confirmation: `Leave session? Your players will be removed immediately and the match will continue without reconnect.` Confirm → guest `MENU-01`; Cancel → active match.
 - Guest `Leave` from `NET-06` uses the lobby consequence copy and destination.
 - Guest `Leave session` in `NET-07` requires `Leave session? Your reserved players will be removed now and reconnect will stop.` Confirm → `MENU-01`; Cancel → reconnect continues against the unchanged deadline. The [dedicated controller's reconnect action](screens/network-reconnect.md#public-pilot-functional-contract) retains its own confirmation and End semantics.

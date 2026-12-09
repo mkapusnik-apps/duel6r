@@ -85,7 +85,7 @@ Do not display match or last completed-round outcome, winner identities as outco
 - Intentional Leave or authoritative expiry must remove all slots owned by the participant.
 - A removed player identity must not be reused for another player in the session.
 - Lobby removals are one atomic batch: clear every remaining readiness value, perform no winner evaluation, retain the `Session only` result, and label affected retained rows `Departed`.
-- Guest `Leave` opens `Leave session? Your players will be removed and you will return to the main menu.` The existing `Leave session` action confirms departure, removes the guest, and returns that guest directly to `MENU-01`; `Cancel` returns to the lobby.
+- Guest `Leave session` opens `Leave session? Your players will be removed and you will return to the main menu.` In the confirmation, `Leave session` removes the guest and returns that guest directly to `MENU-01`; `Cancel` returns to the lobby.
 - The host's `End for All` opens `End session for everyone?` Confirm ends the session and returns the host directly to `MENU-01`; guests that accept the valid notice enter `NET-09`. Cancel returns to the lobby.
 - Admission remains available during active rounds and non-final delays, and closes at final outcome under NET-ADM-001 through NET-ADM-016; no new lobby join-in-progress control is added.
 - Starting a new match clears the retained result and session end discards it.
