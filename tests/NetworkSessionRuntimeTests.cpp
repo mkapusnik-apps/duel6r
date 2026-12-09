@@ -4800,6 +4800,134 @@ D6R_TEST_CASE("Network final delay does not carry mapped keyboard Confirm into t
     D6R_REQUIRE_EQ(std::size_t(1), commands.size());
 }
 
+D6R_TEST_CASE("NET-05 live finite progress uses the Local Play counter without raw status") {
+    namespace R = Network::Replication;
+    ReviewMenuFixture f;
+    f.lobby();
+    auto &snap = f.menu.runtime.current;
+    snap.journey = Client::NetworkJourney::Match;
+    auto &state = *snap.canonical;
+    state.phase = R::Phase::ActiveRound;
+    state.round = R::RoundState{};
+    state.round->rosterOrder = {101, 102};
+    state.currentRoundNumber = 9;
+    state.completedRounds = 8;
+    state.settings.roundLimit = 12;
+    state.messages.status = "active-round";
+    state.messages.events = {"An arena event"};
+    const std::string counter = "Rounds:   9| 12";
+    for (const int height: {720, 900}) {
+        f.video.screen = ScreenParameters(1280, height, 24, 24, 0, false);
+        f.draw();
+        const auto &text = reviewTextQuad(f, counter, 16);
+        D6R_REQUIRE_EQ(Color::WHITE, text.material.getColor());
+        D6R_REQUIRE_EQ(581.0f, text.vertices[0].x);
+        D6R_REQUIRE_EQ(float(height - 20), text.vertices[0].y);
+        const auto backing = std::find_if(f.recorder.quads.begin(), f.recorder.quads.end(), [&](const auto &quad) {
+            return quad.material.getTexture() == Texture{} && quad.material.getColor() == Color::BLACK
+                && quad.vertices[0].x == 572 && quad.vertices[2].x == 708
+                && quad.vertices[0].y == height - 21 && quad.vertices[2].y == height - 3;
+        });
+        D6R_REQUIRE(backing != f.recorder.quads.end());
+        D6R_REQUIRE_EQ(BlendFunc::None, backing->blend);
+        D6R_REQUIRE(&*backing < &text);
+        D6R_REQUIRE(reviewTextQuad(f, "An arena event").vertices[2].x < backing->vertices[0].x);
+        D6R_REQUIRE(!f.text("Practice"));
+        for (const auto &entry: f.font.fontCache.entryList)
+            D6R_REQUIRE(entry.text.find("active-round") == std::string::npos);
+    }
+
+    state.settings.roundLimit = 0;
+    f.draw();
+    D6R_REQUIRE(!f.text(counter) && !f.text("Rounds:   9|  0"));
+}
+
+D6R_TEST_CASE("NET-05 practice feedback uses current spawned opposition and local playability") {
+    namespace R = Network::Replication;
+    ReviewMenuFixture f;
+    f.lobby();
+    auto &snap = f.menu.runtime.current;
+    snap.journey = Client::NetworkJourney::Match;
+    auto &state = *snap.canonical;
+    state.phase = R::Phase::ActiveRound;
+    state.currentRoundNumber = 1;
+    state.settings.roundLimit = 3;
+    state.round = R::RoundState{};
+    state.round->rosterOrder = {101, 102};
+    const auto expect = [&](bool practice) {
+        f.draw();
+        D6R_REQUIRE_EQ(practice, f.text("Practice"));
+        if (practice) {
+            const auto &label = reviewTextQuad(f, "Practice", 16);
+            D6R_REQUIRE_EQ(Color::WHITE, label.material.getColor());
+            D6R_REQUIRE_EQ(425.0f, (label.vertices[0].x + label.vertices[2].x) / 2);
+            D6R_REQUIRE(label.vertices[2].y < reviewTextQuad(f, "Rounds:   1|  3").vertices[0].y);
+        }
+    };
+
+    // A reserved, dead opponent is still a member. Waiting or removed is not.
+    state.participants[1].connection = R::ConnectionState::Reconnecting;
+    state.players[1].lifeState = R::LifeState::Dead;
+    expect(false);
+    state.players[1].lifeState = R::LifeState::Departed;
+    expect(true);
+    state.players[1].lifeState = R::LifeState::Waiting;
+    state.round->rosterOrder = {101};
+    expect(true);
+    snap.localParticipantId = 2;
+    expect(false);
+    D6R_REQUIRE(f.text("Your players join next round."));
+    snap.localParticipantId = 1;
+    state.players[0].lifeState = R::LifeState::Dead;
+    expect(false);
+    state.players[0].lifeState = R::LifeState::Alive;
+
+    state.settings.mode = "Team deathmatch";
+    state.settings.teamCount = 2;
+    state.players[0].team = state.players[1].team = 1;
+    state.players[1].lifeState = R::LifeState::Alive;
+    state.round->rosterOrder = {101, 102};
+    expect(true);
+    state.players[1].team = 2;
+    state.players[1].lifeState = R::LifeState::Dead;
+    expect(false);
+
+    state.settings.mode = "Predator";
+    state.settings.teamCount = state.players[0].team = state.players[1].team = 0;
+    auto third = state.players[0];
+    third.playerId = 103;
+    third.rosterPosition = 2;
+    state.players.push_back(third);
+    state.round->rosterOrder.push_back(103);
+    state.players[1].presentationAlpha = 25; // Dead Predator still counts.
+    expect(false);
+    state.players[1].lifeState = R::LifeState::Departed;
+    expect(true); // Two spawned Marines are not opposing sides.
+    state.players[1].presentationAlpha = state.players[2].presentationAlpha = 51; // Invisibility masks role.
+    expect(false); // The accepted frame cannot confirm which masked actor is Predator.
+    state.players[2].presentationAlpha = 255;
+    expect(true); // Both remaining actors are known Marines.
+    state.players[2].lifeState = R::LifeState::Departed;
+    state.players[0].presentationAlpha = 51;
+    expect(true); // One spawned actor cannot have opposition, regardless of opacity.
+
+    snap.presentation.resynchronizing = true;
+    expect(false);
+    D6R_REQUIRE(f.text("Last confirmed state • Synchronizing current state…"));
+    D6R_REQUIRE(f.text("Rounds:   1|  3"));
+    snap.presentation.resynchronizing = false;
+    snap.journey = Client::NetworkJourney::Reconnecting;
+    expect(false);
+    D6R_REQUIRE(f.text("Host • LAN session • Last confirmed state"));
+    snap.journey = Client::NetworkJourney::Match;
+    state.phase = R::Phase::RoundSummary;
+    state.roundEndCountdown = 360;
+    state.score.winner.noWinner = true;
+    expect(false);
+    D6R_REQUIRE(!f.text("Rounds:   1|  3"));
+    D6R_REQUIRE(f.text("World active • 1s") && f.text("Rounds: 1|3"));
+}
+
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {
     ReviewMenuFixture f;
     auto &menu = f.menu;
