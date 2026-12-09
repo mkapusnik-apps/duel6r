@@ -4902,8 +4902,6 @@ D6R_TEST_CASE("NET-05 practice feedback uses current spawned opposition and loca
     state.players[1].lifeState = R::LifeState::Departed;
     state.players[1].presentationAlpha = state.players[2].presentationAlpha = 51; // Invisibility masks role.
     expect(false); // No accepted history confirms which masked actor is Predator.
-    state.players[2].presentationAlpha = 255;
-    expect(true); // Both remaining actors are known Marines.
     state.players[2].lifeState = R::LifeState::Departed;
     state.players[0].presentationAlpha = 51;
     expect(true); // One spawned actor cannot have opposition, regardless of opacity.
@@ -4999,6 +4997,70 @@ D6R_TEST_CASE("NET-05 retains confirmed Predator role through Invisibility only 
         else ++other.matchId;
         expect(other, false);
     }
+}
+
+D6R_TEST_CASE("NET-05 Predator practice remembers opaque Marine evidence but not a solo count") {
+    namespace R = Network::Replication;
+    using ConnectionPresentation = Network::Responsiveness::ConnectionPresentationState;
+    ReviewMenuFixture f;
+    f.lobby();
+    auto &runtime = f.menu.runtime;
+    auto opaque = *runtime.current.canonical;
+    opaque.phase = R::Phase::ActiveRound;
+    opaque.matchId = 4;
+    opaque.currentRoundNumber = 1;
+    opaque.settings.mode = "Predator";
+    opaque.settings.roundLimit = 3;
+    opaque.round = R::RoundState{};
+    opaque.round->roundId = 6;
+    opaque.round->roundNumber = 1;
+    opaque.round->rosterOrder = {101, 102, 103};
+    auto departed = opaque.players[0];
+    departed.playerId = 103;
+    departed.rosterPosition = 2;
+    departed.displayName = "Ivy";
+    departed.lifeState = R::LifeState::Departed;
+    departed.presentationAlpha = 51;
+    opaque.players.push_back(departed);
+    opaque.participants[0].ownedPlayerIds.push_back(departed.playerId);
+    auto ambiguous = opaque;
+    ambiguous.players[1].presentationAlpha = 51;
+    const auto expect = [&](const R::CanonicalState &frame, bool practice,
+                            const ConnectionPresentation &presentation = {}) {
+        runtime.applyCanonical(frame, presentation);
+        f.draw();
+        D6R_REQUIRE_EQ(practice, f.text("Practice"));
+    };
+
+    ConnectionPresentation retained;
+    retained.retainingLastConfirmedState = retained.resynchronizing = true;
+    expect(opaque, false, retained);
+    expect(ambiguous, false); // No current accepted frame has proved a departure.
+    expect(opaque, true);     // Both members are visibly Marines; no role ID was learned.
+    expect(ambiguous, true);  // One now has Invisibility, but the same-round proof holds.
+    expect(ambiguous, false, retained);
+    expect(ambiguous, true);
+
+    auto nextRound = ambiguous;
+    ++nextRound.round->roundId;
+    nextRound.currentRoundNumber = nextRound.round->roundNumber = 2;
+    nextRound.completedRounds = 1;
+    nextRound.round->rosterOrder = {101, 102};
+    expect(nextRound, false);
+
+    f.lobby();
+    auto opposed = opaque;
+    opposed.players.pop_back();
+    opposed.participants[0].ownedPlayerIds.pop_back();
+    opposed.round->rosterOrder = {101, 102};
+    auto solo = opposed;
+    solo.players.pop_back();
+    solo.participants.pop_back();
+    solo.round->rosterOrder.pop_back();
+    solo.players[0].presentationAlpha = 51; // Solo Predator, masked before this client's first frame.
+    opposed.players[0].presentationAlpha = 51;
+    expect(solo, true);
+    expect(opposed, false); // An eligible first-round Marine supplies opposition on spawn.
 }
 
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {

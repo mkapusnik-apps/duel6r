@@ -324,28 +324,46 @@ namespace Duel6::Client {
         const bool activePredatorRound = state.phase == R::Phase::ActiveRound && state.settings.mode == "Predator"
                 && state.round && state.round->roundId != 0;
         if (!activePredatorRound || !prior || !prior->round || prior->round->roundId != state.round->roundId
-            || prior->matchId != state.matchId || prior->sessionId != state.sessionId) observedPredatorId = 0;
+            || prior->matchId != state.matchId || prior->sessionId != state.sessionId) {
+            observedPredatorId = 0;
+            predatorDepartureObserved = false;
+        }
 
         current.confirmedPredatorDeparted = false;
         if (!activePredatorRound || current.journey == NetworkJourney::Cancelling
             || presentation.retainingLastConfirmedState || presentation.reconnecting || presentation.resynchronizing) return;
 
-        if (observedPredatorId == 0) {
+        if (!predatorDepartureObserved && observedPredatorId == 0) {
             // Only the unmasked canonical Predator alpha identifies the selected role.
             const auto &roster = state.round->rosterOrder;
             const auto known = std::find_if(state.players.begin(), state.players.end(), [&](const auto &player) {
                 return player.presentationAlpha == 25 && player.lifeState != R::LifeState::Waiting
                     && std::find(roster.begin(), roster.end(), player.playerId) != roster.end();
             });
-            if (known == state.players.end()) return;
-            observedPredatorId = known->playerId;
+            if (known != state.players.end()) {
+                observedPredatorId = known->playerId;
+            } else {
+                // A nonempty set of entirely opaque members contains only
+                // Marines. Unlike a solo count, this proves the fixed Predator
+                // is gone even if its own departure frame masked the role.
+                bool hasMember = false, allMembersOpaque = true;
+                for (const auto &player: state.players) {
+                    if (player.lifeState != R::LifeState::Alive && player.lifeState != R::LifeState::Dead) continue;
+                    hasMember = true;
+                    allMembersOpaque &= player.presentationAlpha == 255;
+                }
+                predatorDepartureObserved = hasMember && allMembersOpaque;
+            }
         }
         // The role cannot change within a round. A dead or reserved Predator is
         // still a member; only current, accepted removal allows this conclusion.
-        current.confirmedPredatorDeparted = std::none_of(state.players.begin(), state.players.end(),
-                [&](const auto &player) {
-                    return player.playerId == observedPredatorId && player.lifeState != R::LifeState::Departed;
-                });
+        if (!predatorDepartureObserved && observedPredatorId != 0) {
+            predatorDepartureObserved = std::none_of(state.players.begin(), state.players.end(),
+                    [&](const auto &player) {
+                        return player.playerId == observedPredatorId && player.lifeState != R::LifeState::Departed;
+                    });
+        }
+        current.confirmedPredatorDeparted = predatorDepartureObserved;
     }
 
     void NetworkSessionRuntime::receiveHostPayload(const std::vector<std::uint8_t> &payload) {

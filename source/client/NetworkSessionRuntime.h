@@ -107,6 +107,7 @@ namespace Duel6::Client {
         NetworkRuntimeSnapshot current;
         // Presentation evidence scoped to the round in current.canonical.
         Network::Replication::Identity observedPredatorId = 0;
+        bool predatorDepartureObserved = false;
         bool confirmedAdmissionPending = false;
         std::vector<NetworkLocalPlayer> players;
         std::vector<std::uint32_t> sampledActions;

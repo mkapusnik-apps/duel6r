@@ -324,13 +324,11 @@ namespace Duel6 {
 
             std::size_t members = 0;
             bool locallyPlayable = false, opposingTeams = false;
-            bool allMembersOpaque = true;
             std::uint8_t firstTeam = 0;
             for (const auto &player: state.players) {
                 if (player.lifeState == R::LifeState::Alive || player.lifeState == R::LifeState::Dead) {
                     if (members++ == 0) firstTeam = player.team;
                     opposingTeams |= player.team != firstTeam;
-                    allMembersOpaque &= player.presentationAlpha == 255;
                     locallyPlayable |= player.lifeState == R::LifeState::Alive
                         && player.ownerParticipantId == localParticipantId;
                 }
@@ -341,12 +339,7 @@ namespace Duel6 {
             // actors. Local playability gates only the cue, not the opposition rule.
             if (state.settings.mode == "Deathmatch") return members < 2;
             if (state.settings.mode == "Team deathmatch") return !opposingTeams;
-            if (state.settings.mode == "Predator") {
-                // Canonical appearance uses alpha 25 for Predator and 255 for
-                // Marines, but Invisibility overrides either. Only show practice
-                // when the accepted state proves opposition cannot be present.
-                return members < 2 || confirmedPredatorDeparted || allMembersOpaque;
-            }
+            if (state.settings.mode == "Predator") return members < 2 || confirmedPredatorDeparted;
             return false;
         }
 
