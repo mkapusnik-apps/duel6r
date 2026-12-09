@@ -742,9 +742,9 @@ namespace Duel6 {
         confirmation = departure = Confirmation::None; scoreOverlay = false;
         consumedKeyboardActions = 0; previousRoundSummary = false;
         sampleNavigationOnOpen = true;
+        polledFailureInputWasUnseen = false;
         renderedFinalActions.reset();
         renderingJourney = Client::NetworkJourney::Inactive;
-        renderedConfirmation = false;
         controllerConfirmPress = {}; keyboardConfirmPress = {};
         lastJourney = Client::NetworkJourney::Inactive;
         lastStableJourney = Client::NetworkJourney::Inactive;
@@ -1136,7 +1136,7 @@ namespace Duel6 {
         }
         if (!event.isPressed() || event.getButton() != SysEvent::MouseButton::LEFT) return;
         const auto snap = runtime.snapshot();
-        if (!finalActionsWereRendered(snap)) return;
+        if (!actionsWereRendered(snap)) return;
         const Int32 width = service.getVideo().getScreen().getClientWidth();
         const Int32 height = service.getVideo().getScreen().getClientHeight();
         if (snap.journey == Client::NetworkJourney::HostEnded) {
@@ -1147,7 +1147,7 @@ namespace Duel6 {
                 activate();
             return;
         }
-        if (confirmation != Confirmation::None) {
+        if (confirmation != Confirmation::None && snap.journey != Client::NetworkJourney::Failure) {
             const Int32 panelWidth = std::min<Int32>(640, width - 32);
             const Int32 panelHeight = std::min<Int32>(260, height - 32);
             const Int32 left = (width - panelWidth) / 2, bottom = (height - panelHeight) / 2;
@@ -1501,7 +1501,7 @@ namespace Duel6 {
 
     void NetworkMenu::moveFocus(int direction) {
         const auto snap = runtime.snapshot();
-        if (!finalActionsWereRendered(snap)) return;
+        if (!actionsWereRendered(snap)) return;
         if (confirmation == Confirmation::None && snap.journey == Client::NetworkJourney::Inactive
             && setupScreen == SetupScreen::Browser) {
             followInitialBrowserFocus = false;
@@ -1515,7 +1515,7 @@ namespace Duel6 {
             return;
         }
         int count = 1;
-        if (confirmation != Confirmation::None) count = 2;
+        if (confirmation != Confirmation::None && snap.journey != Client::NetworkJourney::Failure) count = 2;
         else if (snap.journey == Client::NetworkJourney::Inactive) {
             if (setupScreen == SetupScreen::Entry) count = 3;
             else if (setupScreen == SetupScreen::Browser) count = 7;
@@ -1630,7 +1630,8 @@ namespace Duel6 {
         return std::nullopt;
     }
 
-    bool NetworkMenu::finalActionsWereRendered(const Client::NetworkRuntimeSnapshot &snap) const {
+    bool NetworkMenu::actionsWereRendered(const Client::NetworkRuntimeSnapshot &snap) const {
+        if (snap.journey == Client::NetworkJourney::Failure) return renderingJourney == snap.journey;
         if (snap.journey == Client::NetworkJourney::Summary && !snap.canonical) return false;
         const auto actions = finalActionView(snap);
         // A runtime update can reset focus and dismiss a confirmation while the
@@ -1649,10 +1650,7 @@ namespace Duel6 {
             if (renderingJourney == snap.journey) close();
             return;
         }
-        if (snap.journey == Client::NetworkJourney::Failure
-            && (confirmation != Confirmation::None || renderedConfirmation
-                || renderingJourney == Client::NetworkJourney::Cancelling)) return;
-        if (!finalActionsWereRendered(snap)) return;
+        if (!actionsWereRendered(snap)) return;
         if (inputSnapshot) {
             using Journey = Client::NetworkJourney;
             const auto isMatchView = [](Journey journey) { return journey == Journey::Match || journey == Journey::Summary; };
@@ -1670,7 +1668,7 @@ namespace Duel6 {
                         || before->settings.roundLimit != now->settings.roundLimit))) return;
             }
         }
-        if (confirmation != Confirmation::None) {
+        if (confirmation != Confirmation::None && snap.journey != Client::NetworkJourney::Failure) {
             if (focus == 0) {
                 if (!confirmationInputArmed) return;
                 const bool accepted = confirmation == Confirmation::End ? runtime.endSession() : runtime.leave();
@@ -1873,6 +1871,8 @@ namespace Duel6 {
         } else if (snap.journey == Client::NetworkJourney::Reconnecting) {
             showConfirmation(snap.host ? Confirmation::End : Confirmation::Leave);
         } else if (snap.journey == Client::NetworkJourney::Failure) {
+            confirmation = Confirmation::None; // The visible failure replaced any prior dialog.
+            renderingJourney = Client::NetworkJourney::Inactive;
             if (snap.selectedSessionChanged) {
                 exitFailure(); return;
             }
@@ -1903,6 +1903,8 @@ namespace Duel6 {
     }
 
     void NetworkMenu::exitFailure() {
+        confirmation = Confirmation::None;
+        renderingJourney = Client::NetworkJourney::Inactive;
         if (!joinFromBrowser) { close(); return; }
         clearPassword();
         clearSessionName();
@@ -1918,20 +1920,19 @@ namespace Duel6 {
             if (renderingJourney == snap.journey) close();
             return;
         }
-        if (snap.journey == Client::NetworkJourney::Failure
-            && (confirmation != Confirmation::None || renderedConfirmation
-                || renderingJourney == Client::NetworkJourney::Cancelling)) return;
+        if (snap.journey == Client::NetworkJourney::Failure) {
+            if (actionsWereRendered(snap)) exitFailure();
+            return;
+        }
         if (hostAddressSelectorOpen) { hostAddressSelectorOpen = false; focus = 1; return; }
         if (confirmation != Confirmation::None) { confirmation = Confirmation::None; focus = 0; return; }
-        if (!finalActionsWereRendered(snap)) return;
+        if (!actionsWereRendered(snap)) return;
         if (snap.journey == Client::NetworkJourney::Starting) runtime.cancel();
         else if (snap.journey == Client::NetworkJourney::Inactive) {
             if (setupScreen == SetupScreen::Join && joinFromBrowser) {
                 clearPassword();
                 setupScreen = SetupScreen::Browser; focus = 0;
             } else close();
-        } else if (snap.journey == Client::NetworkJourney::Failure) {
-            exitFailure();
         } else if (snap.journey == Client::NetworkJourney::Lobby) {
             focus = static_cast<int>(localPlayers.size()) * 2 + 1;
             if (snap.host) focus += 10 + static_cast<int>(snap.canonical ? snap.canonical->players.size() : 0);
@@ -1961,6 +1962,7 @@ namespace Duel6 {
         if (activationKey) hostPasswordActivationKey = SDLK_UNKNOWN;
         const auto snap = runtime.snapshot();
         clearConfirmedPassword();
+        if (snap.journey == Client::NetworkJourney::Failure && !actionsWereRendered(snap)) return;
         if (event.getCode() == SDLK_F5 && snap.host && !snap.publicSession) {
             if (!snap.directoryAvailable && !snap.directoryRegistering) runtime.retryPublication();
             return;
@@ -2000,7 +2002,7 @@ namespace Duel6 {
             if (text) { enterText(text); Network::Trust::secureEraseMemory(text, std::strlen(text)); SDL_free(text); }
             return;
         }
-        if (confirmation != Confirmation::None) {
+        if (confirmation != Confirmation::None && snap.journey != Client::NetworkJourney::Failure) {
             if (event.getCode() == SDLK_ESCAPE) backKey();
             else if (event.getCode() == SDLK_RETURN || event.getCode() == SDLK_SPACE) activateKey();
             else if (event.getCode() == SDLK_UP || event.getCode() == SDLK_LEFT) focusKey(-1);
@@ -2186,6 +2188,9 @@ namespace Duel6 {
 
     void NetworkMenu::inputEventsCollected() {
         if (departure != Confirmation::None) return;
+        // Latch pre-render input until update samples its held state, even if
+        // a rendered frame does not run an update before the next event batch.
+        if (renderingJourney != Client::NetworkJourney::Failure) polledFailureInputWasUnseen = true;
         const auto &controllers = service.getInput().getJoys();
         const auto *controls = localPlayers.empty() ? nullptr : localPlayers.front().controls;
         const auto *shoot = controls ? &controls->getShoot() : nullptr;
@@ -2329,7 +2334,10 @@ namespace Duel6 {
         const auto priorConfirmation = confirmation;
         const bool firstPoll = sampleNavigationOnOpen;
         sampleNavigationOnOpen = false;
-        if (!firstPoll && sessionBack && !controllerSessionBack) back();
+        const bool unseenFailureInput = currentSnapshot.journey == Client::NetworkJourney::Failure
+                && (polledFailureInputWasUnseen || !actionsWereRendered(currentSnapshot));
+        polledFailureInputWasUnseen = false;
+        if (!firstPoll && !unseenFailureInput && sessionBack && !controllerSessionBack) back();
         controllerSessionBack = sessionBack;
         if (isCurrent() && isClosed()) return;
         const bool roundSummary = currentSnapshot.journey == Client::NetworkJourney::Match && actions.roundSummary;
@@ -2346,7 +2354,7 @@ namespace Duel6 {
             if (duplicate & Network::Input::Crouch) controllerDown = uiDown;
             if (duplicate & Network::Input::MoveLeft) controllerLeft = uiLeft;
             if (duplicate & Network::Input::MoveRight) controllerRight = uiRight;
-            const bool enteredState = firstPoll || currentSnapshot.journey != lastJourney
+            const bool enteredState = firstPoll || unseenFailureInput || currentSnapshot.journey != lastJourney
                     || roundSummary != previousRoundSummary || confirmation != priorConfirmation;
             if (enteredState) {
                 controllerConfirm = uiConfirm; controllerBack = uiBack;
@@ -3339,7 +3347,6 @@ namespace Duel6 {
     }
 
     void NetworkMenu::drawConfirmation() const {
-        renderedConfirmation = true;
         renderer.setViewMatrix(Matrix::IDENTITY);
         const auto width = service.getVideo().getScreen().getClientWidth();
         const auto height = service.getVideo().getScreen().getClientHeight();
@@ -3384,7 +3391,6 @@ namespace Duel6 {
             snap.status = departure == Confirmation::End ? "Ending session…" : "Leaving session…";
         }
         renderingJourney = snap.journey;
-        renderedConfirmation = false;
         renderedFinalActions = finalActionView(snap);
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             drawRetainedContext(snap, width, height);

@@ -190,58 +190,71 @@ namespace Duel6::Client {
                 applyCanonical(state, presentation, poses, events);
             };
             dependencies.guestRecoveryPresentation = [this](auto journey, auto seconds, std::string_view failure) {
-                std::lock_guard<std::mutex> lock(mutex);
-                if (current.journey == NetworkJourney::Cancelling
-                    && (!current.canonical || guestCancelled.load()
-                        || (journey != Network::Lifecycle::GuestJourney::HostEnded
-                            && journey != Network::Lifecycle::GuestJourney::ConnectionFailure))) return;
-                if (journey == Network::Lifecycle::GuestJourney::Reconnecting) {
-                    if (!restoringOwnedConfiguration) {
-                        // Resolve enqueue versus commit from the fresh recovery
-                        // snapshot before replaying commands on the next binding.
-                        restoringOwnedConfiguration = true;
-                    }
-                    if (current.journey == NetworkJourney::Reconnecting
-                        && current.reconnectSeconds && seconds)
-                        current.reconnectSeconds = std::min(*current.reconnectSeconds, *seconds);
-                    else current.reconnectSeconds = seconds;
-                } else current.reconnectSeconds.reset();
-                if (journey == Network::Lifecycle::GuestJourney::HostEnded) {
-                    current.journey = NetworkJourney::HostEnded;
-                } else if (journey == Network::Lifecycle::GuestJourney::ConnectionFailure) {
-                    current.journey = NetworkJourney::Failure; current.failure = std::string(failure);
-                    current.retryAllowed = false;
-                    current.retryBlockReason = failure == Network::PublicSession::ControllerExpired
-                                               || failure == Network::PublicSession::Maintenance
-                                               ? NetworkRetryBlockReason::EndedSession
-                                               : NetworkRetryBlockReason::TerminalReconnect;
-                } else if (journey == Network::Lifecycle::GuestJourney::Reconnecting)
-                    current.journey = NetworkJourney::Reconnecting;
+                observeGuestRecovery(journey, seconds, failure);
             };
             std::ostringstream output;
             const int result = Server::HeadlessServer(config, std::move(dependencies)).run(output);
-            std::lock_guard<std::mutex> lock(mutex);
-            if (guestCancelled.load() || current.journey == NetworkJourney::Cancelling) {
-                current = {}; return;
-            }
-            if (current.journey != NetworkJourney::HostEnded && current.journey != NetworkJourney::Inactive) {
-                current.journey = NetworkJourney::Failure;
-                if (current.failure.empty()) current.failure = finalLine(output.str());
-                if (current.failure.empty()) current.failure = result == 0 ? "Connection ended." : "Connection timed out.";
-                current.securityFailure = current.failure == Network::PublicSession::SecurityFailure;
-                if (current.securityFailure) {
-                    current.retryAllowed = false;
-                    current.retryBlockReason = NetworkRetryBlockReason::InvalidSetup;
-                } else if (current.retryBlockReason == NetworkRetryBlockReason::TerminalReconnect
-                           || current.retryBlockReason == NetworkRetryBlockReason::EndedSession) {
-                    current.retryAllowed = false;
-                } else if (current.retryBlockReason != NetworkRetryBlockReason::RestartRequired) {
-                    current.retryAllowed = true;
-                    current.retryBlockReason = NetworkRetryBlockReason::None;
-                }
-            }
+            finishGuestRun(result, output.str());
         });
         return true;
+    }
+
+    void NetworkSessionRuntime::observeGuestRecovery(Network::Lifecycle::GuestJourney journey,
+                                                      std::optional<unsigned> seconds, std::string_view failure) {
+        using GuestJourney = Network::Lifecycle::GuestJourney;
+        std::lock_guard<std::mutex> lock(mutex);
+        if (current.journey == NetworkJourney::Cancelling) {
+            if (!current.canonical || guestCancelled.load()
+                || (journey != GuestJourney::HostEnded && journey != GuestJourney::ConnectionFailure)) return;
+            // The reservation may expire after the worker takes Leave. The
+            // accepted local departure still completes without restoring it,
+            // even though the expired reservation cannot deliver the request.
+            if (departureRequestedDuringReconnect && journey == GuestJourney::ConnectionFailure
+                && failure == Network::Lifecycle::ReconnectExpiredCopy) return;
+        }
+        if (journey == GuestJourney::Reconnecting) {
+            // Resolve enqueue versus commit from the fresh recovery snapshot
+            // before replaying commands on the next binding.
+            restoringOwnedConfiguration = true;
+            if (current.journey == NetworkJourney::Reconnecting && current.reconnectSeconds && seconds)
+                current.reconnectSeconds = std::min(*current.reconnectSeconds, *seconds);
+            else current.reconnectSeconds = seconds;
+            current.journey = NetworkJourney::Reconnecting;
+        } else {
+            current.reconnectSeconds.reset();
+            if (journey == GuestJourney::HostEnded) current.journey = NetworkJourney::HostEnded;
+            else if (journey == GuestJourney::ConnectionFailure) {
+                current.journey = NetworkJourney::Failure; current.failure = std::string(failure);
+                current.retryAllowed = false;
+                current.retryBlockReason = failure == Network::PublicSession::ControllerExpired
+                                            || failure == Network::PublicSession::Maintenance
+                                            ? NetworkRetryBlockReason::EndedSession
+                                            : NetworkRetryBlockReason::TerminalReconnect;
+            }
+        }
+    }
+
+    void NetworkSessionRuntime::finishGuestRun(int result, const std::string &output) {
+        std::lock_guard<std::mutex> lock(mutex);
+        departureRequestedDuringReconnect = false;
+        if (guestCancelled.load() || current.journey == NetworkJourney::Cancelling) {
+            current = {}; return;
+        }
+        if (current.journey == NetworkJourney::HostEnded || current.journey == NetworkJourney::Inactive) return;
+        current.journey = NetworkJourney::Failure;
+        if (current.failure.empty()) current.failure = finalLine(output);
+        if (current.failure.empty()) current.failure = result == 0 ? "Connection ended." : "Connection timed out.";
+        current.securityFailure = current.failure == Network::PublicSession::SecurityFailure;
+        if (current.securityFailure) {
+            current.retryAllowed = false;
+            current.retryBlockReason = NetworkRetryBlockReason::InvalidSetup;
+        } else if (current.retryBlockReason == NetworkRetryBlockReason::TerminalReconnect
+                   || current.retryBlockReason == NetworkRetryBlockReason::EndedSession) {
+            current.retryAllowed = false;
+        } else if (current.retryBlockReason != NetworkRetryBlockReason::RestartRequired) {
+            current.retryAllowed = true;
+            current.retryBlockReason = NetworkRetryBlockReason::None;
+        }
     }
 
     void NetworkSessionRuntime::applyCanonical(
@@ -691,7 +704,8 @@ namespace Duel6::Client {
             pendingHostEnd = true;
         } else {
             if (end && !current.publicSession) return false;
-            if (current.journey == NetworkJourney::Reconnecting) pendingGuestCommands.clear();
+            departureRequestedDuringReconnect = current.journey == NetworkJourney::Reconnecting;
+            if (departureRequestedDuringReconnect) pendingGuestCommands.clear();
             pendingGuestCommands.push_back(Network::Lifecycle::serializeParticipantAction({
                     current.canonical->sessionId, current.localParticipantId,
                     Network::Lifecycle::ParticipantActionKind::Leave}));
@@ -742,6 +756,7 @@ namespace Duel6::Client {
         pendingGuestCommands.clear(); pendingHostCommands.clear();
         restoringOwnedConfiguration = false; restoredLocalPlayers.reset();
         pendingHostEnd = false;
+        departureRequestedDuringReconnect = false;
         gameplayInputSuppressed = false;
         hostInput.reset(); hostPresentation.reset(); deferredHostPresentation.reset();
         deferredHostPresentationUpdates = 0; submittedHostTick.reset();

@@ -398,6 +398,41 @@ D6R_TEST_CASE("Runtime rejects stale departures without replacing a terminal out
     }
 }
 
+D6R_TEST_CASE("Reconnect expiry after taking Leave completes the accepted local departure") {
+    using Journey = Client::NetworkJourney;
+    namespace L = Network::Lifecycle;
+    for (bool leaveFirst : {true, false}) {
+        Client::NetworkSessionRuntime runtime;
+        runtime.current.localParticipantId = 17;
+        runtime.current.canonical = canonical(91, Network::Replication::Phase::Lobby);
+        L::GuestSessionRecovery recovery(91, 17, 1, true);
+        L::ReconnectGrant grant{91, 17, 1, {}};
+        grant.credential.bytes.fill(1);
+        D6R_REQUIRE(recovery.acceptGrant(grant));
+        const auto start = L::TimePoint{};
+        D6R_REQUIRE(recovery.transportClosed(start, true));
+        runtime.observeGuestRecovery(recovery.journey(), recovery.positiveSecondsRemaining(start), recovery.failureCopy());
+        D6R_REQUIRE(runtime.snapshot().journey == Journey::Reconnecting);
+        if (leaveFirst) {
+            D6R_REQUIRE(runtime.leave());
+            D6R_REQUIRE_EQ(1u, runtime.pendingGuestCommands.size());
+            // Mirror the production worker's queue acknowledgement before its
+            // next clock sample; an empty queue cannot mean no Leave was accepted.
+            runtime.pendingGuestCommands.pop_front();
+        }
+        recovery.update(start + std::chrono::seconds(30));
+        D6R_REQUIRE(recovery.journey() == L::GuestJourney::ConnectionFailure && !recovery.retry());
+        runtime.observeGuestRecovery(recovery.journey(), std::nullopt, recovery.failureCopy());
+        D6R_REQUIRE(runtime.snapshot().journey == (leaveFirst ? Journey::Cancelling : Journey::Failure));
+        D6R_REQUIRE(!runtime.leave());
+        runtime.finishGuestRun(2, std::string(recovery.failureCopy()));
+        const auto result = runtime.snapshot();
+        D6R_REQUIRE(result.journey == (leaveFirst ? Journey::Inactive : Journey::Failure));
+        D6R_REQUIRE_EQ(leaveFirst ? std::string() : std::string(L::ReconnectExpiredCopy), result.failure);
+        D6R_REQUIRE(!runtime.departureRequestedDuringReconnect);
+    }
+}
+
 D6R_TEST_CASE("issue-38 admitted local slot count is immutable while valid same-count rebinding remains editable") {
     Client::NetworkSessionRuntime runtime;
     runtime.players = {player("Alpha"), player("Beta")};
@@ -799,6 +834,7 @@ D6R_TEST_CASE("NET-DIR reviewed menu dispatch renders browser states and preserv
         SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_RCTRL, SDLK_RSHIFT, SDLK_RETURN);
     menu.localPlayers = {{"Guest", controls.get(), "K1: Arrows"}};
     const auto originalAddress = menu.address, originalPort = menu.port;
+    menu.render();
     menu.activate(); D6R_REQUIRE_EQ(2, menu.focus);
     menu.update(0); // The normal next frame must not overwrite the edit destination.
     D6R_REQUIRE_EQ(2, menu.focus);
@@ -2523,6 +2559,49 @@ D6R_TEST_CASE("Failure supersedes an armed network departure and does not inheri
     }
 }
 
+D6R_TEST_CASE("Reconnect cannot dismiss a failure before rendering its contextual actions") {
+    using Journey = Client::NetworkJourney;
+    ReviewMenuFixture f;
+    ReviewController controller(f);
+    auto &menu = f.menu;
+    for (bool browser : {false, true}) {
+        f.pushFreshContext();
+        f.lobby(false);
+        menu.setupScreen = NetworkMenu::SetupScreen::Join;
+        menu.joinFromBrowser = browser;
+        menu.runtime.current.journey = menu.lastJourney = Journey::Reconnecting;
+        f.draw();
+        D6R_REQUIRE(f.text("RECONNECTING"));
+        menu.runtime.observeGuestRecovery(Network::Lifecycle::GuestJourney::ConnectionFailure, std::nullopt,
+                                          Network::Lifecycle::ReconnectExpiredCopy);
+        f.key(SDLK_ESCAPE);
+        f.key(SDLK_RETURN);
+        f.key(SDLK_TAB);
+        f.click(686, 285);
+        f.click(425, 285);
+        D6R_REQUIRE(!menu.isClosed() && menu.runtime.snapshot().journey == Journey::Failure && menu.focus == 0);
+
+        menu.update(0); // Observe Failure before the next render.
+        controller.setButton(SDL_CONTROLLER_BUTTON_B, true);
+        f.draw();
+        D6R_REQUIRE(f.text(browser ? "Return to browser" : "Return to main menu"));
+        controller.setButton(SDL_CONTROLLER_BUTTON_B, true); // No intervening update; this is still the old edge.
+        menu.update(0);
+        D6R_REQUIRE(!menu.isClosed() && menu.runtime.snapshot().journey == Journey::Failure);
+        controller.setButton(SDL_CONTROLLER_BUTTON_B, false);
+        menu.update(0);
+        if (browser) {
+            controller.pulse(SDL_CONTROLLER_BUTTON_B);
+            D6R_REQUIRE(!menu.isClosed() && menu.setupScreen == NetworkMenu::SetupScreen::Browser);
+            D6R_REQUIRE(menu.browser.requested != std::chrono::steady_clock::time_point{});
+            D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Inactive);
+        } else {
+            f.key(SDLK_ESCAPE);
+            D6R_REQUIRE(menu.isClosed());
+        }
+    }
+}
+
 D6R_TEST_CASE("NET-ENTRY production SDL queue hands off entry release shortcuts pointers and return to the current context") {
     char name[] = "network-modal-queue-tests"; char *arguments[] = {name};
     Application application(1, arguments);
@@ -3024,7 +3103,7 @@ D6R_TEST_CASE("NET-02 session name accepts exact bounded text and preserves inde
     menu.runtime.observeHostLifecycle(stopped);
     D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Inactive && menu.sessionName == name);
     menu.runtime.current.host = true; menu.runtime.current.journey = Journey::Failure;
-    menu.focus = 0; f.key(SDLK_RETURN); // Edit setup after non-retriable failure.
+    menu.focus = 0; f.draw(); f.key(SDLK_RETURN); // Edit setup after non-retriable failure.
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0 && menu.sessionName == name);
     f.key(SDLK_ESCAPE);
     D6R_REQUIRE(menu.isClosed()); Context::pop();
@@ -3088,7 +3167,7 @@ D6R_TEST_CASE("NET-02 editable Port accepts ASCII digits and rejects invalid tex
     menu.runtime.observeHostLifecycle(stopped);
     D6R_REQUIRE(menu.port == "65535" && menu.sessionName == "Retained" && menu.setupValid(reason));
     menu.runtime.current.host = true; menu.runtime.current.journey = Journey::Failure;
-    menu.focus = 0; f.key(SDLK_RETURN);
+    menu.focus = 0; f.draw(); f.key(SDLK_RETURN);
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0 && menu.port == "65535");
 }
 
@@ -5624,7 +5703,7 @@ D6R_TEST_CASE("NET-DIR selected targets in both hosting modes stay read-only thr
         menu.runtime.current.journey = Client::NetworkJourney::Failure;
         menu.runtime.current.publicSession = dedicated;
         menu.runtime.current.failure = "Connection not authorized.";
-        menu.focus = 0; menu.activate();
+        menu.focus = 0; f.draw(); menu.activate();
         D6R_REQUIRE(menu.boundSelection() && menu.focus == 2 && menu.password == " explicit correction ");
         D6R_REQUIRE_EQ(localCount, menu.localPlayers.size());
         menu.back(); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser && menu.password.empty());
@@ -5658,11 +5737,12 @@ D6R_TEST_CASE("NET-DIR bound metadata overflow reduces body rows and changed sel
     auto &state = menu.runtime.current;
     state.journey = Client::NetworkJourney::Failure; state.publicSession = true;
     state.failure = "Connection not authorized.";
-    menu.focus = 0; menu.activate();
+    menu.focus = 0; f.draw(); menu.activate();
     D6R_REQUIRE(menu.boundDedicated() && menu.focus == 2);
     D6R_REQUIRE_EQ(row.endpoint.host, menu.address);
     state.journey = Client::NetworkJourney::Failure; state.publicSession = true;
     state.selectedSessionChanged = true; state.failure = "Selected session changed. Return to the browser and refresh.";
+    f.draw();
     menu.focus = 0; menu.moveFocus(1); D6R_REQUIRE_EQ(0, menu.focus);
     f.draw(); D6R_REQUIRE(f.text("Return to browser") && !f.text("Retry"));
     menu.activate(); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser);
@@ -6018,7 +6098,7 @@ D6R_TEST_CASE("public reviewed headers failure recovery and full setup slots sta
             D6R_REQUIRE_EQ(reason == "Connection not authorized." ? 2 : 0, menu.focus);
             menu.runtime.current = retainedFailure;
             menu.password = "synthetic-review-only";
-            menu.focus = 1; menu.activate();
+            menu.focus = 1; f.draw(); menu.activate();
             D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser && menu.password.empty());
         }
 
@@ -6729,7 +6809,7 @@ D6R_TEST_CASE("NET-02 Host password Configure Remove and Start handoff preserve 
     D6R_REQUIRE(menu.runtime.snapshot().journey == Journey::Inactive && menu.hostPasswordEditorOpen);
     menu.runtime.current.host = true; menu.runtime.current.journey = Journey::Failure;
     menu.runtime.current.retryAllowed = false;
-    menu.focus = 0; f.key(SDLK_RETURN); // Edit setup.
+    menu.focus = 0; f.draw(); f.key(SDLK_RETURN); // Edit setup.
     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
     D6R_REQUIRE(menu.hostPasswordEditorOpen && menu.password == u8" Exact-Case é ");
     for (int i = 0; i < 3; ++i) controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_DOWN);

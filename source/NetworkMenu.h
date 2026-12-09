@@ -122,6 +122,7 @@ namespace Duel6 {
         bool controllerLeft = false, controllerRight = false;
         bool controllerSessionBack = false;
         bool sampleNavigationOnOpen = false;
+        bool polledFailureInputWasUnseen = false;
         PolledConfirmPress controllerConfirmPress, keyboardConfirmPress;
         Client::NetworkJourney lastJourney = Client::NetworkJourney::Inactive;
         Client::NetworkJourney lastStableJourney = Client::NetworkJourney::Inactive;
@@ -133,14 +134,13 @@ namespace Duel6 {
         Confirmation pointerConfirmation = Confirmation::None;
         Client::NetworkJourney pointerJourney = Client::NetworkJourney::Inactive;
         mutable Client::NetworkJourney renderingJourney = Client::NetworkJourney::Inactive;
-        mutable bool renderedConfirmation = false;
         mutable std::optional<FinalActionView> renderedFinalActions;
 
         void beforeStart(Context *) override;
         void beforeClose(Context *) override;
         void inputEventsCollected() override;
         std::optional<FinalActionView> finalActionView(const Client::NetworkRuntimeSnapshot &snapshot) const;
-        bool finalActionsWereRendered(const Client::NetworkRuntimeSnapshot &snapshot) const;
+        bool actionsWereRendered(const Client::NetworkRuntimeSnapshot &snapshot) const;
         void activate(SDL_Keycode keyboardSource = SDLK_UNKNOWN,
                       const Client::NetworkRuntimeSnapshot *inputSnapshot = nullptr);
         void showConfirmation(Confirmation value);
