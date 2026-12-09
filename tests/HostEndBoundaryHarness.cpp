@@ -40,12 +40,12 @@ namespace {
         return ntohs(address.sin_port);
     }
 
-    void key(Application &application, NetworkMenu &menu, SDL_Keycode code) {
+    void key(Application &application, Context &context, SDL_Keycode code) {
         for (const auto type: {SDL_KEYDOWN, SDL_KEYUP}) {
             SDL_Event event{};
             event.type = type; event.key.type = type; event.key.keysym.sym = code;
             D6R_REQUIRE_EQ(1, SDL_PushEvent(&event));
-            application.processEvents(menu);
+            application.processEvents(context);
         }
     }
 
