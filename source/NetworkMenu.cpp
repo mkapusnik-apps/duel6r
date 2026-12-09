@@ -77,6 +77,8 @@ namespace Duel6 {
         constexpr Int32 LobbyResultWidth = 534, LobbyResultHeight = 215;
         constexpr Int32 LobbyResultWheelRight = 818;
         constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, LobbyResultWidth - 42, 152};
+        constexpr Int32 LobbySettingsLeft = 578, LobbySettingsRight = 816;
+        constexpr Int32 LobbySettingsTop = 482, LobbyRetainedSettingsBottom = 196;
 
         constexpr Int32 lobbyReadyWidth(bool host) {
             return host ? 88 : 220;
@@ -575,8 +577,6 @@ namespace Duel6 {
             Int32 height = 0;
         };
 
-        constexpr Int32 LobbySettingLeft = 584;
-
         using SettingRow = GameSettingsPresentation::Row;
         // Focus IDs stay in activation order, independently of screen position.
         constexpr std::array LobbySettingFocusOrder{
@@ -587,7 +587,7 @@ namespace Duel6 {
         std::optional<LobbySettingRectangle> lobbySettingRectangle(SettingRow row, bool team) {
             using namespace GameSettingsPresentation;
             if (!visible(row, team)) return std::nullopt;
-            return LobbySettingRectangle{LobbySettingLeft, stackY(row, team, 427), 226, 19};
+            return LobbySettingRectangle{LobbySettingsLeft + 6, stackY(row, team, 427), 226, 19};
         }
 
         std::optional<int> lobbySettingHit(Int32 x, Int32 y, bool team) {
@@ -1495,8 +1495,12 @@ namespace Duel6 {
                 if (scale <= 0) return;
                 const int x = int((event.getX() - (width - Int32(CanvasWidth * scale)) / 2) / scale);
                 const int y = int((event.getY() - (height - Int32(CanvasHeight * scale)) / 2) / scale);
-                // Narrowing the result must not route wheel input in the former
-                // result band (now also the gap and sidebar) to membership.
+                // Keep the full retained sidebar and its gutter out of membership scrolling.
+                constexpr Int32 gutterLeft = LobbyResultLeft + LobbyResultWidth;
+                if (pointerInside(x, y, gutterLeft, LobbyRetainedSettingsBottom,
+                                  LobbySettingsRight - gutterLeft, LobbySettingsTop - LobbyRetainedSettingsBottom))
+                    return;
+                // Preserve the passive wheel band of the original full-width result.
                 if (pointerInside(x, y, LobbyResultLeft, LobbyResultBottom,
                                   LobbyResultWheelRight - LobbyResultLeft, LobbyResultHeight)) return;
             }
@@ -3082,10 +3086,9 @@ namespace Duel6 {
         drawField(42, participants.bottom + 2, participants.width - 4, participants.top - 42 - participants.bottom);
         drawPlayers(state, snap.host, snap.publicSession);
         const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
-        const Int32 settingsBottom = state.result.available ? 196 : rosterLayout.bottom;
-        constexpr Int32 settingsLeft = LobbySettingLeft - 6;
-        constexpr Int32 settingsWidth = 816 - settingsLeft;
-        drawPanel(settingsLeft, settingsBottom, settingsWidth, 482 - settingsBottom, "HOST MATCH SETTINGS");
+        const Int32 settingsBottom = state.result.available ? LobbyRetainedSettingsBottom : rosterLayout.bottom;
+        drawPanel(LobbySettingsLeft, settingsBottom, LobbySettingsRight - LobbySettingsLeft,
+                  LobbySettingsTop - settingsBottom, "HOST MATCH SETTINGS");
         const std::array<std::string, LobbySettingFocusOrder.size()> settingLabels{
                 "Mode:", "Teams:", "Friendly fire", "", "Level:", "Rounds 1–99:",
                 "Assistance", "Quick Liquid", "Burnable Trees"};
@@ -3217,7 +3220,7 @@ namespace Duel6 {
                                      static_cast<std::size_t>((valueRight - insetLeft - 4) / charWidth));
             }
             // Keep the focus outset and its stroke inside the settings panel.
-            const Int32 focusLeft = std::max(rectangle.left, settingsLeft + 4);
+            const Int32 focusLeft = std::max(rectangle.left, LobbySettingsLeft + 4);
             const Int32 focusBottom = std::max(rectangle.bottom, settingsBottom + 4);
             drawFocusKeyline(focusLeft, focusBottom,
                              rectangle.left + rectangle.width - focusLeft,

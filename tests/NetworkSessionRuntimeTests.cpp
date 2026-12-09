@@ -9627,20 +9627,25 @@ D6R_TEST_CASE("NET-04-R wheel over the sidebar and gap preserves settings focus 
         f.lobby(true, true);
         f.menu.runtime.current.canonical->settings.mode = "Team deathmatch";
         f.menu.setupScroll = 0;
-        f.menu.focus = 8; // Rounds.
-        f.draw();
         const auto scale = size.second / 700.0f;
         const auto wheel = [&](int x, int y) {
             const int px = (size.first - int(850 * scale)) / 2 + int(x * scale);
             f.menu.mouseWheelEvent(MouseWheelEvent(px, int(y * scale), 1, -1));
         };
-        for (const auto &point: {std::pair{100,268}, std::pair{570,268}, std::pair{600,268}}) {
-            wheel(point.first, point.second);
-            D6R_REQUIRE_EQ(0, f.menu.setupScroll);
-            D6R_REQUIRE_EQ(8, f.menu.focus);
-            D6R_REQUIRE_EQ(0, f.menu.retainedScroll.vertical);
-            D6R_REQUIRE_EQ(0, f.menu.retainedScroll.horizontal);
+        for (const auto &[focus, y]: {std::pair{3, 436}, std::pair{8, 268}}) { // Mode, then Rounds.
+            f.menu.focus = focus;
+            f.draw();
+            for (const int x: {570, 600, 814}) { // Gutter, row, and panel padding.
+                wheel(x, y);
+                D6R_REQUIRE_EQ(0, f.menu.setupScroll);
+                D6R_REQUIRE_EQ(focus, f.menu.focus);
+                D6R_REQUIRE_EQ(0, f.menu.retainedScroll.vertical);
+                D6R_REQUIRE_EQ(0, f.menu.retainedScroll.horizontal);
+            }
         }
+        wheel(100, 268); // Unfocused result also stays passive.
+        D6R_REQUIRE_EQ(0, f.menu.setupScroll);
+        D6R_REQUIRE_EQ(8, f.menu.focus);
         wheel(200, 420); // The membership list still owns its existing wheel path.
         D6R_REQUIRE_EQ(1, f.menu.setupScroll);
         D6R_REQUIRE_EQ(2, f.menu.focus);
@@ -9727,16 +9732,18 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
         click(100, 200);
         const int resultFocus = static_cast<int>(f.menu.localPlayers.size() * 2 + 12 + state.players.size());
         D6R_REQUIRE_EQ(resultFocus, f.menu.focus);
-        const auto [wheelX, wheelY] = toClient(600, 268);
         const auto membershipScroll = f.menu.setupScroll;
-        f.menu.mouseWheelEvent(MouseWheelEvent(wheelX, wheelY, 1, -1));
-        D6R_REQUIRE_EQ(64, plan().scroll.horizontal);
-        D6R_REQUIRE(plan().scroll.vertical > 0);
-        D6R_REQUIRE_EQ(membershipScroll, f.menu.setupScroll);
-        D6R_REQUIRE_EQ(resultFocus, f.menu.focus);
-        f.menu.mouseWheelEvent(MouseWheelEvent(wheelX, wheelY, -1, 1));
-        D6R_REQUIRE_EQ(0, plan().scroll.horizontal);
-        D6R_REQUIRE_EQ(0, plan().scroll.vertical);
+        for (const int y: {436, 268}) {
+            const auto [wheelX, wheelY] = toClient(600, y);
+            f.menu.mouseWheelEvent(MouseWheelEvent(wheelX, wheelY, 1, -1));
+            D6R_REQUIRE_EQ(64, plan().scroll.horizontal);
+            D6R_REQUIRE(plan().scroll.vertical > 0);
+            D6R_REQUIRE_EQ(membershipScroll, f.menu.setupScroll);
+            D6R_REQUIRE_EQ(resultFocus, f.menu.focus);
+            f.menu.mouseWheelEvent(MouseWheelEvent(wheelX, wheelY, -1, 1));
+            D6R_REQUIRE_EQ(0, plan().scroll.horizontal);
+            D6R_REQUIRE_EQ(0, plan().scroll.vertical);
+        }
         const auto clickArrow = [&](const F::Rect &rect) {
             click(rect.x + rect.width / 2, 700 - rect.y - rect.height / 2);
         };
