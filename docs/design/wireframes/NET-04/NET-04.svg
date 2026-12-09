@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="850" viewBox="0 0 900 850">
   <title>NET-04 — Current host settings with dedicated header variant</title>
-  <desc>Fixed 850 by 700 logical desktop canvas. The ordinary dedicated Host has no static consequence message. Taller Participants and Players and Controls bodies fit three and seven rows under fixed headings; title strips retain totals. The roster and settings bottoms align. The footer shows the compact Host readiness toggle, all-ready status, Start match and End for All on one row. The Guest toggle keeps its width and aligns with Leave session; Guest guidance and list allocation stay unchanged.</desc>
+  <desc>Fixed 850 by 700 logical desktop canvas. The ordinary dedicated Host has no static consequence message. Taller Participants and Players and Controls bodies fit three and seven rows under fixed headings; title strips retain totals. The roster and settings bottoms align. The footer shows Not Ready for the ready Host, all-ready status, Start match and End for All on one row. The Guest toggle follows the same action-caption rule, keeps its width and aligns with Leave session; Guest guidance and list allocation stay unchanged.</desc>
   <rect width="900" height="850" fill="white"/>
   <g fill="none" stroke="black" stroke-width="1">
     <rect x="25" y="20" width="850" height="700"/>
@@ -73,7 +73,7 @@
     <text x="633" y="432">Assistance: On</text>
     <text x="633" y="456">Quick Liquid: Off</text>
     <text x="633" y="480">Burnable Trees: On</text>
-    <text x="109" y="659" text-anchor="middle">Ready</text>
+    <text x="109" y="659" text-anchor="middle">Not Ready</text>
     <text x="425" y="659" text-anchor="end">All participants are ready.</text><text x="538" y="659" text-anchor="middle">Start match</text><text x="770" y="659" text-anchor="middle">End for All</text>
     <text x="25" y="764">ANNOTATIONS — structure only. Equal participant/roster widths; settings/roster bottoms align.</text>
     <text x="25" y="789">Player-hosted header retains directory feedback. Dedicated header has no publication target.</text>

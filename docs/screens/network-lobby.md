@@ -104,7 +104,7 @@ Do not display match or last completed-round outcome, winner identities as outco
 - Required separate labels include participant role, ownership, `Connected` or `Reconnecting`, and readiness.
 - Validation copy must not disclose a peer-supplied name, release value, capability, path, hash, count, credential, address, threshold, payload, or raw filesystem value.
 - Example Start reason: `Waiting for Guest 2 to be ready.` Example Ready reason: `Assign a control to Cora`.
-- Focus order follows participant-owned controls, Ready, host-owned settings where applicable, Start match, and Leave/End session. Read-only controls are skipped.
+- Focus order follows participant-owned controls, the readiness button, host-owned settings where applicable, Start match, and Leave/End session. Read-only controls are skipped.
 - Focus order must not include a hidden or disabled Add, Remove, or Transfer player-slot target because those actions do not exist after admission.
 - Keyboard Tab or directional controller input traverses; Enter/Space/controller Confirm activates; Escape/controller Back focuses Leave/End session rather than silently abandoning the session.
 - Each participant must be able to assign established keyboard and detected supported controller presets only to that participant's owned local players.
