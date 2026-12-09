@@ -3537,7 +3537,7 @@ D6R_TEST_CASE("UX-NET geometry keeps endpoint gaps Host password controls Join h
     }
 }
 
-D6R_TEST_CASE("UX-NET-04 participant width top and settings bottom align without changing retained layout") {
+D6R_TEST_CASE("UX-NET-04 ordinary panels align and retained settings sit beside the result") {
     ReviewMenuFixture f;
     const auto fill = [&](int x, int y, int width, int height, Color color) {
         return std::any_of(f.recorder.quads.begin(), f.recorder.quads.end(), [&](const auto &quad) {
@@ -3571,7 +3571,10 @@ D6R_TEST_CASE("UX-NET-04 participant width top and settings bottom align without
                     D6R_REQUIRE(fill(42, rosterBottom + 2, 522, host ? 170 : 146, Color::WHITE));
                     D6R_REQUIRE(!fill(40, host ? 84 : 164, 220, 24, Color(192)));
                 } else {
-                    D6R_REQUIRE(fill(406, 350, 410, 132, Color(192))); // Compact result layout unchanged.
+                    D6R_REQUIRE(fill(578, 196, 238, 286, Color(192)));
+                    D6R_REQUIRE(fill(32, 135, 534, 215, Color(192)));
+                    D6R_REQUIRE(fill(42, 145, 514, 156, Color::WHITE));
+                    D6R_REQUIRE(!fill(406, 350, 410, 132, Color(192)));
                 }
                 D6R_REQUIRE(fill(40, 54, host ? 88 : 220, 24, Color(192)));
                 D6R_REQUIRE_EQ(before, lobbyConfigurationFingerprint(f.menu.runtime.snapshot()));
@@ -6299,27 +6302,23 @@ D6R_TEST_CASE("UX-NET-04 settings retain bounded cycle values checkbox states an
             D6R_REQUIRE(f.text(text));
         D6R_REQUIRE(f.text("Mode:") && f.text("Rounds 1–99:"));
         D6R_REQUIRE_EQ(host, f.text("↻"));
-        const int left = retained ? 408 : 584;
-        const int bottom = retained ? 440 : 427;
-        const int width = retained ? 198 : 226;
-        D6R_REQUIRE_EQ(host, f.frame(retained ? left : left - 2, bottom - 2,
-                                     width + (retained ? 2 : 4), (retained ? 18 : 19) + 4, 2));
+        constexpr int left = 584, bottom = 427, width = 226;
+        D6R_REQUIRE_EQ(host, f.frame(left - 2, bottom - 2, width + 4, 23, 2));
         const auto textAt = [&](const std::string &text, int x, int y) {
             const auto &quad = reviewTextQuad(f, text, 16);
             D6R_REQUIRE(quad.vertices[0].x >= x && quad.vertices[2].x <= x + width - 4);
             D6R_REQUIRE_EQ(float(y), quad.vertices[0].y);
         };
-        const int modifierLeft = retained ? 612 : left;
         textAt("Team deathmatch", left, bottom + 1);
-        textAt("Teams:", left, retained ? 419 : 400);
-        textAt("Friendly fire: On", left, retained ? 397 : 372);
-        textAt("Assistance: On", modifierLeft, retained ? 441 : 344);
-        textAt("Quick Liquid: Off", modifierLeft, retained ? 419 : 316);
-        textAt("Burnable Trees: On", modifierLeft, retained ? 397 : 288);
-        textAt("99", modifierLeft, retained ? 375 : 260);
-        textAt("Shuffle all levels", left, retained ? 375 : 232);
-        const auto levelName = "ž" + std::string(retained ? (host ? 12 : 14) : (host ? 16 : 17), 'x') + "…";
-        const int levelY = retained ? 353 : 204;
+        textAt("Teams:", left, 400);
+        textAt("Friendly fire: On", left, 372);
+        textAt("Assistance: On", left, 344);
+        textAt("Quick Liquid: Off", left, 316);
+        textAt("Burnable Trees: On", left, 288);
+        textAt("99", left, 260);
+        textAt("Shuffle all levels", left, 232);
+        const auto levelName = "ž" + std::string(host ? 16 : 17, 'x') + "…";
+        const int levelY = 204;
         textAt(levelName, left, levelY);
         const auto &level = reviewTextQuad(f, levelName, 16);
         const auto &levelLabel = reviewTextQuad(f, "Level:", 16);
@@ -6329,7 +6328,7 @@ D6R_TEST_CASE("UX-NET-04 settings retain bounded cycle values checkbox states an
         int markers = 0, insets = 0;
         for (const auto &quad: f.recorder.quads) {
             if (quad.vertices[0].x < left || quad.vertices[2].x > 810
-                || quad.vertices[0].y < (retained ? 352 : 203) || quad.vertices[2].y > bottom + 19) continue;
+                || quad.vertices[0].y < 203 || quad.vertices[2].y > bottom + 19) continue;
             if (quad.material.getTexture() == Texture{} && quad.material.getColor() == Color::WHITE) {
                 ++insets;
                 if (quad.vertices[0].y == levelY - 1) {
@@ -6349,14 +6348,14 @@ D6R_TEST_CASE("UX-NET-04 settings retain bounded cycle values checkbox states an
         D6R_REQUIRE_EQ(host ? 5 : 0, insets);
         // Checked and unchecked squares use opposite MENU-01 bevels; guests get neither.
         const int squareX = left + 4;
-        const int squareY = retained ? 397 : 372;
+        const int squareY = 372;
         const auto checked = std::find_if(f.recorder.lines.begin(), f.recorder.lines.end(), [&](const auto &line) {
             return line.start.x == squareX && line.start.y == squareY
                 && line.end.x == squareX && line.end.y == squareY + 15 && line.color == Color::BLACK;
         });
         D6R_REQUIRE_EQ(host, checked != f.recorder.lines.end());
-        const int offX = modifierLeft + 4;
-        const int offY = retained ? 419 : 316;
+        const int offX = left + 4;
+        const int offY = 316;
         const auto unchecked = std::find_if(f.recorder.lines.begin(), f.recorder.lines.end(), [&](const auto &line) {
             return line.start.x == offX && line.start.y == offY
                 && line.end.x == offX && line.end.y == offY + 15 && line.color == Color(235);
@@ -6368,30 +6367,26 @@ D6R_TEST_CASE("UX-NET-04 settings retain bounded cycle values checkbox states an
                 [&](const auto &item) { return item.texture == quad.material.getTexture(); });
             if (entry == f.font.fontCache.entryList.end()) continue;
             const float x = quad.vertices[0].x, y = quad.vertices[0].y;
-            if (x < left || y < (retained ? 351 : 203) || y > bottom + 1) continue;
+            if (x < left || y < 203 || y > bottom + 1) continue;
             D6R_REQUIRE_EQ(16.0f, quad.vertices[2].y - y);
-            const int rowLeft = retained && x >= 612 ? 612 : left;
-            D6R_REQUIRE(quad.vertices[2].x <= rowLeft + width - 2);
+            D6R_REQUIRE(quad.vertices[2].x <= left + width - 2);
         }
         D6R_REQUIRE_EQ(before, lobbyConfigurationFingerprint(f.menu.runtime.snapshot()));
         D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty());
         if (host && retained) {
-            f.menu.focus = 7; // Team Level is the lowest row, directly above the scoreboard.
+            f.menu.focus = 7; // Team Level is the lowest sidebar row.
             f.draw();
-            const auto focused = std::find_if(f.recorder.frames.begin(), f.recorder.frames.end(), [&](const auto &frame) {
-                return frame.width == 2 && frame.position.x >= 406 && frame.position.x < 460
-                    && frame.position.y >= 350 && frame.position.y < levelY + 2;
-            });
-            D6R_REQUIRE(focused != f.recorder.frames.end());
-            D6R_REQUIRE(focused->position.x - focused->width / 2 > 406);
-            D6R_REQUIRE(focused->position.y - focused->width / 2 > 350);
-            D6R_REQUIRE(focused->position.y + focused->size.y >= levelY + 16);
+            D6R_REQUIRE(f.frame(582, 201, 230, 23, 2));
         }
         state.settings.mode = "Deathmatch";
         f.draw();
         D6R_REQUIRE(!f.text("Friendly fire: On") && !f.text("Teams:"));
-        textAt("Assistance: On", modifierLeft, retained ? 441 : 400);
-        textAt("Shuffle all levels", left, retained ? 419 : 288);
+        textAt("Assistance: On", left, 400);
+        textAt("Quick Liquid: Off", left, 372);
+        textAt("Burnable Trees: On", left, 344);
+        textAt("99", left, 316);
+        textAt("Shuffle all levels", left, 288);
+        textAt(levelName, left, 260);
     }
 }
 
@@ -6505,7 +6500,7 @@ D6R_TEST_CASE("UX-NET-04 settings preserve whole-row press wrap toggles traversa
     D6R_REQUIRE_EQ(0, menu.focus); D6R_REQUIRE_EQ(queued, menu.runtime.pendingHostCommands.size());
 }
 
-D6R_TEST_CASE("UX-NET-04 settings hit targets follow the compact columns and collapse hidden Team rows") {
+D6R_TEST_CASE("UX-NET-04 settings hit targets follow one stack and collapse hidden Team rows") {
     ReviewMenuFixture f;
     auto &menu = f.menu;
     f.lobby(true, true);
@@ -6519,33 +6514,56 @@ D6R_TEST_CASE("UX-NET-04 settings hit targets follow the compact columns and col
     menu.hostSetup.fixedLevel = menu.availableLevels.front();
     menu.hostSetup.levelPlan = "Shuffle all levels";
     f.draw();
-    const auto click = [&](int x, int y) { f.click(x, y); f.click(x, y, false); };
-    click(797, 383); // Trailing cycle marker on the right, not a separate focus stop.
+    const auto click = [&](int x, int y) {
+        const auto width = f.video.screen.getClientWidth(), height = f.video.screen.getClientHeight();
+        const auto scale = std::min(1.35f, std::min(width / 850.0f, height / 700.0f));
+        const int px = (width - int(850 * scale)) / 2 + int(x * scale);
+        const int py = (height - int(700 * scale)) / 2 + int(y * scale);
+        f.click(px, py); f.click(px, py, false);
+    };
+    click(797, 268); // Trailing cycle marker, not a separate focus stop.
     D6R_REQUIRE_EQ(8, menu.focus);
     D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
-    click(500, 360); // The left column's displayed Level works even under a non-fixed plan.
+    click(590, 212); // The Level label works even under a non-fixed plan.
     D6R_REQUIRE_EQ(7, menu.focus);
     D6R_REQUIRE_EQ(menu.availableLevels.back(), menu.hostSetup.fixedLevel);
     D6R_REQUIRE_EQ(std::string("Fixed level"), menu.hostSetup.levelPlan);
     D6R_REQUIRE_EQ(std::size_t(2), menu.runtime.pendingHostCommands.size());
-    click(608, 450); // Gap between columns.
+    click(500, 449); // Former left column.
+    click(790, 449); // Former right column, now above the first row.
+    click(590, 421); // Gap between rows.
     D6R_REQUIRE_EQ(std::size_t(2), menu.runtime.pendingHostCommands.size());
+    D6R_REQUIRE_EQ(7, menu.focus);
+    f.key(SDLK_TAB); D6R_REQUIRE_EQ(8, menu.focus); // Rounds still follows Level in traversal.
+    menu.runtime.pendingHostCommands.clear();
+    ReviewController controller(f);
+    controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_DOWN); D6R_REQUIRE_EQ(9, menu.focus);
 
-    for (bool retained: {true, false}) {
-        f.lobby(true, retained);
-        menu.hostSetup.mode = "Deathmatch";
-        menu.hostSetup.teamCount = 0;
-        f.draw();
-        const int x = retained ? 500 : 590;
-        click(x, retained ? 360 : 212); // Team layout's old Level allocation is now empty.
-        D6R_REQUIRE_EQ(0, menu.focus);
-        const auto commands = menu.runtime.pendingHostCommands.size();
-        const bool assistance = menu.hostSetup.assistance;
-        click(x, retained ? 427 : 408); // The displayed row fills the first vacated Team slot.
-        D6R_REQUIRE_EQ(retained ? 6 : 9, menu.focus);
-        D6R_REQUIRE_EQ(retained ? assistance : !assistance, menu.hostSetup.assistance);
-        if (retained) D6R_REQUIRE_EQ(std::string("Shuffle all levels"), menu.hostSetup.levelPlan);
-        D6R_REQUIRE_EQ(commands + 1, menu.runtime.pendingHostCommands.size());
+    for (const auto &size: {std::pair{850,700}, std::pair{1280,720}, std::pair{1280,900}}) {
+        f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
+        for (bool retained: {true, false}) {
+            f.lobby(true, retained);
+            menu.hostSetup.mode = "Deathmatch";
+            menu.hostSetup.teamCount = 0;
+            f.draw();
+            click(590, 212); // Team layout's old Level allocation is now empty.
+            D6R_REQUIRE_EQ(0, menu.focus);
+            const auto commands = menu.runtime.pendingHostCommands.size();
+            const bool assistance = menu.hostSetup.assistance;
+            click(590, 408); // Assistance fills the first vacated Team slot.
+            D6R_REQUIRE_EQ(9, menu.focus);
+            D6R_REQUIRE_EQ(!assistance, menu.hostSetup.assistance);
+            D6R_REQUIRE_EQ(commands + 1, menu.runtime.pendingHostCommands.size());
+            for (const auto *mode: {"Deathmatch", "Team deathmatch"}) {
+                f.lobby(false, retained);
+                menu.runtime.current.canonical->settings.mode = mode;
+                f.draw();
+                click(590, 408); click(797, 435);
+                D6R_REQUIRE_EQ(0, menu.focus);
+                D6R_REQUIRE_EQ(commands + 1, menu.runtime.pendingHostCommands.size());
+                D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
+            }
+        }
     }
 }
 
@@ -6568,8 +6586,8 @@ D6R_TEST_CASE("UX-NET-04 settings ignore a different row under the pointer until
         settings.mode = menu.hostSetup.mode = "Deathmatch";
         menu.hostSetup.teamCount = 0;
         const bool assistance = menu.hostSetup.assistance;
-        const int x = retained ? 500 : 590, y = retained ? 427 : 408;
-        f.click(x, y); // Still shows Teams, not the current Level plan or Assistance row.
+        constexpr int x = 590, y = 408;
+        f.click(x, y); // Still shows Teams, not Assistance.
         D6R_REQUIRE_EQ(0, menu.focus);
         D6R_REQUIRE(menu.runtime.pendingHostCommands.empty());
         f.draw();
@@ -6577,10 +6595,10 @@ D6R_TEST_CASE("UX-NET-04 settings ignore a different row under the pointer until
         f.click(x, y, false); // A rejected press cannot activate the newly painted row on release.
         D6R_REQUIRE(menu.runtime.pendingHostCommands.empty());
         f.click(x, y);
-        D6R_REQUIRE_EQ(retained ? 6 : 9, menu.focus);
+        D6R_REQUIRE_EQ(9, menu.focus);
         D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
-        D6R_REQUIRE_EQ(retained ? assistance : !assistance, menu.hostSetup.assistance);
-        D6R_REQUIRE_EQ(std::string(retained ? "Shuffle all levels" : "Fixed level"), menu.hostSetup.levelPlan);
+        D6R_REQUIRE_EQ(!assistance, menu.hostSetup.assistance);
+        D6R_REQUIRE_EQ(std::string("Fixed level"), menu.hostSetup.levelPlan);
     }
 }
 
@@ -9650,6 +9668,16 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
     f.menu.runtime.current.journey = Client::NetworkJourney::Lobby;
     f.menu.lastJourney = f.menu.lastStableJourney = Client::NetworkJourney::Lobby;
     for (const bool interrupted: {false, true}) {
+        const auto [width, height] = interrupted ? std::pair{1280, 900} : std::pair{850, 700};
+        f.video.screen = ScreenParameters(width, height, 24, 24, 0, false);
+        const float scale = height / 700.0f;
+        const auto toClient = [&](int x, int y) {
+            return std::pair{(width - int(850 * scale)) / 2 + int(x * scale), int(y * scale)};
+        };
+        const auto click = [&](int x, int y) {
+            const auto [px, py] = toClient(x, y);
+            f.click(px, py); f.click(px, py, false);
+        };
         auto retained = result;
         if (interrupted) {
             retained.state = A::ResultState::Interrupted;
@@ -9664,18 +9692,26 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
         const auto initial = plan();
         D6R_REQUIRE_EQ(result.players.size(), initial.bounds.totalRows);
         D6R_REQUIRE(initial.bounds.horizontal > 0 && initial.bounds.vertical > 0);
-        f.click(100, 200); // Retained canvas uses bottom-left menu coordinates.
+        D6R_REQUIRE_EQ(492, initial.layout.body.width);
+        f.draw();
+        f.menu.focus = 0;
+        click(570, 200); // The former result width would have captured this gap.
+        D6R_REQUIRE_EQ(0, f.menu.focus);
+        click(100, 200);
         D6R_REQUIRE_EQ(static_cast<int>(f.menu.localPlayers.size() * 2 + 12 + state.players.size()), f.menu.focus);
-        const auto click = [&](const F::Rect &rect) {
-            f.click(rect.x + rect.width / 2, 700 - rect.y - rect.height / 2);
-            f.click(rect.x + rect.width / 2, 700 - rect.y - rect.height / 2, false);
+        const auto clickArrow = [&](const F::Rect &rect) {
+            click(rect.x + rect.width / 2, 700 - rect.y - rect.height / 2);
         };
-        click(initial.layout.horizontalForward);
+        clickArrow(initial.layout.horizontalForward);
         D6R_REQUIRE_EQ(64, plan().scroll.horizontal);
-        click(initial.layout.horizontalBack);
-        D6R_REQUIRE_EQ(0, plan().scroll.horizontal);
+        D6R_REQUIRE_EQ(0, plan().scroll.vertical);
         f.key(SDLK_PAGEDOWN);
         D6R_REQUIRE(plan().scroll.vertical > 0);
+        D6R_REQUIRE_EQ(64, plan().scroll.horizontal);
+        const auto paged = plan().scroll.vertical;
+        clickArrow(initial.layout.horizontalBack);
+        D6R_REQUIRE_EQ(0, plan().scroll.horizontal);
+        D6R_REQUIRE_EQ(paged, plan().scroll.vertical);
         f.key(SDLK_PAGEUP);
         D6R_REQUIRE_EQ(0, plan().scroll.vertical);
         if (!interrupted) {
@@ -9688,6 +9724,7 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
             controller.setButton(SDL_CONTROLLER_BUTTON_DPAD_DOWN, true);
             f.menu.update(0);
             D6R_REQUIRE(plan().scroll.vertical > 0);
+            D6R_REQUIRE_EQ(64, plan().scroll.horizontal);
             controller.setButton(SDL_CONTROLLER_BUTTON_DPAD_DOWN, false);
             f.menu.update(0);
             f.key(SDLK_PAGEUP);
@@ -9701,7 +9738,7 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
             }
         };
         using Rows = std::map<int, std::vector<std::string>>;
-        const auto observe = [&](bool right, Rows &seen) {
+        const auto observe = [&](bool right, Rows &seen, bool &sawLongNameTail) {
             seek(right);
             const auto view = plan();
             f.draw();
@@ -9712,8 +9749,25 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
             D6R_REQUIRE_EQ(58, reviewTextQuad(f, "End for All").vertices[0].y);
             std::vector<std::string> headings;
             Rows rows;
+            std::vector<F::Rect> feedback;
+            const auto &nav = view.layout.navigation;
+            D6R_REQUIRE(nav.x - 3 > 32 && nav.x + nav.width + 3 < 566);
+            D6R_REQUIRE(nav.y - 3 > view.layout.body.y + view.layout.body.height);
+            D6R_REQUIRE(nav.y + nav.height + 3 < 565);
+            D6R_REQUIRE(f.frame(nav.x - 2, 700 - nav.y - nav.height - 2, nav.width + 4, nav.height + 4, 2));
             for (const auto &c: view.commands) if (c.kind == F::Command::Kind::Text) {
                 D6R_REQUIRE((static_cast<unsigned char>(c.text.front()) & 0xc0) != 0x80);
+                if (c.bounds.y >= nav.y) {
+                    if (feedback.empty()) {
+                        D6R_REQUIRE(c.text.find("Rows ") == 0 && c.text.find(" • PgUp/PgDn") != std::string::npos);
+                    } else {
+                        D6R_REQUIRE(c.text.find("Position ") == 0 && c.text.find(" • ←/→") != std::string::npos);
+                    }
+                    D6R_REQUIRE(c.bounds.x >= view.layout.horizontalBack.x + view.layout.horizontalBack.width);
+                    D6R_REQUIRE(c.bounds.x + c.bounds.width <= view.layout.horizontalForward.x);
+                    D6R_REQUIRE(c.bounds.y + c.bounds.height <= nav.y + nav.height);
+                    feedback.push_back(c.bounds);
+                }
                 if (c.bounds.y == view.layout.body.y) headings.push_back(c.text);
                 if (c.bounds.y < view.layout.rows.y || c.bounds.y >= view.layout.rows.y + view.layout.rows.height) continue;
                 D6R_REQUIRE(c.bounds.x >= view.layout.rows.x);
@@ -9722,6 +9776,21 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
                 if (c.text != "|" && (right ? c.text.find_first_not_of(" 0123456789.-") == std::string::npos
                                             : c.bounds.x == view.layout.rows.x + 8))
                     rows[c.bounds.y + view.scroll.vertical].push_back(c.text);
+            }
+            D6R_REQUIRE_EQ(2u, feedback.size());
+            D6R_REQUIRE(feedback[0].y + feedback[0].height <= feedback[1].y);
+            if (!right && rows.count(initial.layout.rows.y + 18)) {
+                // The longest name is itself wider than the viewport. The
+                // next glyph-aligned positions reveal its complete suffix.
+                f.key(SDLK_RIGHT); f.key(SDLK_RIGHT);
+                const auto shifted = plan();
+                D6R_REQUIRE_EQ(view.scroll.vertical, shifted.scroll.vertical);
+                D6R_REQUIRE(std::any_of(shifted.commands.begin(), shifted.commands.end(), [&](const auto &c) {
+                    return c.kind == F::Command::Kind::Text
+                        && c.bounds.y + shifted.scroll.vertical == initial.layout.rows.y + 18
+                        && c.text == std::string(47, 'x') + "É • Departed";
+                }));
+                sawLongNameTail = true;
             }
             if (right) {
                 D6R_REQUIRE_EQ((std::vector<std::string>{"K", "A", "D", "K/D", "PTS"}), headings);
@@ -9736,13 +9805,16 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
         };
         for (const int direction: {1, -1}) {
             Rows names, scores;
+            bool sawLongNameTail = false;
             for (unsigned step = 0; ; ++step) {
                 D6R_REQUIRE(step < initial.bounds.verticalPositions.size());
-                observe(false, names);
-                observe(true, scores);
+                observe(false, names, sawLongNameTail);
+                observe(true, scores, sawLongNameTail);
                 const int before = plan().scroll.vertical;
-                f.menu.mouseWheelEvent(MouseWheelEvent(100, 200, 0, -direction));
+                const auto [px, py] = toClient(100, 200);
+                f.menu.mouseWheelEvent(MouseWheelEvent(px, py, 0, -direction));
                 const int after = plan().scroll.vertical;
+                D6R_REQUIRE_EQ(initial.bounds.horizontal, plan().scroll.horizontal);
                 if (after == before) {
                     D6R_REQUIRE_EQ(direction > 0 ? initial.bounds.vertical : 0, after);
                     break;
@@ -9751,10 +9823,12 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
             }
             D6R_REQUIRE_EQ(result.players.size(), names.size());
             D6R_REQUIRE_EQ(result.players.size(), scores.size());
+            D6R_REQUIRE(sawLongNameTail);
             unsigned index = 0;
             for (const auto &[row, name]: names) {
                 const auto &player = result.players[index++];
-                D6R_REQUIRE_EQ((std::vector<std::string>{player.displayName + " • Departed"}), name);
+                D6R_REQUIRE_EQ((std::vector<std::string>{index == 2 ? std::string(60, 'x')
+                        : player.displayName + " • Departed"}), name);
                 D6R_REQUIRE_EQ((std::vector<std::string>{"0", "0", std::to_string(player.statistics.deaths), " 0.00", "0"}),
                                scores.at(row));
             }
@@ -9917,14 +9991,18 @@ D6R_TEST_CASE("Compact network score columns keep exact Team totals and duplicat
     D6R_REQUIRE_EQ(rows.size(), initial.bounds.totalRows);
     D6R_REQUIRE_EQ(0, initial.layout.navigation.height);
 
-    // At menu scale even both 64-byte duplicate names fit; the retained table
-    // uses the same values and order, adding only departure text to scored rows.
+    // The short retained Team table fits without navigation, while keeping
+    // the same duplicate-name ordering, scores and departure text.
+    for (auto &row: result.players) if (row.displayName == duplicate) row.displayName = "Twin";
+    const auto shortResult = A::serializeSessionResult(result); D6R_REQUIRE(shortResult);
+    state.result.serialized = *shortResult;
     state.phase = R::Phase::Lobby;
     f.menu.runtime.current.journey = Client::NetworkJourney::Lobby;
     f.menu.runtime.current.canonical = state;
     f.video.screen = ScreenParameters(850, 700, 24, 24, 0, false);
     f.draw();
     const auto retained = f.menu.retainedResultPlan(state);
+    D6R_REQUIRE_EQ(492, retained.layout.body.width);
     D6R_REQUIRE_EQ(0, retained.bounds.horizontal);
     D6R_REQUIRE_EQ(0, retained.bounds.vertical);
     D6R_REQUIRE_EQ(0, retained.layout.navigation.height);
@@ -9955,6 +10033,7 @@ D6R_TEST_CASE("Compact network score columns keep exact Team totals and duplicat
     }
     D6R_REQUIRE_EQ(rows.size(), retainedRows.size());
     auto expected = rows;
+    for (auto &cells: expected) if (cells.front() == duplicate) cells.front() = "Twin";
     expected.back().front() += " • Departed";
     unsigned row = 0;
     for (const auto &[y, cells]: retainedRows) D6R_REQUIRE_EQ(expected[row++], cells);

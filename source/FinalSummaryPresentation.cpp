@@ -10,7 +10,7 @@
 namespace Duel6::FinalSummaryPresentation {
     namespace {
         constexpr int Glyph = 8, Pitch = 18, ScoreHeight = 32, NavigationHeight = 36;
-        constexpr int LobbyTextHeight = 16, LobbyNavigationHeight = 28;
+        constexpr int LobbyTextHeight = 16, LobbyNavigationHeight = 22, LobbyNavigationGap = 6;
         const Color White(255), Black(0), Header(0, 0, 255);
 
         std::vector<std::size_t> boundaries(const std::string &text) {
@@ -165,9 +165,16 @@ namespace Duel6::FinalSummaryPresentation {
                            std::max(0, viewportHeight - headerHeight)};
         }
 
+        struct ScrollFeedback {
+            std::string rows, position;
+            std::string singleLine() const {
+                return rows + (!rows.empty() && !position.empty() ? " / " : "") + position;
+            }
+        };
+
         // Share measurement, row grouping, aligned columns and whole-glyph
         // clipping. The lobby uses the menu's 16px type and inset list surfaces.
-        std::string drawTable(Plan &plan, const Table &table, const MeasuredTable &measured, bool lobby = false) {
+        ScrollFeedback drawTable(Plan &plan, const Table &table, const MeasuredTable &measured, bool lobby = false) {
             const int height = lobby ? LobbyTextHeight : ScoreHeight;
             const auto &layout = plan.layout;
             const int tableLeft = layout.rows.x - plan.scroll.horizontal;
@@ -228,15 +235,13 @@ namespace Duel6::FinalSummaryPresentation {
                         * plan.scroll.vertical / plan.bounds.vertical);
                 fill(plan, {track.x + 1, y, 6, thumb}, Color(192));
             }
-            std::string feedback;
-            if (plan.bounds.vertical) feedback = "Rows " + std::to_string(firstVisible) + "-" + std::to_string(lastVisible)
+            ScrollFeedback feedback;
+            if (plan.bounds.vertical) feedback.rows = "Rows " + std::to_string(firstVisible) + "-" + std::to_string(lastVisible)
                     + "/" + std::to_string(plan.bounds.totalRows);
-            if (plan.bounds.horizontal) {
-                if (!feedback.empty()) feedback += " / ";
-                feedback += "Position " + std::to_string(plan.scroll.horizontal / Glyph + 1) + "-"
+            if (plan.bounds.horizontal)
+                feedback.position = "Position " + std::to_string(plan.scroll.horizontal / Glyph + 1) + "-"
                         + std::to_string(std::min(plan.bounds.contentWidth, plan.scroll.horizontal + layout.rows.width) / Glyph)
                         + "/" + std::to_string((plan.bounds.contentWidth + Glyph - 1) / Glyph);
-            }
             return feedback;
         }
     }
@@ -322,7 +327,7 @@ namespace Duel6::FinalSummaryPresentation {
             text(plan, (clientWidth - textWidth(waiting, WaitingHeight)) / 2, layout.status.y, waiting, WaitingHeight);
         }
 
-        const auto feedback = drawTable(plan, table, measured);
+        const auto feedback = drawTable(plan, table, measured).singleLine();
         if (navigation) {
             const auto &nav = layout.navigation;
             // Local feedback is read-only: no new clickable controls or bindings.
@@ -363,24 +368,30 @@ namespace Duel6::FinalSummaryPresentation {
         auto &layout = plan.layout;
         const auto measured = measure(table, viewport.width, true);
         layout.body = viewport;
-        if (measured.width > viewport.width || measured.height > viewport.height) {
-            layout.body.height -= LobbyNavigationHeight;
-            layout.navigation = {viewport.x, viewport.y + viewport.height - 22, viewport.width, 22};
+        const bool horizontal = measured.width > viewport.width;
+        if (horizontal || measured.height > viewport.height) {
+            const bool twoLines = horizontal && measured.height > viewport.height - LobbyNavigationHeight - LobbyNavigationGap;
+            const int height = LobbyNavigationHeight + (twoLines ? LobbyTextHeight : 0);
+            layout.body.height -= height + LobbyNavigationGap;
+            layout.navigation = {viewport.x, viewport.y + viewport.height - height, viewport.width, height};
         }
         layoutTable(plan, table, measured, layout.body.height, requested, true);
-        auto feedback = drawTable(plan, table, measured, true);
+        const auto feedback = drawTable(plan, table, measured, true);
         const auto &nav = layout.navigation;
-        if (plan.bounds.vertical) feedback += " • PgUp/PgDn";
-        if (plan.bounds.horizontal) {
-            layout.horizontalBack = {nav.x, nav.y, 32, nav.height};
-            layout.horizontalForward = {nav.x + nav.width - 32, nav.y, 32, nav.height};
-            feedback += " • ←/→";
-        }
-        const int feedbackInset = plan.bounds.horizontal ? 192 : 0;
+        const int feedbackInset = horizontal ? 192 : 0; // Back button, scrollbar and padding.
         const Rect feedbackBounds{nav.x + feedbackInset, nav.y,
-                nav.width - feedbackInset - (plan.bounds.horizontal ? 40 : 0), nav.height};
-        clippedText(plan, feedbackBounds.x + (feedbackBounds.width - textWidth(feedback)) / 2,
-                    nav.y + 3, feedback, feedbackBounds, LobbyTextHeight, Black);
+                nav.width - feedbackInset - (horizontal ? 40 : 0), nav.height};
+        const auto drawFeedback = [&](const std::string &line, int offset) {
+            clippedText(plan, feedbackBounds.x + (feedbackBounds.width - textWidth(line)) / 2,
+                        nav.y + offset, line, feedbackBounds, LobbyTextHeight, Black);
+        };
+        if (plan.bounds.vertical) drawFeedback(feedback.rows + " • PgUp/PgDn", 3);
+        if (horizontal) {
+            const int y = nav.y + (nav.height - LobbyNavigationHeight) / 2;
+            layout.horizontalBack = {nav.x, y, 32, LobbyNavigationHeight};
+            layout.horizontalForward = {nav.x + nav.width - 32, y, 32, LobbyNavigationHeight};
+            drawFeedback(feedback.position + " • ←/→", plan.bounds.vertical ? 3 + LobbyTextHeight : 3);
+        }
         return plan;
     }
 

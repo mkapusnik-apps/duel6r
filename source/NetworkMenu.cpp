@@ -74,8 +74,8 @@ namespace Duel6 {
         constexpr Int32 LobbyStartLeft = 408, LobbyActionBottom = 54, LobbyActionHeight = 24;
         constexpr char LobbyReadinessReasonSuffix[] = " to be ready.";
         constexpr Int32 LobbyResultLeft = 32, LobbyResultBottom = 135;
-        constexpr Int32 LobbyResultWidth = 786, LobbyResultHeight = 215;
-        constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, 744, 152};
+        constexpr Int32 LobbyResultWidth = 534, LobbyResultHeight = 215;
+        constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, LobbyResultWidth - 42, 152};
 
         constexpr Int32 lobbyReadyWidth(bool host) {
             return host ? 88 : 220;
@@ -583,23 +583,15 @@ namespace Duel6 {
                 SettingRow::Level, SettingRow::Rounds, SettingRow::Assistance, SettingRow::QuickLiquid,
                 SettingRow::BurnableTrees};
 
-        std::optional<LobbySettingRectangle> lobbySettingRectangle(SettingRow row, bool team, bool retained) {
+        std::optional<LobbySettingRectangle> lobbySettingRectangle(SettingRow row, bool team) {
             using namespace GameSettingsPresentation;
             if (!visible(row, team)) return std::nullopt;
-            if (!retained) return LobbySettingRectangle{LobbySettingLeft, stackY(row, team, 427), 226, 19};
-
-            const int firstRight = stackIndex(SettingRow::Assistance, team);
-            const int lastRight = stackIndex(SettingRow::Rounds, team);
-            const int index = stackIndex(row, team);
-            const bool right = index >= firstRight && index <= lastRight;
-            const int columnRow = right ? index - firstRight
-                    : index > lastRight ? index - (lastRight - firstRight + 1) : index;
-            return LobbySettingRectangle{right ? 612 : 408, 440 - columnRow * 22, 198, 18};
+            return LobbySettingRectangle{LobbySettingLeft, stackY(row, team, 427), 226, 19};
         }
 
-        std::optional<int> lobbySettingHit(Int32 x, Int32 y, bool team, bool retained) {
+        std::optional<int> lobbySettingHit(Int32 x, Int32 y, bool team) {
             for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
-                const auto rect = lobbySettingRectangle(LobbySettingFocusOrder[index], team, retained);
+                const auto rect = lobbySettingRectangle(LobbySettingFocusOrder[index], team);
                 if (rect && pointerInside(x, y, rect->left, rect->bottom, rect->width, rect->height))
                     return static_cast<int>(index);
             }
@@ -1326,9 +1318,9 @@ namespace Duel6 {
             const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
             const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
             const auto view = lobbySettingsView(snap);
-            const auto currentRow = view ? lobbySettingHit(x, y, view->team, view->retained) : std::nullopt;
+            const auto currentRow = view ? lobbySettingHit(x, y, view->team) : std::nullopt;
             const auto paintedRow = renderedLobbySettings && renderedLobbySettings->session == snap.canonical->sessionId
-                    ? lobbySettingHit(x, y, renderedLobbySettings->team, renderedLobbySettings->retained) : std::nullopt;
+                    ? lobbySettingHit(x, y, renderedLobbySettings->team) : std::nullopt;
             // An update can move a different setting under the same point before the next paint.
             if (paintedRow != currentRow) return;
             if (currentRow) {
@@ -3087,9 +3079,9 @@ namespace Duel6 {
         drawField(42, participants.bottom + 2, participants.width - 4, participants.top - 42 - participants.bottom);
         drawPlayers(state, snap.host, snap.publicSession);
         const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
-        const Int32 settingsBottom = state.result.available ? 350 : rosterLayout.bottom;
-        const Int32 settingsLeft = state.result.available ? 406 : LobbySettingLeft - 6;
-        const Int32 settingsWidth = 816 - settingsLeft;
+        const Int32 settingsBottom = state.result.available ? 196 : rosterLayout.bottom;
+        constexpr Int32 settingsLeft = LobbySettingLeft - 6;
+        constexpr Int32 settingsWidth = 816 - settingsLeft;
         drawPanel(settingsLeft, settingsBottom, settingsWidth, 482 - settingsBottom, "HOST MATCH SETTINGS");
         const std::array<std::string, LobbySettingFocusOrder.size()> settingLabels{
                 "Mode:", "Teams:", "Friendly fire", "", "Level:", "Rounds 1–99:",
@@ -3189,7 +3181,7 @@ namespace Duel6 {
         for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
             using namespace GameSettingsPresentation;
             const auto row = LobbySettingFocusOrder[index];
-            const auto rect = lobbySettingRectangle(row, team, retainedResult);
+            const auto rect = lobbySettingRectangle(row, team);
             if (!rect) continue;
             const auto &rectangle = *rect;
             const bool selected = snap.host && focus == readyIndex + 1 + static_cast<int>(index);
@@ -3221,7 +3213,7 @@ namespace Duel6 {
                 else drawClippedText(insetLeft + 4, textY, value,
                                      static_cast<std::size_t>((valueRight - insetLeft - 4) / charWidth));
             }
-            // Keep the focus outset and its stroke inside the panel, including above the result.
+            // Keep the focus outset and its stroke inside the settings panel.
             const Int32 focusLeft = std::max(rectangle.left, settingsLeft + 4);
             const Int32 focusBottom = std::max(rectangle.bottom, settingsBottom + 4);
             drawFocusKeyline(focusLeft, focusBottom,
@@ -3331,8 +3323,10 @@ namespace Duel6 {
         drawText(50, 308, "State: " + state.result.state);
         const auto plan = retainedResultPlan(state);
         const auto &body = plan.layout.body;
-        drawField(42, CanvasHeight - body.y - body.height - 2, 766, body.height + 4);
-        renderer.quadXY(Vector(46, CanvasHeight - plan.layout.rows.y), Vector(758, 1), Color(170));
+        drawField(LobbyResultLeft + 10, CanvasHeight - body.y - body.height - 2,
+                  LobbyResultWidth - 20, body.height + 4);
+        renderer.quadXY(Vector(LobbyResultLeft + 14, CanvasHeight - plan.layout.rows.y),
+                        Vector(LobbyResultWidth - 28, 1), Color(170));
         if (plan.bounds.horizontal) {
             const auto &back = plan.layout.horizontalBack;
             const auto &forward = plan.layout.horizontalForward;

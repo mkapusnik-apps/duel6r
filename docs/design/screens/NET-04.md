@@ -2,14 +2,14 @@
 
 Functional authority: [NET-04](../../screens/network-lobby.md), `NET-OWN-002`–`NET-OWN-009`, `NET-DIR-001`–`NET-DIR-007/015`, and `NET-PUB-001`–`NET-PUB-015`. Pilot states: `NET-04-PUBLIC-CONTROLLER` and `NET-04-PUBLIC-GUEST`. Structural sources: [NET-04](../wireframes/NET-04/NET-04.svg) and [NET-04-R](../wireframes/NET-04/NET-04-R.svg).
 
-Both lobbies use the aligned-panel geometry below. Host Match Settings follows the Local Play [Game Settings layout](../../screens/wireframes/menu-main.md) within its existing panel. The settings use a common presentation where practical, not common input behavior or settings ownership.
+Both lobbies use the aligned-panel geometry below. Host Match Settings follows the Local Play [Game Settings layout](../../screens/wireframes/menu-main.md). The settings use a common presentation where practical, not common input behavior or settings ownership.
 
 ## Presentation and allocation
 
 The [unified visual baseline](../../design.md#unified-network-presentation) applies to both wireframes.
 
 - **UX-NET-04-001** The fixed session header must keep endpoint, role, and applicable status above the body, without participant or player totals.
-- **UX-NET-04-002** The body must retain approximately two-thirds membership/roster and one-third host settings with at least 8 logical pixels of clearance under the owning geometry below.
+- **UX-NET-04-002** The ordinary body must retain approximately two-thirds membership/roster and one-third host settings. The retained body uses the sidebar allocation below. Keep at least 8 logical pixels of clearance between body columns.
 - **UX-NET-04-003** Participant and roster sections must use fixed headings above inset list bodies. Right-align the current admitted participant and player totals as bare, non-interactive numbers in the `PARTICIPANTS` and `PLAYERS AND CONTROLS` title strips, respectively. Use the session totals, including reconnecting reservations, not visible rows, local ownership counts, or historical result totals. NET-04-R uses a compact `PLAYERS AND CONTROLS` title strip above its roster and owned controls.
 - **UX-NET-04-004** Role, Connection, Readiness, and Owned must remain separate participant columns.
 - **UX-NET-04-005** Owned editable values must retain a field boundary distinct from remote read-only values.
@@ -17,7 +17,7 @@ The [unified visual baseline](../../design.md#unified-network-presentation) appl
 - **UX-NET-04-007** Guest settings must retain a read-only explanation without actionable frames.
 - **UX-NET-04-008** Existing actions must retain persistent boundaries, except NET-04-R's focus-dependent reorder action, which must retain its persistent host-only capability indication.
 - **UX-NET-04-009** In both lobby layouts and hosting variants, the Host and Guest readiness buttons must name the action they offer: `Ready` when the local participant's authoritative readiness is `Not ready` and `Not Ready` when it is `Ready`. The Readiness column must still show each participant's current state as `Ready` or `Not ready`. In the ordinary lobby, align the toggle with the footer actions and match the retained lobby's bounds for the same role in both hosting variants. Keep the toggle and its target stable across readiness states. On the Host view, show the existing `Waiting for <participant> to be ready.` reason once, on that row immediately to the right of the toggle, whether it names `Host` or a numbered `Guest`. Keep the full reason clear of `Start match` and its focus outline. In both lobby layouts, place the existing `All participants are ready.` status once, to the left of `Start match` on the same row, without reserving a separate line for it. It is not an action or a focus stop. Keep other Start reasons and Guest read-only feedback in their existing placements. Omit the static optional-script notice in the lobby; the network restriction is unchanged.
-- **UX-NET-04-010** NET-04-R must retain approximately 215 logical pixels for results below current membership and settings.
+- **UX-NET-04-010** NET-04-R must retain 215 logical pixels of height for results below current membership, to the left of the settings sidebar.
 - **UX-NET-04-011** Keep the retained-result title strip and short state fixed above one table. Keep the table headings visible when rows scroll. Show existing navigation and position feedback only for overflowing axes; do not reserve a navigation row if the table fits.
 - **UX-NET-04-012** Current membership and historical identities must remain in separate regions.
 - **UX-NET-04-013** Added header copy and frames must reduce visible body rows before they cover results, readiness, or footer actions.
@@ -36,7 +36,7 @@ Use the Local Play score table's aligned numeric columns and Team grouping insid
 ### Current host game-settings appearance
 
 - **UX-NET-04-019** Keep the existing settings focus traversal. Only the displayed row may activate its setting by pointer. Its one target includes the label, inset value or state indicator.
-- **UX-NET-04-020** In `NET-04`, stack Mode, Teams, Friendly fire, Assistance, Quick Liquid, Burnable Trees, and Rounds in that visual order, followed by the network-only level plan and level rows. In `NET-04-R`, keep a compact two-column layout above the result: Mode, Teams, Friendly fire, level plan and level on the left; Assistance, Quick Liquid, Burnable Trees and Rounds on the right. Align both columns at the top and use the existing compact retained-panel density.
+- **UX-NET-04-020** In both `NET-04` and `NET-04-R`, use one vertical stack: Mode, Teams, Friendly fire, Assistance, Quick Liquid, Burnable Trees, and Rounds, followed by the network-only level plan and level rows. In `NET-04-R`, show the entire stack in a fixed right-hand panel beside the result, without a second settings column or settings scroll region.
 - **UX-NET-04-021** Use a wide inset for Mode. Keep the Teams and Rounds labels beside compact right-aligned value fields. Keep the two level rows together with wide inset values. Do not add separate directional buttons or dropdown indicators.
 - **UX-NET-04-022** Host cycling rows must show a plain `↻` at the trailing edge inside the inset value surface without a separate frame or target.
 - **UX-NET-04-023** Friendly fire, Assistance, Quick Liquid, and Burnable Trees must align their 16-logical-pixel square state indicators to the left of their labels in the applicable stack.
@@ -70,8 +70,8 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 | RetainedParticipants playerhostHost | 40 | 358 | 410 | 476 |
 | RetainedParticipants playerhostGuest | 40 | 358 | 410 | 500 |
 | RetainedParticipants dedicatedHostGuest | 40 | 358 | 410 | 476 |
-| RetainedHostMatchSettings | 406 | 410 | 350 | 482 |
-| Retainedresult | 32 | 786 | 135 | 350 |
+| Retained Host Match Settings, both roles | 578 | 238 | 196 | 482 |
+| Retained result, both roles | 32 | 534 | 135 | 350 |
 
 - **UX-NET-04-032** Ordinary Participants must match the 526-logical-pixel Players And Controls width for both roles and hosting variants.
 - **UX-NET-04-033** Ordinary player-hosted Participants must align its top with Host Match Settings at 482 for both Host and Guest.
@@ -80,12 +80,14 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 - **UX-NET-04-036** Use reclaimed vertical space in both ordinary Host list bodies to fit three complete participant rows and seven complete roster rows at the existing row heights. Keep the headings fixed and all supported rows accessible through scrolling.
 - **UX-NET-04-037** Ordinary list scrolling must use the visible capacity of each role: three participant and seven roster rows for Host, and two participant and six roster rows for Guest.
 - **UX-NET-04-038** Participant headings, inset body, clipping, and interaction regions must use the same current owning bounds without narrowing the displayed columns.
-- **UX-NET-04-039** Retained lobby must keep its existing role-dependent participant allocation, compact settings grid, result span, and footer action bounds. Result navigation follows UX-NET-04-011.
+- **UX-NET-04-039** Keep the retained lobby's existing role-dependent participant and roster allocation, result top and bottom, and fixed feedback and footer bounds. Narrow only the result panel to make room for the settings sidebar, leaving a 12-logical-pixel gap. Keep the table, its focus outline, and existing navigation controls and feedback inside the result panel. If both axes overflow, the existing feedback may wrap within the panel without adding a focus stop or covering the fixed title, state or column headings. Result navigation follows UX-NET-04-011.
 - **UX-NET-04-040** Dedicated retained Guest must use the dedicated header clearance and one visible participant row, not the ordinary player-hosted Guest's taller header allocation.
 - **UX-NET-04-041** Layout row counts and header variants must not grant Host controls or publication rights to a Guest.
 - **UX-NET-04-042** Fixed feedback, the readiness toggle, Start, Leave or End, and result-navigation targets must remain unobscured at both minimum viewports.
 
 Ordinary participant rows retain their 18-logical-pixel pitch. Guest baselines remain 416 and 398. Retained baselines remain 416 for Host and dedicated Guest, and 440/422 for player-hosted Guest. Keep retained-result scrolling independent from current membership. Preserve full access to fifteen participants/players, owned-slot focus, reserved/reconnecting labels, readiness reasons, and all existing current-versus-historical identity rules. A layout flag must not substitute for the service-confirmed permission role.
+
+In the retained sidebar, use the ordinary settings row bounds and spacing: 226 × 19 logical px, inset 6 px from the panel's left edge, with the first row bottom at 427 and 28 px between row starts. All nine Team rows and the row-level focus outline fit inside the panel. Keep a 492-logical-pixel table viewport within the narrowed result panel at the existing text size and row pitch. Preserve a fitting short table without a navigation row and keep all complete names, departure markers, and score values reachable when the table overflows.
 
 ## Player-hosted listing feedback
 

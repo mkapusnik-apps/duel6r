@@ -42,6 +42,7 @@ namespace Duel6 {
         enum class Confirmation { None, Leave, End };
         struct LobbySettingsView {
             Network::Replication::Identity session;
+            // Activation also checks the context of other lobby controls.
             bool team, retained;
             bool operator==(const LobbySettingsView &other) const {
                 return session == other.session && team == other.team && retained == other.retained;
