@@ -68,15 +68,15 @@ namespace Duel6 {
             return InterfaceListTop - InterfaceListInset - (static_cast<Int32>(row) + 1) * InterfaceRowHeight;
         }
 
-        constexpr Int32 LobbyReadyLeft = 40, LobbyReadyHeight = 24;
-        constexpr Int32 LobbyReadyBottom = 164, LobbyRetainedReadyBottom = 54;
+        constexpr Int32 LobbyReadyLeft = 40;
+        constexpr Int32 LobbyStartLeft = 408, LobbyActionBottom = 54, LobbyActionHeight = 24;
         constexpr char LobbyReadinessReasonSuffix[] = " to be ready.";
         constexpr Int32 LobbyResultLeft = 32, LobbyResultBottom = 135;
         constexpr Int32 LobbyResultWidth = 786, LobbyResultHeight = 215;
         constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, 744, 152};
 
-        constexpr Int32 lobbyReadyWidth(bool retained, bool host) {
-            return retained && host ? 88 : 220;
+        constexpr Int32 lobbyReadyWidth(bool host) {
+            return host ? 88 : 220;
         }
         constexpr Float32 CanvasMaximumScale = 1.35f;
         constexpr int BrowserVisibleRows = 10;
@@ -579,14 +579,9 @@ namespace Duel6 {
             return {first, std::min<std::size_t>(8, playerCount - first)};
         }
 
-        VisibleWindow rosterWindow(int focus, std::size_t rosterCount, int focusBase, bool retained) {
-            if (rosterCount == 0) return {};
-            const bool focused = focus >= focusBase && focus < focusBase + static_cast<int>(rosterCount);
-            if (retained) return focused
+        VisibleWindow retainedReorderWindow(int focus, std::size_t rosterCount, int focusBase) {
+            return focus >= focusBase && focus < focusBase + static_cast<int>(rosterCount)
                     ? VisibleWindow{static_cast<std::size_t>(focus - focusBase), 1} : VisibleWindow{};
-            const std::size_t selected = focused ? static_cast<std::size_t>(focus - focusBase) : 0;
-            const std::size_t first = selected > 7 ? selected - 7 : 0;
-            return {first, std::min<std::size_t>(8, rosterCount - first)};
         }
 
         bool retainedResult(const Client::NetworkRuntimeSnapshot &snapshot) {
@@ -646,13 +641,40 @@ namespace Duel6 {
             return count > visible ? count - visible : 0;
         }
 
-        constexpr std::size_t OrdinaryLobbyParticipantRows = 2;
+        struct LobbyParticipantLayout {
+            Int32 top, bottom, width, firstRowY;
+            std::size_t rows;
+        };
 
-        std::size_t lobbyMaximumScroll(const Network::Replication::CanonicalState &state) {
-            const std::size_t participantMaximum = state.participants.size() > OrdinaryLobbyParticipantRows
-                    ? state.participants.size() - OrdinaryLobbyParticipantRows : 0;
-            const std::size_t rosterMaximum = state.players.size() > 6 ? state.players.size() - 6 : 0;
-            return std::max(participantMaximum, rosterMaximum);
+        constexpr LobbyParticipantLayout lobbyParticipantLayout(bool retained, bool host, bool dedicated) {
+            if (retained) return host || dedicated ? LobbyParticipantLayout{476, 410, 358, 416, 1}
+                                                  : LobbyParticipantLayout{500, 410, 358, 440, 2};
+            if (host) return {dedicated ? 488 : 482, 380, 526, 422, 3};
+            return {dedicated ? 476 : 482, 392, 526, 416, 2};
+        }
+
+        struct OrdinaryLobbyRosterLayout {
+            Int32 top, bottom;
+            std::size_t rows;
+
+            Int32 rowBottom(std::size_t offset) const { return top - 65 - static_cast<Int32>(offset) * 24; }
+        };
+
+        constexpr OrdinaryLobbyRosterLayout ordinaryLobbyRosterLayout(bool host) {
+            return host ? OrdinaryLobbyRosterLayout{372, 160, 7} : OrdinaryLobbyRosterLayout{384, 196, 6};
+        }
+
+        std::size_t lobbyListMaximumScroll(std::size_t count, std::size_t rows) {
+            return count > rows ? count - rows : 0;
+        }
+
+        VisibleWindow lobbyListWindow(std::size_t scroll, std::size_t count, std::size_t rows) {
+            return {std::min(scroll, lobbyListMaximumScroll(count, rows)), std::min(count, rows)};
+        }
+
+        std::size_t lobbyMaximumScroll(const Network::Replication::CanonicalState &state, bool host, bool dedicated) {
+            return std::max(lobbyListMaximumScroll(state.participants.size(), lobbyParticipantLayout(false, host, dedicated).rows),
+                            lobbyListMaximumScroll(state.players.size(), ordinaryLobbyRosterLayout(host).rows));
         }
     }
 
@@ -1244,6 +1266,7 @@ namespace Duel6 {
             if (pointerInside(x, y, 275, cancelY, 300, 32)) { focus = 0; activate(); return; }
         } else if (snap.journey == Client::NetworkJourney::Lobby && snap.canonical) {
             const bool retained = snap.canonical->result.available;
+            const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
             if (retained && pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) {
                 const auto plan = retainedResultPlan(*snap.canonical);
                 if (!plan.layout.navigation.height) return;
@@ -1260,18 +1283,17 @@ namespace Duel6 {
                 std::sort(roster.begin(), roster.end(), [](const auto &left, const auto &right) {
                     return left.rosterPosition < right.rosterPosition;
                 });
-                const std::size_t first = std::min<std::size_t>(setupScroll,
-                        roster.size() > 6 ? roster.size() - 6 : 0);
+                const auto visible = lobbyListWindow(setupScroll, roster.size(), rosterLayout.rows);
                 const auto participant = std::find_if(snap.canonical->participants.begin(), snap.canonical->participants.end(),
                         [&snap](const auto &value) { return value.participantId == snap.localParticipantId; });
-                for (std::size_t row = 0; row < 6 && first + row < roster.size(); ++row) {
-                    const auto &player = roster[first + row];
+                for (std::size_t row = 0; row < visible.count; ++row) {
+                    const auto &player = roster[visible.first + row];
                     if (participant == snap.canonical->participants.end()
                         || player.ownerParticipantId != snap.localParticipantId) continue;
                     const auto owned = std::find(participant->ownedPlayerIds.begin(), participant->ownedPlayerIds.end(), player.playerId);
                     if (owned == participant->ownedPlayerIds.end()) continue;
                     const auto index = static_cast<std::size_t>(std::distance(participant->ownedPlayerIds.begin(), owned));
-                    const Int32 rowY = 319 - static_cast<Int32>(row) * 24;
+                    const Int32 rowY = rosterLayout.rowBottom(row);
                     if (pointerInside(x, y, 166, rowY, 180, 20)) {
                         focus = static_cast<int>(index) * 2; activate(); return;
                     }
@@ -1295,8 +1317,7 @@ namespace Duel6 {
                 }
             }
             const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
-            if (pointerInside(x, y, LobbyReadyLeft, retained ? LobbyRetainedReadyBottom : LobbyReadyBottom,
-                              lobbyReadyWidth(retained, snap.host), LobbyReadyHeight)) {
+            if (pointerInside(x, y, LobbyReadyLeft, LobbyActionBottom, lobbyReadyWidth(snap.host), LobbyActionHeight)) {
                 std::string reason; if (localReadyEligible(reason)) { focus = readyIndex; activate(); }
                 return;
             }
@@ -1315,14 +1336,11 @@ namespace Duel6 {
                     return left.rosterPosition < right.rosterPosition;
                 });
                 const int rosterBase = readyIndex + 10;
-                const auto visibleRoster = retained ? rosterWindow(focus, roster.size(), rosterBase, true)
-                        : VisibleWindow{std::min<std::size_t>(setupScroll,
-                                roster.size() > 6 ? roster.size() - 6 : 0), 0};
-                const std::size_t visibleRosterCount = retained ? visibleRoster.count
-                        : std::min<std::size_t>(6, roster.size() - visibleRoster.first);
-                for (std::size_t offset = 0; offset < visibleRosterCount; ++offset) {
+                const auto visibleRoster = retained ? retainedReorderWindow(focus, roster.size(), rosterBase)
+                        : lobbyListWindow(setupScroll, roster.size(), rosterLayout.rows);
+                for (std::size_t offset = 0; offset < visibleRoster.count; ++offset) {
                     const std::size_t index = visibleRoster.first + offset;
-                    const Int32 rowY = retained ? LobbyRetainedReorderBottom : 319 - static_cast<Int32>(offset) * 24;
+                    const Int32 rowY = retained ? LobbyRetainedReorderBottom : rosterLayout.rowBottom(offset);
                     if (pointerInside(x, y, retained ? 42 : 528, rowY,
                                       retained ? 356 : 34, retained ? LobbyRetainedReorderHeight : 20)) {
                         focus = readyIndex + 10 + static_cast<int>(index); activate(); return;
@@ -1330,7 +1348,7 @@ namespace Duel6 {
                 }
                 const int startIndex = readyIndex + 10 + static_cast<int>(roster.size());
                 std::string reason;
-                if (startEligible(snap, reason) && pointerInside(x, y, 408, 54, 210, 24)) {
+                if (startEligible(snap, reason) && pointerInside(x, y, LobbyStartLeft, LobbyActionBottom, 210, LobbyActionHeight)) {
                     focus = startIndex; activate(); return;
                 }
                 if (pointerInside(x, y, 670, 54, 150, 24)) { focus = startIndex + 1; activate(); return; }
@@ -1431,7 +1449,7 @@ namespace Duel6 {
             }
             const auto maximum = snap.canonical && snap.canonical->result.available
                     ? std::max(snap.canonical->players.size(), snap.canonical->participants.size()) - 1
-                    : snap.canonical ? lobbyMaximumScroll(*snap.canonical) : 0;
+                    : snap.canonical ? lobbyMaximumScroll(*snap.canonical, snap.host, snap.publicSession) : 0;
             setupScroll = std::clamp(setupScroll - event.getAmountY(), 0, static_cast<int>(maximum));
             focus = static_cast<int>(localPlayers.size()) * 2;
         }
@@ -1541,12 +1559,13 @@ namespace Duel6 {
             if (focus >= rosterBase && focus < rosterBase + static_cast<int>(roster.size()))
                 selected = static_cast<std::size_t>(focus - rosterBase);
         }
-        const int maximum = static_cast<int>(lobbyMaximumScroll(*snap.canonical));
+        const auto rows = ordinaryLobbyRosterLayout(snap.host).rows;
+        const int maximum = static_cast<int>(lobbyMaximumScroll(*snap.canonical, snap.host, snap.publicSession));
         setupScroll = std::clamp(setupScroll, 0, maximum);
         if (!selected) return;
         if (*selected < static_cast<std::size_t>(setupScroll)) setupScroll = static_cast<int>(*selected);
-        else if (*selected >= static_cast<std::size_t>(setupScroll) + 6)
-            setupScroll = static_cast<int>(*selected - 5);
+        else if (*selected >= static_cast<std::size_t>(setupScroll) + rows)
+            setupScroll = static_cast<int>(*selected + 1 - rows);
         setupScroll = std::clamp(setupScroll, 0, maximum);
     }
 
@@ -2675,13 +2694,11 @@ namespace Duel6 {
     }
 
     void NetworkMenu::drawPlayers(const Network::Replication::CanonicalState &state, bool host, bool dedicated) const {
-        Int32 y = state.result.available && !host && !dedicated ? 440 : 416;
-        const std::size_t visible = state.result.available ? (host || dedicated ? 1 : 2) : OrdinaryLobbyParticipantRows;
-        const std::size_t first = std::min<std::size_t>(setupScroll,
-                state.participants.size() > visible ? state.participants.size() - visible : 0);
-        for (std::size_t participantIndex = first;
-              participantIndex < state.participants.size() && participantIndex < first + visible; ++participantIndex) {
-            const auto &participant = state.participants[participantIndex];
+        const auto layout = lobbyParticipantLayout(state.result.available, host, dedicated);
+        const auto visible = lobbyListWindow(setupScroll, state.participants.size(), layout.rows);
+        Int32 y = layout.firstRowY;
+        for (std::size_t row = 0; row < visible.count; ++row) {
+            const auto &participant = state.participants[visible.first + row];
             drawClippedText(42, y, participantLabel(state, participant.participantId), 12);
             drawClippedText(142, y,
                     participant.connection == Network::Replication::ConnectionState::Connected
@@ -2924,8 +2941,8 @@ namespace Duel6 {
         if (snap.publicSession) {
             drawText(42, 528, std::string(snap.host ? "Host" : "Guest") + " • Dedicated session");
             drawClippedText(42, 508, "Endpoint: " + snap.endpoint.host + ":" + std::to_string(snap.endpoint.port), 96);
-            drawWrappedText(42, 488, snap.host ? "You control this session. Leaving ends it for everyone."
-                                             : "The host controls this session. It ends when the host leaves.", 96, 2);
+            if (!snap.host)
+                drawWrappedText(42, 488, "The host controls this session. It ends when the host leaves.", 96, 2);
         } else drawClippedText(42, snap.host ? 528 : 516, (snap.host ? "Host" : "Guest")
                                + std::string(" • Network session • ") + snap.endpoint.host + ":"
                                 + std::to_string(snap.endpoint.port), 96);
@@ -2935,17 +2952,16 @@ namespace Duel6 {
             else drawButton(40, 500, 650, 24, "Directory: Unavailable • Retry publication (F5)",
                             focus == publicationFocusIndex(snap, localPlayers.size()));
         }
-        const Int32 participantTop = snap.publicSession ? 476 : state.result.available ? (snap.host ? 476 : 500) : 482;
-        const Int32 participantBottom = state.result.available ? 410 : 392;
-        const Int32 participantWidth = state.result.available ? 358 : 526;
-        drawPanel(40, participantBottom, participantWidth, participantTop - participantBottom, "PARTICIPANTS");
-        drawTitleCount(40 + participantWidth, participantTop - 18, participantTotal);
-        renderer.quadXY(Vector(42, participantTop - 40), Vector(participantWidth - 4, 20), Color(170));
-        drawText(44, participantTop - 36, "Role"); drawText(142, participantTop - 36, "Connection");
-        drawText(254, participantTop - 36, "Readiness"); drawText(350, participantTop - 36, "Owned");
-        drawField(42, participantBottom + 2, participantWidth - 4, participantTop - 42 - participantBottom);
+        const auto participants = lobbyParticipantLayout(state.result.available, snap.host, snap.publicSession);
+        drawPanel(40, participants.bottom, participants.width, participants.top - participants.bottom, "PARTICIPANTS");
+        drawTitleCount(40 + participants.width, participants.top - 18, participantTotal);
+        renderer.quadXY(Vector(42, participants.top - 40), Vector(participants.width - 4, 20), Color(170));
+        drawText(44, participants.top - 36, "Role"); drawText(142, participants.top - 36, "Connection");
+        drawText(254, participants.top - 36, "Readiness"); drawText(350, participants.top - 36, "Owned");
+        drawField(42, participants.bottom + 2, participants.width - 4, participants.top - 42 - participants.bottom);
         drawPlayers(state, snap.host, snap.publicSession);
-        const Int32 settingsBottom = state.result.available ? 350 : 196;
+        const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
+        const Int32 settingsBottom = state.result.available ? 350 : rosterLayout.bottom;
         const Int32 settingsLeft = state.result.available ? 406 : LobbySettingLeft - 6;
         const Int32 settingsWidth = 816 - settingsLeft;
         drawPanel(settingsLeft, settingsBottom, settingsWidth, 482 - settingsBottom, "HOST MATCH SETTINGS");
@@ -2959,23 +2975,23 @@ namespace Duel6 {
                 onOff(state.settings.quickLiquid), onOff(state.settings.burnableTrees)};
         const bool retainedResult = state.result.available;
         if (!retainedResult) {
-            drawPanel(40, 196, 526, 188, "PLAYERS AND CONTROLS");
-            drawTitleCount(566, 366, playerTotal);
-            renderer.quadXY(Vector(42, 344), Vector(522, 20), Color(170));
-            drawText(44, 346, "Pos  Owner       Person                  Control");
-            drawText(520, 346, "Order");
-            drawField(42, 198, 522, 144);
+            drawPanel(40, rosterLayout.bottom, 526, rosterLayout.top - rosterLayout.bottom, "PLAYERS AND CONTROLS");
+            drawTitleCount(566, rosterLayout.top - 18, playerTotal);
+            renderer.quadXY(Vector(42, rosterLayout.top - 40), Vector(522, 20), Color(170));
+            drawText(44, rosterLayout.top - 38, "Pos  Owner       Person                  Control");
+            drawText(520, rosterLayout.top - 38, "Order");
+            drawField(42, rosterLayout.bottom + 2, 522, rosterLayout.top - 42 - rosterLayout.bottom);
             std::vector<Network::Replication::PlayerState> visiblePlayers = state.players;
             std::sort(visiblePlayers.begin(), visiblePlayers.end(), [](const auto &left, const auto &right) {
                 return left.rosterPosition < right.rosterPosition;
             });
-            const std::size_t first = std::min<std::size_t>(setupScroll,
-                    visiblePlayers.size() > 6 ? visiblePlayers.size() - 6 : 0);
+            const auto visible = lobbyListWindow(setupScroll, visiblePlayers.size(), rosterLayout.rows);
             const auto localParticipant = std::find_if(state.participants.begin(), state.participants.end(),
                     [&snap](const auto &participant) { return participant.participantId == snap.localParticipantId; });
-            for (std::size_t row = 0; row < 6 && first + row < visiblePlayers.size(); ++row) {
-                const auto &player = visiblePlayers[first + row];
-                const Int32 rowY = 322 - static_cast<Int32>(row) * 24;
+            for (std::size_t row = 0; row < visible.count; ++row) {
+                const auto &player = visiblePlayers[visible.first + row];
+                const Int32 rowBottom = rosterLayout.rowBottom(row);
+                const Int32 rowY = rowBottom + 3;
                 drawText(42, rowY, std::to_string(player.rosterPosition + 1));
                 drawClippedText(78, rowY, participantLabel(state, player.ownerParticipantId), 11);
                 std::optional<std::size_t> localIndex;
@@ -2991,15 +3007,15 @@ namespace Duel6 {
                         ? localPlayers[*localIndex].controls->getDescription()
                         : localIndex ? "No control" : "Read-only";
                 if (localIndex && *localIndex < localPlayers.size()) {
-                    drawField(166, rowY - 3, 180, 20, focus == static_cast<int>(*localIndex) * 2);
-                    drawField(350, rowY - 3, 170, 20, focus == static_cast<int>(*localIndex) * 2 + 1);
+                    drawField(166, rowBottom, 180, 20, focus == static_cast<int>(*localIndex) * 2);
+                    drawField(350, rowBottom, 170, 20, focus == static_cast<int>(*localIndex) * 2 + 1);
                 }
                 drawClippedText(170, rowY, player.displayName, 21);
                 drawClippedText(354, rowY, control, 19);
                 if (snap.host) {
                     const int rosterFocus = static_cast<int>(localPlayers.size()) * 2 + 10
-                            + static_cast<int>(first + row);
-                    drawButton(528, rowY - 3, 34, 20, "↕", focus == rosterFocus);
+                            + static_cast<int>(visible.first + row);
+                    drawButton(528, rowBottom, 34, 20, "↕", focus == rosterFocus);
                 }
             }
         } else {
@@ -3071,9 +3087,8 @@ namespace Duel6 {
             drawFocusKeyline(rectangle.left, rectangle.bottom, rectangle.width, rectangle.height, selected);
         }
         std::string readyReason;
-        const Int32 readyBottom = retainedResult ? LobbyRetainedReadyBottom : LobbyReadyBottom;
-        const Int32 readyWidth = lobbyReadyWidth(retainedResult, snap.host);
-        drawButton(LobbyReadyLeft, readyBottom, readyWidth, LobbyReadyHeight,
+        const Int32 readyWidth = lobbyReadyWidth(snap.host);
+        drawButton(LobbyReadyLeft, LobbyActionBottom, readyWidth, LobbyActionHeight,
                    confirmedLocalReady(snap) ? "Ready" : "Not ready", focus == readyIndex,
                    localReadyEligible(readyReason));
         if (!snap.host && retainedResult) {
@@ -3091,7 +3106,8 @@ namespace Duel6 {
                 return left.rosterPosition < right.rosterPosition;
             });
             const int rosterBase = readyIndex + 10;
-            const auto visibleRoster = rosterWindow(focus, roster.size(), rosterBase, retainedResult);
+            const auto visibleRoster = retainedResult ? retainedReorderWindow(focus, roster.size(), rosterBase)
+                                                      : VisibleWindow{};
             if (retainedResult && visibleRoster.count != 0) {
                 const auto selectedRoster = visibleRoster.first;
                 drawButton(42, LobbyRetainedReorderBottom, 356, LobbyRetainedReorderHeight,
@@ -3102,12 +3118,16 @@ namespace Duel6 {
             const std::string_view readinessSuffix = LobbyReadinessReasonSuffix;
             if (reason.size() >= readinessSuffix.size()
                 && reason.compare(reason.size() - readinessSuffix.size(), readinessSuffix.size(), readinessSuffix) == 0)
-                drawText(LobbyReadyLeft + readyWidth + 8, readyBottom + 4, reason);
-            else
-                drawClippedText(42, 116, reason.empty() ? "All participants are ready." : reason, 96);
+                drawText(LobbyReadyLeft + readyWidth + 8, LobbyActionBottom + 4, reason);
+            else if (!reason.empty())
+                drawClippedText(42, 116, reason, 96);
+            else {
+                const std::string ready = "All participants are ready.";
+                drawText(LobbyStartLeft - 8 - font.getTextWidth(ready, font.getCharHeight()), LobbyActionBottom + 4, ready);
+            }
             const int startIndex = readyIndex + 10 + static_cast<int>(roster.size());
-            drawButton(408, 54, 210, 24, "Start match", focus == startIndex, eligible);
-            drawButton(670, 54, 150, 24, "End session", focus == startIndex + 1);
+            drawButton(LobbyStartLeft, LobbyActionBottom, 210, LobbyActionHeight, "Start match", focus == startIndex, eligible);
+            drawButton(670, LobbyActionBottom, 150, LobbyActionHeight, "End for All", focus == startIndex + 1);
         } else {
             drawText(42, 116, "Host settings and authoritative roster order are read-only.");
             drawButton(645, 54, 175, 24, "Leave session", focus == readyIndex + 1);

@@ -16,7 +16,7 @@ The [unified visual baseline](../../design.md#unified-network-presentation) appl
 - **UX-NET-04-006** Host settings must use the MENU-01 inset-value and square checkbox-state vocabulary inside their existing whole-row controls without adding spinner arrows or toggle targets.
 - **UX-NET-04-007** Guest settings must retain a read-only explanation without actionable frames.
 - **UX-NET-04-008** Existing actions must retain persistent boundaries, except NET-04-R's focus-dependent reorder action, which must retain its persistent host-only capability indication.
-- **UX-NET-04-009** The readiness toggle must show `Ready` when the local participant is authoritatively ready and `Not ready` otherwise, matching that participant's Readiness column. Do not show a combined caption or label the state the next activation would request. On the Host view, place the existing `Waiting for <participant> to be ready.` reason on the same row immediately to the right of the toggle, once, whether it names `Host` or a numbered `Guest`. NET-04-R may use a narrower Host readiness button to fit the full reason before Start match without moving Start match or End session. Keep the toggle and its target stable across readiness states. Other Start reasons, the all-ready confirmation, and Guest read-only feedback retain their existing placement. Omit the static optional-script notice in the lobby; the network restriction is unchanged.
+- **UX-NET-04-009** The readiness toggle must show `Ready` when the local participant is authoritatively ready and `Not ready` otherwise, matching that participant's Readiness column. Do not show a combined caption or label the state the next activation would request. In the ordinary lobby, align the toggle with the footer actions and match the retained lobby's bounds for the same role in both hosting variants. Keep the toggle and its target stable across readiness states. On the Host view, show the existing `Waiting for <participant> to be ready.` reason once, on that row immediately to the right of the toggle, whether it names `Host` or a numbered `Guest`. Keep the full reason clear of `Start match` and its focus outline. In both lobby layouts, place the existing `All participants are ready.` status once, to the left of `Start match` on the same row, without reserving a separate line for it. It is not an action or a focus stop. Keep other Start reasons and Guest read-only feedback in their existing placements. Omit the static optional-script notice in the lobby; the network restriction is unchanged.
 - **UX-NET-04-010** NET-04-R must retain approximately 215 logical pixels for results below current membership and settings.
 - **UX-NET-04-011** Keep the retained-result title strip and short state fixed above one table. Keep the table headings visible when rows scroll. Show existing navigation and position feedback only for overflowing axes; do not reserve a navigation row if the table fits.
 - **UX-NET-04-012** Current membership and historical identities must remain in separate regions.
@@ -28,6 +28,8 @@ The [unified visual baseline](../../design.md#unified-network-presentation) appl
 - **UX-NET-04-018** Guests must retain the read-only roster explanation without host reorder help.
 
 Reading order remains header, current membership/settings, retained results when present, feedback, and actions. Keep the banner/version even where the older retained-result diagram omits it for space. Keep baseline traversal, including visible focus retained on a disabled action without activation.
+
+In both lobby layouts, label the existing host-only End session action `End for All`. Keep `Start match` before `End for All`. The new caption applies only to the lobby button, not its confirmation or any other screen.
 
 Use the Local Play score table's aligned numeric columns and Team grouping inside the existing lobby panel, with menu typography and surfaces. Keep each named Team row adjacent to its nested players and separate adjacent groups. Place `Departed` beside the applicable name as text; do not infer a living or dead color. Do not import the arena backdrop, `End of Game` strip, or final-screen actions.
 
@@ -55,10 +57,16 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 
 | Region | X | Width | Bottom | Top |
 |---|---:|---:|---:|---:|
-| OrdinaryParticipants playerhostHostGuest | 40 | 526 | 392 | 482 |
-| OrdinaryParticipants dedicatedHostGuest | 40 | 526 | 392 | 476 |
-| OrdinaryPlayersAndControls | 40 | 526 | 196 | 384 |
-| OrdinaryHostMatchSettings | 578 | 238 | 196 | 482 |
+| Ordinary Participants, player-hosted Host | 40 | 526 | 380 | 482 |
+| Ordinary Participants, dedicated Host | 40 | 526 | 380 | 488 |
+| Ordinary Participants, player-hosted Guest | 40 | 526 | 392 | 482 |
+| Ordinary Participants, dedicated Guest | 40 | 526 | 392 | 476 |
+| Ordinary Players and Controls, Host | 40 | 526 | 160 | 372 |
+| Ordinary Players and Controls, Guest | 40 | 526 | 196 | 384 |
+| Ordinary Host Match Settings, Host | 578 | 238 | 160 | 482 |
+| Ordinary Host Match Settings, Guest | 578 | 238 | 196 | 482 |
+| Readiness toggle, Host, both layouts | 40 | 88 | 54 | 78 |
+| Readiness toggle, Guest, both layouts | 40 | 220 | 54 | 78 |
 | RetainedParticipants playerhostHost | 40 | 358 | 410 | 476 |
 | RetainedParticipants playerhostGuest | 40 | 358 | 410 | 500 |
 | RetainedParticipants dedicatedHostGuest | 40 | 358 | 410 | 476 |
@@ -67,17 +75,17 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 
 - **UX-NET-04-032** Ordinary Participants must match the 526-logical-pixel Players And Controls width for both roles and hosting variants.
 - **UX-NET-04-033** Ordinary player-hosted Participants must align its top with Host Match Settings at 482 for both Host and Guest.
-- **UX-NET-04-034** Dedicated Participants must retain top 476 for both roles to preserve its separate endpoint and consequence header.
-- **UX-NET-04-035** Ordinary Host Match Settings must align its bottom with Players And Controls at 196 without moving setting rows or adding targets.
-- **UX-NET-04-036** Ordinary Participants must show two visible fixed-height rows under its fixed headings and expose all supported membership through scrolling.
-- **UX-NET-04-037** Ordinary participant and roster scrolling must account for two visible participant rows and six visible roster rows for either local role.
+- **UX-NET-04-034** Ordinary dedicated Host Participants must use the space beneath the endpoint without reserving a guidance line. Ordinary dedicated Guest Participants must retain top 476 to clear the existing endpoint and guidance.
+- **UX-NET-04-035** Ordinary Host Match Settings must align its bottom with Players and Controls without moving setting rows or adding targets.
+- **UX-NET-04-036** Use reclaimed vertical space in both ordinary Host list bodies to fit three complete participant rows and seven complete roster rows at the existing row heights. Keep the headings fixed and all supported rows accessible through scrolling.
+- **UX-NET-04-037** Ordinary list scrolling must use the visible capacity of each role: three participant and seven roster rows for Host, and two participant and six roster rows for Guest.
 - **UX-NET-04-038** Participant headings, inset body, clipping, and interaction regions must use the same current owning bounds without narrowing the displayed columns.
-- **UX-NET-04-039** Retained lobby must keep its existing role-dependent participant allocation, compact settings grid, result span, and footer. Result navigation follows UX-NET-04-011.
+- **UX-NET-04-039** Retained lobby must keep its existing role-dependent participant allocation, compact settings grid, result span, and footer action bounds. Result navigation follows UX-NET-04-011.
 - **UX-NET-04-040** Dedicated retained Guest must use the dedicated header clearance and one visible participant row, not the ordinary player-hosted Guest's taller header allocation.
 - **UX-NET-04-041** Layout row counts and header variants must not grant Host controls or publication rights to a Guest.
 - **UX-NET-04-042** Fixed feedback, the readiness toggle, Start, Leave or End, and result-navigation targets must remain unobscured at both minimum viewports.
 
-Ordinary participant baselines remain 416 and 398 with the existing 18-logical-pixel pitch. Retained baselines remain 416 for Host and dedicated Guest, and 440/422 for player-hosted Guest. Keep retained-result scrolling independent from current membership. Preserve full access to fifteen participants/players, owned-slot focus, reserved/reconnecting labels, readiness reasons, and all existing current-versus-historical identity rules. A layout flag must not substitute for the service-confirmed permission role.
+Ordinary participant rows retain their 18-logical-pixel pitch. Guest baselines remain 416 and 398. Retained baselines remain 416 for Host and dedicated Guest, and 440/422 for player-hosted Guest. Keep retained-result scrolling independent from current membership. Preserve full access to fifteen participants/players, owned-slot focus, reserved/reconnecting labels, readiness reasons, and all existing current-versus-historical identity rules. A layout flag must not substitute for the service-confirmed permission role.
 
 ## Player-hosted listing feedback
 
@@ -95,14 +103,14 @@ Ordinary participant baselines remain 416 and 398 with the existing 18-logical-p
 
 - Dedicated headers must show `Dedicated session` and the service-confirmed `Host` or `Guest` role.
 - Endpoint must occupy a separate bounded line from the role and session type.
-- Host guidance must say `You control this session. Leaving ends it for everyone.`
+- Do not show static Host consequence guidance in either lobby layout. The end confirmation communicates the consequence.
 - Guest guidance must say `The host controls this session. It ends when the host leaves.`
-- The guidance must wrap within at most two reserved header lines.
+- Guest guidance must wrap within at most two reserved header lines.
 - A pilot Host must not be described as running the server process on this computer.
 - Host controls must appear only after authoritative role confirmation.
 - Dedicated participants must not receive Retry publication, listing-owner, or operator controls.
 - Password and reconnect values must remain absent.
-- End session must retain its everyone consequence confirmation.
+- The host-only end action must retain its everyone consequence confirmation.
 - Guest Leave must retain its participant-only consequence confirmation.
 - The UI must not add host transfer or migration.
 

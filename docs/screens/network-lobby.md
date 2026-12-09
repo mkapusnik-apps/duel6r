@@ -41,7 +41,7 @@ PR #83 review corrections supersede the earlier visual acceptance for this scree
 - Show host roster-order controls next to the authoritative roster without changing an owner label.
 - Show host match settings and authoritative roster order. Guests see host-owned controls as read-only.
 - The representative host state shows 3 participants, 6 players, and one named unready guest.
-- Preserve the readiness toggle, host-only Start match, and Leave or End session as appropriate.
+- Preserve the readiness toggle, host-only Start match, and the role-appropriate leave or end action. The [NET-04 UX contract](../design/screens/NET-04.md#presentation-and-allocation) owns the lobby captions.
 - Host settings must contain only mode, level plan, round limit, Assistance, Quick Liquid, and Burnable Trees.
 - Mode must offer Deathmatch, Predator, and Team deathmatch with two, three, or four teams and Friendly fire on or off.
 - Round limit must accept only integers from 1 through 99.
@@ -97,7 +97,7 @@ Do not display match or last completed-round outcome, winner identities as outco
 - Unavailable supported gameplay content must show `The match cannot start with the supported gameplay content. Restore the supported gameplay content and restart the application.`
 - Unavailable supported gameplay content must clear all readiness values.
 - Unavailable supported gameplay content must disable Start match for the remaining hosted session.
-- Unavailable supported gameplay content must keep host-only `End session` available.
+- Unavailable supported gameplay content must keep the host-only end action available.
 
 ## Truthful copy, disabled reasons, and input
 

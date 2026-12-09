@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="850" viewBox="0 0 900 850">
   <title>NET-04 — Current host settings with dedicated header variant</title>
-  <desc>Fixed 850 by 700 logical desktop canvas. Ordinary Participants and Players And Controls share width 526 and show their current totals on their title strips. Player-hosted participant top is 482; this dedicated variant retains top 476 for endpoint/consequence clearance. Ordinary settings bottom aligns with roster bottom at 196. Setting rows and targets remain unchanged. Two participant rows and six roster rows scroll under fixed headings. The readiness toggle shows the local confirmed state with the Host's named readiness reason beside it. Guest values stay read-only.</desc>
+  <desc>Fixed 850 by 700 logical desktop canvas. The ordinary dedicated Host has no static consequence message. Taller Participants and Players and Controls bodies fit three and seven rows under fixed headings; title strips retain totals. The roster and settings bottoms align. The footer shows the compact Host readiness toggle, all-ready status, Start match and End for All on one row. The Guest toggle keeps its width and aligns with Leave session; Guest guidance and list allocation stay unchanged.</desc>
   <rect width="900" height="850" fill="white"/>
   <g fill="none" stroke="black" stroke-width="1">
     <rect x="25" y="20" width="850" height="700"/>
     <rect x="350" y="35" width="200" height="95"/>
-    <rect x="65" y="244" width="526" height="84"/>
-    <path d="M65 268H591 M65 290H591"/>
-    <rect x="65" y="336" width="526" height="188"/>
-    <path d="M65 360H591 M65 384H591"/>
-    <rect x="603" y="238" width="238" height="286"/>
+    <rect x="65" y="232" width="526" height="108"/>
+    <path d="M65 256H591 M65 278H591"/>
+    <rect x="65" y="348" width="526" height="212"/>
+    <path d="M65 372H591 M65 396H591"/>
+    <rect x="603" y="238" width="238" height="322"/>
     <path d="M603 262H841"/>
     <rect x="609" y="274" width="226" height="19"/>
     <rect x="609" y="298" width="226" height="19"/>
@@ -30,13 +30,18 @@
     <rect x="613" y="443" width="16" height="16"/>
     <rect x="613" y="467" width="16" height="16"/>
     <path d="M615 326L627 336 M627 326L615 336 M615 422L627 432 M627 422L615 432 M615 470L627 480 M627 470L615 480"/>
-    <rect x="225" y="388" width="174" height="20"/>
-    <rect x="407" y="388" width="140" height="20"/>
-    <rect x="555" y="388" width="30" height="20"/>
-    <rect x="555" y="412" width="30" height="20"/>
-    <rect x="65" y="532" width="220" height="24"/>
-    <rect x="433" y="655" width="210" height="24"/>
-    <rect x="695" y="655" width="150" height="24"/>
+    <rect x="225" y="397" width="174" height="18"/>
+    <rect x="407" y="397" width="140" height="18"/>
+    <rect x="555" y="397" width="30" height="18"/>
+    <rect x="555" y="421" width="30" height="18"/>
+    <rect x="555" y="445" width="30" height="18"/>
+    <rect x="555" y="469" width="30" height="18"/>
+    <rect x="555" y="493" width="30" height="18"/>
+    <rect x="555" y="517" width="30" height="18"/>
+    <rect x="555" y="541" width="30" height="18"/>
+    <rect x="65" y="642" width="88" height="24"/>
+    <rect x="433" y="642" width="210" height="24"/>
+    <rect x="695" y="642" width="150" height="24"/>
     <path d="M25 740H875" stroke-dasharray="5 5"/>
   </g>
   <g font-family="sans-serif" font-size="13" fill="black">
@@ -44,17 +49,20 @@
     <text x="395" y="153">Runtime version</text>
     <text x="65" y="188">Host • Dedicated session</text>
     <text x="65" y="211">Endpoint: actual operator hostname or IPv4 and port</text>
-    <text x="65" y="232">You control this session. Leaving ends it for everyone.</text>
-    <text x="73" y="262">PARTICIPANTS</text><text x="583" y="262" text-anchor="end">2</text>
-    <text x="73" y="286">Role       Connection       Readiness       Owned</text>
-    <text x="73" y="311">Host       Connected        Not ready       1</text>
-    <text x="73" y="324">Guest      Connected        Not ready       1</text>
-    <text x="73" y="354">PLAYERS AND CONTROLS</text><text x="583" y="354" text-anchor="end">2</text>
-    <text x="73" y="375">Pos    Owner               Person                   Control             Order</text>
-    <text x="73" y="403">1        Host</text><text x="231" y="403">Ada [owned]</text><text x="411" y="403">Keyboard</text><text x="561" y="403">↕</text>
-    <text x="73" y="427">2        Guest</text><text x="231" y="427">Cora [read-only]</text><text x="411" y="427">Read-only</text><text x="561" y="427">↕</text>
-    <text x="73" y="461">Only current participant's person/control values are editable.</text>
-    <text x="73" y="485">Roster rows scroll; headings remain fixed.</text>
+    <text x="73" y="250">PARTICIPANTS</text><text x="583" y="250" text-anchor="end">3</text>
+    <text x="73" y="274">Role       Connection       Readiness       Owned</text>
+    <text x="73" y="296">Host       Connected        Ready           1</text>
+    <text x="73" y="314">Guest 1    Connected        Ready           3</text>
+    <text x="73" y="332">Guest 2    Connected        Ready           3</text>
+    <text x="73" y="366">PLAYERS AND CONTROLS</text><text x="583" y="366" text-anchor="end">7</text>
+    <text x="73" y="390">Pos    Owner               Person                   Control             Order</text>
+    <text x="73" y="412">1        Host</text><text x="231" y="412">Ada</text><text x="411" y="412">Keyboard</text><text x="561" y="412">↕</text>
+    <text x="73" y="436">2        Guest 1</text><text x="231" y="436">Ben</text><text x="411" y="436">Read-only</text><text x="561" y="436">↕</text>
+    <text x="73" y="460">3        Guest 1</text><text x="231" y="460">Cora</text><text x="411" y="460">Read-only</text><text x="561" y="460">↕</text>
+    <text x="73" y="484">4        Guest 1</text><text x="231" y="484">Drew</text><text x="411" y="484">Read-only</text><text x="561" y="484">↕</text>
+    <text x="73" y="508">5        Guest 2</text><text x="231" y="508">Elm</text><text x="411" y="508">Read-only</text><text x="561" y="508">↕</text>
+    <text x="73" y="532">6        Guest 2</text><text x="231" y="532">Fir</text><text x="411" y="532">Read-only</text><text x="561" y="532">↕</text>
+    <text x="73" y="556">7        Guest 2</text><text x="231" y="556">Hazel</text><text x="411" y="556">Read-only</text><text x="561" y="556">↕</text>
     <text x="611" y="258">HOST MATCH SETTINGS</text>
     <text x="613" y="288">↻ Mode:</text><text x="668" y="288">Team deathmatch</text>
     <text x="613" y="312">↻ Teams:</text><text x="671" y="312">4</text>
@@ -65,11 +73,11 @@
     <text x="633" y="432">Assistance: On</text>
     <text x="633" y="456">Quick Liquid: Off</text>
     <text x="633" y="480">Burnable Trees: On</text>
-    <text x="175" y="549" text-anchor="middle">Not ready</text><text x="297" y="549">Waiting for Host to be ready.</text>
-    <text x="538" y="672" text-anchor="middle">Start match</text><text x="770" y="672" text-anchor="middle">End session</text>
+    <text x="109" y="659" text-anchor="middle">Ready</text>
+    <text x="425" y="659" text-anchor="end">All participants are ready.</text><text x="538" y="659" text-anchor="middle">Start match</text><text x="770" y="659" text-anchor="middle">End for All</text>
     <text x="25" y="764">ANNOTATIONS — structure only. Equal participant/roster widths; settings/roster bottoms align.</text>
     <text x="25" y="789">Player-hosted header retains directory feedback. Dedicated header has no publication target.</text>
-    <text x="25" y="814">Guest: its consequence note, owned-slot editing, plain read-only settings and Leave.</text>
-    <text x="25" y="839">UX-NET-04-032–042: dedicated top 476; player-hosted top 482.</text>
+    <text x="25" y="814">Guest: 220-wide toggle on the Leave session row; keep the guidance and read-only feedback as before.</text>
+    <text x="25" y="839">Overflow scrolls under fixed headings. A named wait reason appears beside the toggle instead of all-ready status.</text>
   </g>
 </svg>
