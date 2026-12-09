@@ -28,7 +28,7 @@ The ownership, supervision, and orphan-prevention rules in the player-hosted sec
 - **HSL-PUB-012** A service-confirmed session end requested by normal controller application shutdown must use the intentional controller-end outcome; unconfirmed shutdown must remain ambiguous to other participants.
 - **HSL-PUB-006** A confirmed service notice of controller reservation expiry must enter `NET-08` with `Session ended because the controller did not reconnect.`
 - **HSL-PUB-007** A confirmed service notice of deployment or rollback interruption must enter `NET-08` with `Session ended for service maintenance. Connect again to start or join a new session.`
-- **HSL-PUB-008** Outcomes in HSL-PUB-006 and HSL-PUB-007 must disable reconnect Retry and permit Edit setup and Return to Network.
+- **HSL-PUB-008** Outcomes in HSL-PUB-006 and HSL-PUB-007 must disable reconnect Retry and permit Edit setup and the [applicable exit](screens/network-failure.md#exit-and-contextual-return).
 - **HSL-PUB-009** A client without a confirmed terminal notice must use the existing ambiguous-loss reconnect behavior and fixed deadline.
 - **HSL-PUB-010** A client must not describe a fresh admission after maintenance as restoration of the previous session.
 - **HSL-PUB-011** A failed or incomplete dedicated startup must not report readiness or accept session admission.
@@ -199,7 +199,7 @@ The invalid-host-manifest outcome must keep Retry disabled for the current appli
 
 After `host-service-stopped-unexpectedly`, Retry must be disabled. `Edit setup` must return to retained `NET-02` for a new session.
 
-`Edit setup` must return to editable `NET-02` with retained setup. `Return to Network` must enter `NET-01` after cleanup.
+`Edit setup` must return to editable `NET-02` with retained setup. The [NET-08 exit](screens/network-failure.md#exit-and-contextual-return) returns to `MENU-01` after cleanup.
 
 The product must not label a new startup attempt as restoration of an ended session.
 
@@ -213,7 +213,7 @@ After confirmation, the supervisor must record the exact reason `intentional-hos
 
 The downstream sink is a handoff-only boundary. Its fixed CLI line contains no dynamic data, endpoint, PID, secret, or delivery-success claim. It does not send a guest network frame, wait for delivery, claim delivery, or route a guest to `NET-09`. A blocked output stream or blocking, failing, throwing, or reentrant sink must not delay cooperative stop, force termination, tree-zero confirmation, or reap cleanup and must not move the accepted three-second deadline. Issue #36 owns any future mapping from this event to an intentional host-end protocol notice; issue #38 owns any resulting guest presentation and `NET-09` route.
 
-The host must then stop the hosted service and return to `NET-01`. The host must discard session-only results.
+The host must then stop the hosted service and return directly to `MENU-01`. The host must discard session-only results.
 
 Cancel, application shutdown, startup failure, and session failure must never emit or invoke this handoff.
 

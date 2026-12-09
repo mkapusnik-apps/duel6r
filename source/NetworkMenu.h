@@ -59,6 +59,19 @@ namespace Duel6 {
                 held = pressed;
             }
         };
+        struct FailurePress {
+            bool held = false, seen = false;
+            void collect(bool pressed, bool visible) {
+                if (!pressed || !visible) seen = false;
+                else if (!held) seen = true;
+                held = pressed;
+            }
+            bool take() {
+                const bool pressed = seen;
+                seen = false;
+                return pressed;
+            }
+        };
         AppService &service;
         Renderer &renderer;
         Font &font;
@@ -113,6 +126,7 @@ namespace Duel6 {
         Network::Replication::Identity finalSession = 0, finalMatch = 0;
         int rankingScroll = 0;
         Confirmation confirmation = Confirmation::None;
+        Confirmation departure = Confirmation::None;
         bool confirmationInputArmed = false;
         bool scoreOverlay = false;
         std::uint32_t consumedKeyboardActions = 0;
@@ -120,6 +134,8 @@ namespace Duel6 {
         bool controllerConfirm = false, controllerBack = false, controllerUp = false, controllerDown = false;
         bool controllerLeft = false, controllerRight = false;
         bool controllerSessionBack = false;
+        bool sampleNavigationOnOpen = false;
+        FailurePress failureBackPress, failureSessionBackPress, failureConfirmPress;
         PolledConfirmPress controllerConfirmPress, keyboardConfirmPress;
         Client::NetworkJourney lastJourney = Client::NetworkJourney::Inactive;
         Client::NetworkJourney lastStableJourney = Client::NetworkJourney::Inactive;
@@ -137,11 +153,12 @@ namespace Duel6 {
         void beforeClose(Context *) override;
         void inputEventsCollected() override;
         std::optional<FinalActionView> finalActionView(const Client::NetworkRuntimeSnapshot &snapshot) const;
-        bool finalActionsWereRendered(const Client::NetworkRuntimeSnapshot &snapshot) const;
+        bool actionsWereRendered(const Client::NetworkRuntimeSnapshot &snapshot) const;
         void activate(SDL_Keycode keyboardSource = SDLK_UNKNOWN,
                       const Client::NetworkRuntimeSnapshot *inputSnapshot = nullptr);
         void showConfirmation(Confirmation value);
         void back();
+        void exitFailure();
         void moveFocus(int direction);
         void syncLobbyScroll(const Client::NetworkRuntimeSnapshot &snapshot);
         void syncSetupScroll();
@@ -176,6 +193,7 @@ namespace Duel6 {
         void clearPassword();
         void clearSessionName();
         void clearConfirmedPassword();
+        void clearBrowserBinding();
         void enterDirectSetup();
         void joinEndpoint(const Network::Endpoint &endpoint);
         void enterText(std::string_view text);

@@ -7,7 +7,7 @@ Representative viewport: 1280 by 900 px with retained arena context.
 The [functional owner](../network-reconnect.md), [NET-07 presentation owner](../../design/screens/NET-07.md) and [unified reconnect presentation](../../design.md#net-07--reconnect-presentation) retain authority. The background is `Last confirmed state`, not live client simulation; the authoritative match continues elsewhere. The SVG's external annotations explain Host/controller substitution, positive countdown and retained context without creating a new state or capture requirement. Earlier planned/unimplemented wording is historical.
 
 - The positive ceiling countdown, continued simulation, reserved-player behavior, and action consequence are textual; active reconnect never shows `0`.
-- `Leave session` opens `Leave session? Your reserved players will be removed now and reconnect will stop.` Confirm enters `NET-01`; Cancel preserves the original deadline.
+- `Leave session` opens `Leave session? Your reserved players will be removed now and reconnect will stop.` Confirm and Cancel follow the [screen contract](../network-reconnect.md#truthful-copy-focus-and-input).
 - Resolution, refusal, unreachable, reset, timeout, host crash, host-machine/listener loss, temporary failure, and no response remain retryable in this state against the original deadline.
 - Outcome order is accepted intentional host End notice, accepted restore, terminal rejection, retryable ambiguity, then deadline expiry.
 - Expiry enters `NET-08` with `Reconnect time expired. The session could not be restored.` and never claims host end or player removal. Lifecycle-specific host-side batching and terminal variants remain in the specification.

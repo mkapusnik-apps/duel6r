@@ -7,6 +7,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -80,8 +81,8 @@ namespace Duel6::Client {
                   std::shared_ptr<const Network::SessionPassword> password = {},
                   std::string expectedSessionId = {}, std::optional<bool> expectedDedicated = {});
         void cancel();
-        void leave();
-        void endSession();
+        bool leave();
+        bool endSession();
         void setReady(bool ready);
         void startMatch();
         void returnToLobby();
@@ -119,6 +120,7 @@ namespace Duel6::Client {
         // Reuse the admission adapter seam for deterministic queue-loss checks.
         std::function<std::unique_ptr<Server::AdmissionRuntimeClient>()> guestClientFactory;
         bool pendingHostEnd = false;
+        bool departureRequestedDuringReconnect = false;
         bool gameplayInputSuppressed = false;
         std::unique_ptr<Network::Input::ClientCommandSession> hostInput;
         std::unique_ptr<Network::Replication::ClientReplicationConnection> hostPresentation;
@@ -140,6 +142,9 @@ namespace Duel6::Client {
 
         void receiveHostPayload(const std::vector<std::uint8_t> &payload);
         void observeHostLifecycle(const HostServiceSnapshot &snapshot);
+        void observeGuestRecovery(Network::Lifecycle::GuestJourney journey, std::optional<unsigned> seconds,
+                                  std::string_view failure);
+        void finishGuestRun(int result, const std::string &output);
         void applyCanonical(const Network::Replication::CanonicalState &state,
                             const Network::Responsiveness::ConnectionPresentationState &presentation = {},
                             std::vector<Network::Responsiveness::PresentedPlayerPose> presentedPlayers = {},
@@ -155,6 +160,7 @@ namespace Duel6::Client {
         void enqueueGuestAction(Network::Lifecycle::ParticipantActionKind kind);
         void enqueueHostCommand(std::vector<std::uint8_t> payload);
         void drainHostCommands();
+        bool requestDeparture(bool end);
         void stopGuest();
     };
 }

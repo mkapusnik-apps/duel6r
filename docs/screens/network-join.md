@@ -41,7 +41,7 @@ It implements `NET-OWN-001` through `NET-OWN-003` and `NET-OWN-AC-001` through `
 Issue #30 defines the compatibility and admission outcomes for this flow in [`docs/network-compatibility-and-admission.md`](../network-compatibility-and-admission.md).
 Issue #30 must not implement this graphical screen.
 
-Entry is `NET-01` → Join → mixed `NET-10` → Direct connect or eligible player-hosted/dedicated selection. Direct connect opens independent direct setup without a selected session and clears binding/secrets. Complete validated admission enters current `NET-04` or `NET-05`, including Waiting under NET-ADM-011. Failure enters `NET-08`; Cancel restores permitted setup. Direct Back returns to the `NET-01` popup; browser-origin recovery returns contextually to `NET-10` without adopting another selection. Known later-match context reads `Match in progress. Your players join next round if admitted.` Known final context reads `Final round in progress. You may not play in this match if admitted.` Unknown context makes no immediate-play promise; the host confirms availability.
+Entry is `NET-01` → Join → mixed `NET-10` → Direct connect or eligible player-hosted/dedicated selection. Direct connect opens independent direct setup without a selected session and clears binding/secrets. Complete validated admission enters current `NET-04` or `NET-05`, including Waiting under NET-ADM-011. Failure enters `NET-08`; Cancel restores permitted setup. Back from editable Direct setup returns directly to `MENU-01`; Back from browser-selected setup returns to `NET-10` without adopting another selection. Known later-match context reads `Match in progress. Your players join next round if admitted.` Known final context reads `Final round in progress. You may not play in this match if admitted.` Unknown context makes no immediate-play promise; the host confirms availability.
 
 ## Representative layout
 
@@ -89,14 +89,14 @@ Entry is `NET-01` → Join → mixed `NET-10` → Direct connect or eligible pla
 - A final confirmation without valid calibration and a valid initial snapshot must not report success.
 - A malformed, trailing, unexpected, or inconsistent complete host offer, rejection, or confirmation closes the attempt as `invalid-host-admission-message` with `Connection ended before admission completed.`.
 - A started match alone is not rejection. Final-outcome admission closure uses `Match completed. Join when the host returns to the lobby.` without a first-round cutoff claim. Waiting after complete admission is not a timeout or reconnect failure.
-- `NET-08` Retry repeats the retained attempt, Edit setup returns here with all data retained, and Return to Network enters `NET-01`.
+- `NET-08` Retry repeats the retained attempt when eligible, Edit setup returns here with permitted data retained, and the [failure exit](network-failure.md#exit-and-contextual-return) follows the Direct or browser-selected context.
 
 ## Truthful copy, disabled reasons, and input
 
 - Example reasons are `Enter a hostname or address`, `Enter a valid port (1–65535)`, `Add at least one local player`, and `Assign a valid control to every local player`.
 - Accounts, automatic LAN discovery, and matchmaking remain excluded. NET-DIR, NET-PASS, and NET-PUB govern the approved browser, password, and dedicated setup paths.
 - Focus order is Hostname/address → Port → local-player controls → Connect → Back. During connection, focus is Cancel.
-- Keyboard Tab/Shift+Tab and controller directions traverse controls; Enter/Space/controller Confirm activates; Escape/controller Back cancels an attempt or returns to `NET-01` from editable setup.
+- Keyboard Tab/Shift+Tab and controller directions traverse controls; Enter/Space/controller Confirm activates; Escape/controller Back cancels an active attempt or follows the applicable Back destination from editable setup.
 - A result must remain visible as text until the user selects a recovery action.
 - The guest must be able to select any established keyboard preset or detected supported controller preset for each owned local player.
 - The setup must permit the same control preset for more than one owned local player.

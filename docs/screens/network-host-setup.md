@@ -16,7 +16,7 @@ Issue #31 defines the hosted-service lifecycle for this flow in [`docs/network-h
 Issue #31 must not implement this graphical screen.
 Issue #38 owns its graphical controls, focus, disabled reasons, and visual evidence.
 
-Entry is `NET-01` → Host. Successful confirmed startup enters `NET-04`; startup failure enters `NET-08`; Back returns to `NET-01` before a session exists.
+Entry is `NET-01` → Host. Successful confirmed startup enters `NET-04`; startup failure enters `NET-08`; Back from editable setup returns directly to `MENU-01` before a session exists.
 
 ## Session name
 
@@ -112,7 +112,7 @@ The current linked UX specification owns unified host settings, control grouping
 - An invalid host gameplay-content manifest must disable Retry for the current application session.
 - Edit setup must return here with the listening mode, explicit selected set, port, and local-player setup retained.
 - Eligible Retry must reuse retained setup after cleanup and apply the validation rules for the retained listening mode.
-- Return to Network must enter `NET-01`.
+- The [NET-08 exit](network-failure.md#exit-and-contextual-return) returns to `MENU-01` after cleanup.
 - A confirmed invalid host manifest must take precedence over a later startup timeout.
 - An accepted user Cancel must take precedence over a later startup result.
 - An accepted application shutdown must take precedence over a later startup result.

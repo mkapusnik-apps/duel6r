@@ -11,7 +11,7 @@ The [functional owner](../network-host-ended.md), [NET-09 presentation owner](..
 - Silence, refusal, unreachable, reset, timeout, host crash, host-machine/listener loss, temporary failure, no response, terminal rejection, and deadline expiry cannot produce this overlay.
 - Normal application shutdown, forced termination, and hosted-service failure cannot produce this overlay.
 - Lobby, summary, and reconnect-context variants remain in the specification.
-- Return to Network is the only action and is keyboard/controller focused by default.
+- The [exit action](../network-host-ended.md#truthful-copy-focus-and-input) is the only action and is keyboard/controller focused by default.
 - The centered panel is no wider than 640 px, keeps a 16 px client-edge clearance, wraps its fixed copy, and keeps its heading and only action visible.
 - The retained arena keeps accepted player appearance and effect state from the last complete accepted state without receiver-profile lookup, rerandomization, or advancing effects, under NET-VIS-022–024.
 

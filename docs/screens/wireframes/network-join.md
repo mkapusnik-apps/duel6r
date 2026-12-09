@@ -18,7 +18,7 @@ This reuses the current canonical SVG unchanged. The [functional owner](../netwo
 - Complete host rejections use the exact identifier order in the screen specification; malformed or inconsistent complete host messages use the fixed invalid-host-message outcome.
 - Without a complete response, name-resolution failure, unreachable or refusal, incomplete admission, and timeout use the exact order and copy in the screen specification.
 - User copy is fixed and never displays peer-supplied release IDs, manifest paths, credentials, policy values, or payloads.
-- Retry, Edit setup, Return to Network, and other failure variants remain in the screen specification.
+- Retry, Edit setup, and contextual failure exits remain in the screen specification.
 - The endpoint header and connecting footer remain fixed. Local-player rows use the flexible middle region and scroll under fixed headings.
 - Local setup provides person selection and control assignment without a profile selector, profile column, profile value, or profile-editing action.
 - Profile and cosmetic differences do not produce compatibility copy or block Connect.

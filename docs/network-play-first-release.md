@@ -337,7 +337,7 @@ Initial snapshot references mean the current authoritative lobby or match state 
 - Missing calibration or another success input at the deadline must produce `Connection timed out.` unless a higher-precedence result was established first.
 - A frame received at or after the deadline cannot replace timeout or a complete valid predeadline result.
 - Cancel returns to editable `NET-03` and retains endpoint and local-player setup.
-- `NET-08` Retry repeats the same retained attempt when still valid; Edit setup returns to editable `NET-02` or `NET-03` with all setup retained; Return to Network goes to `NET-01`.
+- `NET-08` Retry repeats the same retained attempt when still valid; Edit setup returns to editable `NET-02` or `NET-03` with permitted setup retained. The [exit destination](screens/network-failure.md#exit-and-contextual-return) depends on the failure's origin.
 
 ### Initial admission precedence and fixed copy
 
@@ -402,10 +402,10 @@ The host application's local supervisor may detect that its own hosted service s
 
 ### Join
 
-1. `NET-01` → Join → editable `NET-03`.
+1. `NET-01` → Join → `NET-10` → Direct connect or eligible browser selection → editable `NET-03`.
 2. Inline-invalid endpoint remains in `NET-03`; valid Connect starts the 10-second attempt.
 3. Cancel → editable `NET-03` with endpoint and local-player setup retained.
-4. Confirmed admission → current authoritative `NET-04` or `NET-05` under NET-ADM-011; failure → `NET-08`; Retry repeats, Edit setup returns to `NET-03`, Return to Network → `NET-01`.
+4. Confirmed admission → current authoritative `NET-04` or `NET-05` under NET-ADM-011; failure → `NET-08` with the applicable recovery actions above.
 
 ### Lobby, match, summary, and return
 
@@ -418,13 +418,13 @@ The host application's local supervisor may detect that its own hosted service s
 
 ### Explicit cancel, leave, and end actions
 
-- Guest `Leave` in `NET-04` requires confirmation: `Leave session? Your players will be removed and you will return to Network.` Confirm → guest `NET-01`; Cancel → current lobby.
-- Guest `Leave session` during `NET-05` requires confirmation: `Leave session? Your players will be removed immediately and the match will continue without reconnect.` Confirm → guest `NET-01`; Cancel → active match.
+- Guest departure from `NET-04` requires the [lobby confirmation](screens/network-lobby.md#navigation-and-significant-variants). Confirm → guest `MENU-01`; Cancel → current lobby.
+- Guest `Leave session` during `NET-05` requires confirmation: `Leave session? Your players will be removed immediately and the match will continue without reconnect.` Confirm → guest `MENU-01`; Cancel → active match.
 - Guest `Leave` from `NET-06` uses the lobby consequence copy and destination.
-- `NET-07` action is `Leave session`. It requires `Leave session? Your reserved players will be removed now and reconnect will stop.` Confirm → `NET-01`; Cancel → reconnect continues against the unchanged deadline.
-- Host `End session` in `NET-04`, `NET-05`, or `NET-06` requires `End session for everyone?` Confirm → host `NET-01`; guests see the host-ended variant of blocking `NET-09`. Cancel → current state.
-- Only a valid intentional host End session notice accepted through the current established session shows guest `NET-09`. Return to Network → `NET-01`.
-- Back from `NET-01` → `MENU-01` without changing local setup or starting a network service.
+- Guest `Leave session` in `NET-07` requires `Leave session? Your reserved players will be removed now and reconnect will stop.` Confirm → `MENU-01`; Cancel → reconnect continues against the unchanged deadline. The [dedicated controller's reconnect action](screens/network-reconnect.md#public-pilot-functional-contract) retains its own confirmation and End semantics.
+- Host End in `NET-04`, `NET-05`, or `NET-06` requires `End session for everyone?` Confirm → host `MENU-01`; guests that accept the valid notice see blocking `NET-09`. Cancel → current state.
+- Only a valid intentional host End session notice accepted through the current established session shows guest `NET-09`. Its [exit action](screens/network-host-ended.md) returns directly to `MENU-01`.
+- Back from `NET-01` → `MENU-01` without changing local setup or starting a network service. Only explicit [main-menu Network entry](screens/network-entry.md#entry-actions-and-outcomes) opens `NET-01`.
 
 ## Guest disconnect and reconnect
 
@@ -514,9 +514,9 @@ Local independence does not require a separate renderer appearance or final-scre
 - **NET-AC-011 — Reconnect:** A reservation begins at host-declared disconnect, expires at `D + 30s`, accepts only strictly-before-deadline restoration, shows positive ceiling seconds without active zero, retains one deadline across attempts, and restores only current state; silence, refusal, unreachable, reset, timeout, host crash, host-machine/listener loss, temporary failure, and no response remain ambiguous in `NET-07`; only a valid host End notice accepted through the established session, accepted restore, terminal rejection, retryable failure, and expiry follow the fixed precedence.
 - **NET-AC-012 — Active disconnect:** Simulation and progression continue. Spawned reserved players receive no input; living reserved players remain valid targets. Dead and living spawned membership counts for opposition until removal. Waiting reserved players have no current body or winner role and spawn only at their eligible start under no-input rules.
 - **NET-AC-013 — Lifecycle-specific server-side removal:** Same-clock leaves and expiries are one batch without combat statistics. Lobby removal clears readiness without winner evaluation. Active pre-outcome removal evaluates once under solo/opposition rules; one remaining roster player continues. Established outcomes, including non-final-delay and final-summary outcomes, remain unchanged. Waiting removal cancels pending spawn. An isolated guest deadline does not claim server-side removal.
-- **NET-AC-014 — Intentional host end:** Only a valid intentional host End session notice accepted through the current established session returns the host to `NET-01` and sends guests to host-ended `NET-09`; first release has no guest-observable unexpected termination signal, and host crash, machine/listener loss, silence, reset, refusal, or timeout remains `NET-07` until terminal rejection or expiry.
+- **NET-AC-014 — Intentional host end:** Confirmed host End returns the host directly to `MENU-01`. Guests enter host-ended `NET-09` only on a valid intentional End notice accepted through the current established session. First release has no guest-observable unexpected player-host termination signal, and host crash, machine/listener loss, silence, reset, refusal, or timeout remains `NET-07` until terminal rejection or expiry.
 - **NET-AC-015 — Local independence:** `Play (F1)` starts and completes unchanged without starting or requiring any network service, while `Network (F2)` remains separate.
-- **NET-AC-016 — Cancellation and leave:** Host startup Cancel, guest connection Cancel, guest lobby/match/summary Leave, reconnect Leave session, host End session, and their confirmations retain or discard data and reach exactly the specified destinations.
+- **NET-AC-016 — Cancellation and leave:** Host startup Cancel, guest connection Cancel, guest lobby/match/summary Leave, reconnect Leave session, host End session, and their confirmations retain or discard data and reach exactly the specified destinations. In the lobby, Escape/controller Back focuses the existing role action; it must not skip confirmation. Cancel preserves the lobby; Confirm returns the departing Guest, Host, or dedicated controller directly to unchanged `MENU-01` without showing `NET-01`.
 - **NET-AC-017 — Truthful and non-disclosing UX:** Role, Connected/Reconnecting, readiness, pending, retryable ambiguity, terminal rejection, disabled Retry, expiry, host-local service failure, consequence, and host-ended states use fixed visible copy, disclose no untrusted peer value, and never claim guest-observed host end, player removal, or unexpected termination from isolation alone.
 - **NET-AC-018 — Session-only results:** The authoritative result keeps result state, match outcome, last completed-round outcome, and cumulative rankings distinct. Completed match outcome equals the final round outcome. Interrupted match outcome is `No winner`. Cumulative rankings include only completed rounds and define no champion. Completed results appear in `NET-06`; the following lobby shows the compact scoreboard for both completed and interrupted results. A new match clears the retained result. Intentional host end, host-local service failure, or application shutdown discards it. An isolated guest expiry does not claim a server-side result transition. Results never persist locally or to Elo.
 - **NET-AC-019 — Explicit boundaries:** UI, packaging, and release claims omit every non-goal. Gameplay compatibility excludes presentation, cosmetic, profile, local persistence, local control, and documentation material. Selected-person appearance is limited to NET-VIS-018–024.
