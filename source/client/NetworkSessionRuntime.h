@@ -63,6 +63,7 @@ namespace Duel6::Client {
         bool selectedSessionChanged = false;
         bool directoryRegistering = false;
         NetworkRetryBlockReason retryBlockReason = NetworkRetryBlockReason::None;
+        bool confirmedPredatorDeparted = false;
     };
 
     class NetworkSessionRuntime final {
@@ -104,6 +105,9 @@ namespace Duel6::Client {
     private:
         mutable std::mutex mutex;
         NetworkRuntimeSnapshot current;
+        // Presentation evidence scoped to the round in current.canonical.
+        Network::Replication::Identity observedPredatorId = 0;
+        bool predatorDepartureObserved = false;
         bool confirmedAdmissionPending = false;
         std::vector<NetworkLocalPlayer> players;
         std::vector<std::uint32_t> sampledActions;
@@ -144,6 +148,8 @@ namespace Duel6::Client {
                                   const Network::Responsiveness::ConnectionPresentationState &presentation,
                                   std::vector<Network::Responsiveness::PresentedPlayerPose> presentedPlayers,
                                   std::vector<Network::Replication::PresentationEvent> events);
+        void updatePredatorPresentation(const Network::Replication::CanonicalState &state,
+                                       const Network::Responsiveness::ConnectionPresentationState &presentation);
         std::uint32_t sampleActionsOnInputThread(std::size_t binding) const;
         void sendHostAction(Network::HostComposition::Kind kind);
         void enqueueGuestAction(Network::Lifecycle::ParticipantActionKind kind);

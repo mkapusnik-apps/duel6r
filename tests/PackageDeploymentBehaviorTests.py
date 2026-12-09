@@ -272,8 +272,8 @@ def session(host_root, guest_root, scratch, seed_host=False, seed_guest=False):
         host.lobby(ready=True)
         guest.lobby(ready=True)
         host.click(510, 64)
-        host.expect({"contains": "Round 1/"})
-        guest.expect({"contains": "Round 1/"})
+        host.expect({"contains": "Rounds:   1|"})
+        guest.expect({"contains": "Rounds:   1|"})
         host.click(740, 100)
         host.click(225, 272)
         guest.expect({"text": "HOST ENDED SESSION"})
@@ -546,7 +546,7 @@ def lan_participant(root, scratch, host, address, peer_ready_file=None):
         if host:
             barrier(peer_ready_file)
             client.click(510, 64)
-        client.expect({"contains": "Round 1/"}, timeout=70)
+        client.expect({"contains": "Rounds:   1|"}, timeout=70)
         print("LAN_PARTICIPANT_MATCH", "host" if host else "guest", flush=True)
         if host:
             barrier(peer_ready_file.with_suffix(".match"))

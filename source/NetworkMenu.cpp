@@ -1,4 +1,5 @@
 #include "NetworkMenu.h"
+#include "ArenaRoundCounter.h"
 #include "NetworkRoundSummary.h"
 #include "RoundSummaryCounter.h"
 
@@ -314,6 +315,32 @@ namespace Duel6 {
             // Automatic round summaries own the surface and ranking input; keep
             // the toggle itself unchanged so it can return with live play.
             return enabled && (!snap.canonical || snap.canonical->phase != Network::Replication::Phase::RoundSummary);
+        }
+
+        bool showPracticeCue(const Network::Replication::CanonicalState &state,
+                             Network::Replication::Identity localParticipantId, bool confirmedPredatorDeparted) {
+            namespace R = Network::Replication;
+            if (!state.round || localParticipantId == 0) return false;
+
+            std::size_t members = 0;
+            bool locallyPlayable = false, opposingTeams = false;
+            std::uint8_t firstTeam = 0;
+            for (const auto &player: state.players) {
+                if (player.lifeState == R::LifeState::Alive || player.lifeState == R::LifeState::Dead) {
+                    if (members++ == 0) firstTeam = player.team;
+                    opposingTeams |= player.team != firstTeam;
+                    locallyPlayable |= player.lifeState == R::LifeState::Alive
+                        && player.ownerParticipantId == localParticipantId;
+                }
+            }
+            if (!locallyPlayable) return false;
+
+            // NET-SOLO-002 counts spawned membership, including dead and reserved
+            // actors. Local playability gates only the cue, not the opposition rule.
+            if (state.settings.mode == "Deathmatch") return members < 2;
+            if (state.settings.mode == "Team deathmatch") return !opposingTeams;
+            if (state.settings.mode == "Predator") return members < 2 || confirmedPredatorDeparted;
+            return false;
         }
 
         struct MatchFocus {
@@ -2746,11 +2773,19 @@ namespace Duel6 {
             renderer.quadXY(Vector(0, 0), Vector(width, height), NetworkRoundSummary::curtainColor(state));
             renderer.setBlendFunc(BlendFunc::None);
         }
-        if (state.phase != Network::Replication::Phase::RoundSummary) {
-            const std::string progress = "Round " + std::to_string(state.currentRoundNumber) + "/"
-                                         + std::to_string(state.settings.roundLimit) + " • " + state.messages.status;
-            drawText(width / 2 - static_cast<Int32>(utf8Length(progress)) * 4, height - 24,
-                     progress, Color::YELLOW);
+        if (state.phase == Network::Replication::Phase::ActiveRound) {
+            const auto limit = state.settings.roundLimit;
+            if (limit > 0) ArenaRoundCounter::render(renderer, font, width, height, state.currentRoundNumber, limit);
+            if (showLiveNetworkState && !snap.presentation.retainingLastConfirmedState
+                && !snap.presentation.reconnecting && !snap.presentation.resynchronizing
+                && showPracticeCue(state, snap.localParticipantId, snap.confirmedPredatorDeparted)) {
+                const std::string label = "Practice";
+                const auto labelWidth = font.getTextWidth(label, font.getCharHeight());
+                const Int32 x = (width - labelWidth) / 2;
+                const Int32 y = height - (limit > 0 ? 44 : 20);
+                renderer.quadXY(Vector(x - 4, y - 1), Vector(labelWidth + 8, 18), Color::BLACK);
+                font.print(x, y, Color::WHITE, label);
+            }
         }
         Int32 y = height - 24;
         for (const auto &event: state.messages.events) {

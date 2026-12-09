@@ -36,6 +36,7 @@
 #include "gamemodes/DeathMatch.h"
 #include "gamemodes/TeamDeathMatch.h"
 #include "ArenaPresentation.h"
+#include "ArenaRoundCounter.h"
 #include "ArenaScene.h"
 #include "RoundSummaryCounter.h"
 #include "RoundScoreTable.h"
@@ -163,13 +164,9 @@ namespace Duel6 {
     }
 
     void WorldRenderer::roundsPlayed() const {
-        int width = 134;
-        int x = video.getScreen().getClientWidth() / 2 - width / 2;
-        int y = video.getScreen().getClientHeight() - 20;
-
-        renderer.quadXY(Vector(x - 1, y - 1), Vector(width + 2, 18), Color::BLACK);
-        font.print(x + 8, y, Color::WHITE,
-                   Format("Rounds: {0,3}|{1,3}") << game.getCurrentRound() + 1 << game.getSettings().getMaxRounds());
+        const auto &screen = video.getScreen();
+        ArenaRoundCounter::render(renderer, font, screen.getClientWidth(), screen.getClientHeight(),
+                                  game.getCurrentRound() + 1, game.getSettings().getMaxRounds());
     }
 
     void WorldRenderer::fpsCounter() const {

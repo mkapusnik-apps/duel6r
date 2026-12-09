@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1040" viewBox="0 0 1280 1040">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1068" viewBox="0 0 1280 1068">
   <title>NET-05 — Local-reference network shared arena</title>
   <desc>Same full-client world and HUD relationships as PLAY-01. Network adds compact bottom status and role-specific session action without resizing the arena. Existing waiting, confirmation and result variants keep their own wireframes.</desc>
-  <rect width="1280" height="1040" fill="white"/>
+  <rect width="1280" height="1068" fill="white"/>
   <g fill="none" stroke="black" stroke-width="2">
     <rect x="1" y="1" width="1278" height="898"/>
     <rect x="8" y="8" width="280" height="64"/>
-    <rect x="510" y="8" width="260" height="36"/>
+    <rect x="510" y="8" width="260" height="36" fill="black"/>
     <rect x="1020" y="8" width="252" height="142"/>
     <path d="M40 170 H1240 V850 H40 Z M40 170 V210 H1240 M40 810 H1240"/>
     <path d="M100 210 V330 M112 210 V330 M100 240 H112 M100 275 H112 M100 310 H112"/>
@@ -27,7 +27,7 @@
   </g>
   <g fill="black" font-family="sans-serif" font-size="18">
     <text x="20" y="32">Events: player / event</text><text x="20" y="58">Existing message stack</text>
-    <text x="530" y="33">Rounds: current | limit</text>
+    <text x="640" y="33" fill="white" text-anchor="middle">Rounds: current | limit</text>
     <text x="1032" y="32">Live ranking: name | points</text><text x="1032" y="58">Player 1 | value</text>
     <text x="1032" y="84">Player 2 | value</text><text x="1032" y="110">… all current entries</text>
     <text x="390" y="123">Whole level and every spawned player — no status-induced camera change</text>
@@ -47,5 +47,6 @@
     <text x="20" y="960">Status reflects actual hosting and connection state. Degraded text appears only while applicable. No page scrolling.</text>
     <text x="20" y="988">Same world allocation as PLAY-01. Status wraps upward within existing bounds; world is not squeezed or letterboxed.</text>
     <text x="20" y="1016">UX-ARENA-001–026. Real solo stays active; waiting has no owned actor. NET-05-W/C/S/R reuse this status.</text>
+    <text x="20" y="1044">Counter: white on black as in PLAY-01. No default active-round label. Show a distinct practice cue only in playable rounds without opposition.</text>
   </g>
 </svg>
