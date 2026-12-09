@@ -399,7 +399,7 @@ Functional authority: [NET-06](screens/network-summary.md), including NET-AC-010
 - **UX-NET-06-006** The host footer must retain Return to lobby before End session, while the guest presentation retains waiting status and Leave.
 - **UX-NET-06-007** The [retained lobby scoreboard](screens/network-lobby.md#retained-result) has its own menu presentation. Returning to the lobby must not add its state label or departure markers to NET-06.
 
-Confirmation uses NET-05-C's shared panel treatment without changing consequence copy, focus order, arming, permissions, or destinations. Dedicated context does not add endpoint or service-type result columns.
+Confirmation uses NET-05-C's shared panel treatment and the [product-owned actions and copy](screens/network-summary.md). Preserve focus order and arming. Dedicated context does not add endpoint or service-type result columns.
 
 ##### NET-07 — Reconnect presentation
 
@@ -419,10 +419,10 @@ Functional authority: [NET-09](screens/network-host-ended.md), including NET-AC-
 
 - **UX-NET-09-001** The centered host-end panel must retain a maximum width of 640 client px and at least 16 client px of edge clearance.
 - **UX-NET-09-002** The blue heading strip must use the existing HOST ENDED SESSION heading above the fixed terminal explanation.
-- **UX-NET-09-003** The panel must keep its single framed Return to Network action visible below the context-dependent persistence copy.
+- **UX-NET-09-003** The panel must keep its single framed `Return to main menu` action visible below the context-dependent persistence copy.
 - **UX-NET-09-004** The panel must retain the last confirmed context without adding a countdown or progress treatment.
 
-Acceptance: an accepted intentional host End notice must produce the representative; crash, silence, timeout, or forced termination is not a substitute. Focused QA must check the lobby variant without match-result copy and the summary/reconnect contexts. Return to Network must retain its existing initial focus and supported inputs.
+Acceptance: an accepted intentional host End notice must produce the representative; crash, silence, timeout, or forced termination is not a substitute. Focused QA must check the lobby variant without match-result copy and the summary/reconnect contexts. The exit action must retain its existing initial focus and supported inputs.
 
 #### Existing network constraints
 
@@ -447,7 +447,7 @@ Acceptance: an accepted intentional host End notice must produce the representat
 - An eligible startup Retry must start a new attempt with the retained setup.
 - A post-readiness hosted-service failure must keep Retry disabled because Retry cannot restore the ended session.
 - `Edit setup` must return to retained editable `NET-02` for a new host attempt.
-- `Return to Network` must enter `NET-01` after cleanup.
+- The [NET-08 host failure exit](screens/network-failure.md#exit-and-contextual-return) returns to `MENU-01` after cleanup.
 - Only the confirmed `End session` action may produce the intentional host-end notice.
 - Normal application shutdown, a crash, forced termination, and hosted-service failure must not produce or imply the intentional host-end notice.
 - Release, manifest, content, admission, reconnect, and termination user copy must not include a peer-supplied name, release ID, capability, path, hash, count, credential, source address, threshold, payload, or raw filesystem value.

@@ -2,7 +2,7 @@
 
 ## Purpose and authority
 
-This screen separates network play from local-only Play. It is a modal over `MENU-01` with Host, Join, and Back only. This contract owns the entry actions and destinations. It supersedes the earlier four-action entry and `NET-01` → Join → `NET-03` route in [network play](../network-play-first-release.md#join), without changing dedicated admission or gameplay scope.
+This screen separates network play from local-only Play. It is a modal over `MENU-01` with Host, Join, and Back only. This contract owns the entry actions and destinations for the [network play journey](../network-play-first-release.md#user-journeys-and-destinations).
 
 `NET-AC-001`, `NET-AC-002`, `NET-AC-003`, `NET-AC-015`, `NET-AC-017`, and `NET-AC-019` remain applicable. [NET-DIR-009](../network-host-directory.md) owns browser requests and selection. [NET-DIR-015](../network-host-directory.md) retains directory independence and direct-connection recovery. No platform, compatibility, admission, or gameplay requirement changes.
 
@@ -10,7 +10,7 @@ UX owns the compact modal layout, removal of explanatory text, focus, input pres
 
 ## Entry actions and outcomes
 
-Entry remains `MENU-01` → `Network (F2)`, including pointer and F2 entry on experimental macOS. Entry grants no host or participant authority.
+`NET-01` must open only when the user activates `Network (F2)` on `MENU-01` or presses F2 there, including on experimental macOS. No setup, session, or recovery screen may reopen it. Entry grants no host or participant authority.
 
 - **NET-ENTRY-001** `NET-01` must provide only the actions `Host`, `Join`, and `Back`.
 - **NET-ENTRY-002** Host must open editable host setup in `NET-02` without starting a hosted session.
@@ -18,7 +18,7 @@ Entry remains `MENU-01` → `Network (F2)`, including pointer and F2 entry on ex
 - **NET-ENTRY-004** Back must return to `MENU-01` without changing local setup or starting a network service.
 - **NET-ENTRY-005** The application must prevent activation of underlying main-menu actions while the `NET-01` modal is open.
 
-Direct connect remains in the existing `NET-10` browser and opens independent direct setup in `NET-03`. A directory failure must not disable the `NET-01` Join route to that browser or block its Direct connect action. NET-DIR-015 remains authoritative for directory independence. Back from direct setup retains its existing `NET-01` destination.
+Direct connect remains in the existing `NET-10` browser and opens independent direct setup in `NET-03`. A directory failure must not disable the `NET-01` Join route to that browser or block its Direct connect action. NET-DIR-015 remains authoritative for directory independence.
 
 ## Functional states and transitions
 
@@ -27,15 +27,15 @@ Direct connect remains in the existing `NET-10` browser and opens independent di
 | `NET-01-default` | The modal offers Host, Join, and Back; no session has started. |
 | `NET-01-runtime-unavailable` | Host and Join are disabled with `Network runtime unavailable`; Back remains enabled. |
 
-Directory unavailability is not network-runtime unavailability. Returning from setup or a recoverable failure restores this modal without an active-session claim. Escape or controller Back retains the Back outcome. Default focus remains Host; UX owns traversal and activation presentation for the three actions.
+Directory unavailability is not network-runtime unavailability. Escape or controller Back retains the Back outcome. Default focus remains Host; UX owns traversal and activation presentation for the three actions.
 
 Browsing, optional password admission, and round-one admission follow the existing directory and network-play contracts. This entry adds no matchmaking, accounts, dedicated-server, NAT traversal, or host-migration actions and makes no Internet-reachability promise. Local Play remains outside this flow under NET-AC-015.
 
 ## Functional acceptance criteria
 
-- **NET-ENTRY-AC-001 — Modal actions:** Entry by the supported pointer and F2 paths opens the modal with exactly Host, Join, and Back. Underlying main-menu actions cannot activate while the modal is open. This criterion covers NET-ENTRY-001 and NET-ENTRY-005.
-- **NET-ENTRY-AC-002 — Destinations:** Host opens editable `NET-02` without session startup. Join opens `NET-10` and requests current listings under NET-DIR-009. Back, Escape, and controller Back return to unchanged `MENU-01` without starting a network service. This criterion covers NET-ENTRY-002 through NET-ENTRY-004.
-- **NET-ENTRY-AC-003 — Direct recovery:** With the directory unavailable, Join still opens `NET-10`, and its existing Direct connect action reaches editable `NET-03` without a browser-selected session. Back from direct setup returns to `NET-01`. This criterion applies existing NET-DIR-015 and NET-DIR-AC-004 to the changed entry route.
+- **NET-ENTRY-AC-001 — Modal actions:** Only explicit `Network (F2)` entry from `MENU-01` reopens the modal. Both pointer and F2 entry show exactly Host, Join, and Back. Underlying main-menu actions cannot activate while the modal is open. This criterion covers NET-ENTRY-001 and NET-ENTRY-005.
+- **NET-ENTRY-AC-002 — Destinations:** Host opens editable `NET-02` without session startup. Join opens `NET-10` and requests current listings under NET-DIR-009. Back, Escape, and controller Back from the modal, editable Host setup (with its selector closed), and the browser return directly to unchanged `MENU-01` without starting a network service. This criterion covers NET-ENTRY-002 through NET-ENTRY-004 and the linked Host and browser journeys.
+- **NET-ENTRY-AC-003 — Direct recovery:** With the directory unavailable, Join still opens `NET-10`, and its existing Direct connect action reaches editable `NET-03` without a browser-selected session. Back from editable Direct setup returns directly to `MENU-01`; Back from selected setup still returns to `NET-10`. This criterion preserves NET-DIR-015 and NET-DIR-AC-004.
 - **NET-ENTRY-AC-004 — Unavailable runtime:** Network-runtime unavailability retains the disabled Host and Join actions and the exact reason above. Back remains usable and preserves local setup.
 
 Final product acceptance requires behavioral evidence for these criteria at the frozen candidate and UX assessment with implementation evidence from the coordinated screenshot matrix for the compact modal and removed explanatory text. Earlier network-entry evidence does not establish the changed actions, route, or presentation. Current representative: [SS-015 — inactive compact entry](../design/screenshots/README.md#current-ss-015).

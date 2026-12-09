@@ -8,7 +8,7 @@
 
 Presentation authority: [NET-07 UX contract](../design/screens/NET-07.md). Both hosting kinds reconnect through the same configured EC-JPAKE channel without a service-type selector, certificate prompt, legacy-channel retry, or automatic unlocked retry. The participant retains its endpoint, any selected hosting/session binding, and scoped reconnect identity; the password cannot replace that identity. The controller uses the same existing 30-second reservation as guests after unexpected contact loss. This is an approved functional rule, not a UX assumption. Explicit controller departure is a different action and ends the session. A disconnected client must not infer maintenance from SIGTERM, a failed retry, DNS, or the endpoint name.
 
-For a controller, Leave uses `End session for everyone?` rather than the guest-only player-removal consequence. Confirm stops local reconnect and returns to `NET-01`. If the service receives the authorized End request, it ends the session immediately; otherwise controller reservation expiry ends it. The isolated client must not claim that the service received the request. Guests retain their existing Leave confirmation and behavior.
+For a controller, Leave uses `End session for everyone?` rather than the guest-only player-removal consequence. Confirm stops local reconnect and returns directly to `MENU-01`. If the service receives the authorized End request, it ends the session immediately; otherwise controller reservation expiry ends it. The isolated client must not claim that the service received the request.
 
 Functional acceptance: `NET-PUB-AC-003`, `HSL-PUB-AC-002`, `NET-PASS-AC-003` and `CMP-CHANNEL-AC-001` cover controller restoration, expiry, confirmed versus unconfirmed outcomes, no deadline extension, and no alternate-profile retry. Key-budget exhaustion must establish a fresh common channel before scoped restoration without a new participant or spawn. UX owns distinct controller consequences without implying contact with an unreachable service.
 
@@ -55,7 +55,7 @@ An unintentional guest disconnect from `NET-04`, `NET-05`, or `NET-06` enters th
 
 - Countdown text must use positive ceiling seconds and remain understandable without animation or color.
 - Retry-now may be shown only if it does not extend the fixed deadline; while an attempt is active it is disabled with `Reconnect attempt in progress`.
-- Focus defaults to `Leave session`. Keyboard/controller Confirm opens `Leave session? Your reserved players will be removed now and reconnect will stop.` Confirm enters `NET-01`; Cancel continues reconnect against the unchanged deadline. Escape/controller Back does not bypass confirmation.
+- Focus defaults to `Leave session`. Keyboard/controller Confirm opens `Leave session? Your reserved players will be removed now and reconnect will stop.` Confirm returns directly to `MENU-01`; Cancel continues reconnect against the unchanged deadline. Escape/controller Back does not bypass confirmation.
 - No Pause, host migration, or manual identity/account action may appear.
 - No silence, refusal, unreachable, reset, timeout, host crash, host-machine/listener loss, temporary failure, or isolation-only state may use `NET-09` or claim that the host ended the session.
 

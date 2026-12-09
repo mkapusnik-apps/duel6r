@@ -4,7 +4,7 @@ Functional contract: [network-entry](../../screens/network-entry.md), including 
 
 ## Scope and authority
 
-This bounded change presents NET-01 as a modal over MENU-01. It replaces the former full task panel, scope copy, and four-action entry. Product owns Host, browser-entry Join, and Back outcomes. NET-10 and NET-03 destination layouts and behavior remain unchanged. The [shared visual baseline](../../design.md#unified-network-presentation) supplies unchanged styling and desktop scaling. This section owns the changed NET-01-specific structure.
+NET-01 is a modal over MENU-01. It replaces the former full task panel, scope copy, and four-action entry. Product owns Host, browser-entry Join, and Back outcomes. NET-10 and NET-03 retain their layouts. The [shared visual baseline](../../design.md#unified-network-presentation) supplies styling and desktop scaling. This section owns the NET-01-specific structure.
 
 Stable screen and wireframe IDs remain `NET-01`. The representative is initial inactive entry with Host focused. No new functional state ID or presentation class is introduced.
 
@@ -49,7 +49,7 @@ Supported desktop clients use the existing scale `min(1.35, clientWidth/850, cli
 
 The functional contract owns outcomes. Present Host as `Host`, the former Browse sessions action as `Join`, and return to MENU-01 as `Back`. Join opens existing NET-10 and invokes its existing current-results request. Direct connect remains in NET-10. The popup must not add endpoint fields or alter NET-10/NET-03 tasks.
 
-Enter, Space, or controller Confirm activates the focused action. Escape or controller Back performs the existing Back outcome. Clicking outside the popup does not activate the underlying menu or add a new dismissal outcome. Returning from Host or the browser shows the same popup with Host focused. Closing it restores the unchanged main menu. Local Play remains outside the network flow.
+Enter, Space, or controller Confirm activates the focused action. Escape or controller Back performs the existing Back outcome. Clicking outside the popup does not activate the underlying menu or add a new dismissal outcome. Closing it restores the unchanged main menu. The popup appears again only on explicit Network activation from that menu, with Host focused. Local Play remains outside the network flow.
 
 ## Acceptance and evidence
 

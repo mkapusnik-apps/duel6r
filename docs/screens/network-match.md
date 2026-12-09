@@ -109,8 +109,8 @@ The explicit confirmation variant [NET-05-C](../design/wireframes/NET-05/NET-05-
 
 - Each participant's devices control only that participant's local players; all world and score outcomes are authoritative.
 - Tab continues to show the applicable authoritative score overlay. Network score context is `Session only`.
-- Guest `Leave session` opens `Leave session? Your players will be removed immediately and the match will continue without reconnect.` Confirm sends that guest to `NET-01`; Cancel returns to active play. Leaving is immediate and is not a pause.
-- Host `End session` opens `End session for everyone?` Confirm sends the host to `NET-01` and guests to host-ended `NET-09`; Cancel returns to active play.
+- Guest `Leave session` opens `Leave session? Your players will be removed immediately and the match will continue without reconnect.` Confirm returns that guest directly to `MENU-01`; Cancel returns to active play. Leaving is immediate and is not a pause.
+- Host `End session` opens `End session for everyone?` Confirm returns the host directly to `MENU-01` and guests that accept the valid notice enter host-ended `NET-09`; Cancel returns to active play.
 - A guest transport loss replaces that guest's view with `NET-07`; other connected participants continue seeing the live arena and a textual reconnecting status for reserved players.
 - Spawned reserved players receive no input; living reserved players remain valid targets. Dead and living spawned membership counts for opposition until removal. Waiting reserved players have no body or winner role and spawn only at their eligible start under existing no-input rules.
 - Active-round same-clock Leave/expiry is removed atomically without combat statistics. Before outcome, evaluate once under mode-specific opposition/solo rules; one remaining roster player continues without interruption. An established outcome is immutable.

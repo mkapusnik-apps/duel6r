@@ -10,7 +10,7 @@ Functional acceptance: `NET-PUB-AC-002`–`NET-PUB-AC-004`, `NET-PUB-AC-006`, an
 
 This screen presents a completed authoritative match result without implying local persistence. It implements `NET-AC-010`, `NET-AC-011`, `NET-AC-014`, `NET-AC-016`, `NET-AC-017`, and `NET-AC-018` in [network play](../network-play-first-release.md), and `SUMMARY-VIEW-001`–`SUMMARY-VIEW-007` in the [common final-screen contract](overlay-game-over.md#common-final-screen-contract). `NET-06-completed-host` and `NET-06-completed-guest` share the whole-screen presentation with local `OVER-03`; their functional permissions remain different.
 
-Normal match completion enters from `NET-05`. An interrupted match enters `NET-04` directly and never enters this screen. Host Return to lobby sends all connected participants to `NET-04` with readiness cleared; guest Leave returns to `NET-01`; unexpected host contact failure enters guest `NET-07`. Only a valid End session notice accepted through the current established session enters guest `NET-09`.
+Normal match completion enters from `NET-05`. An interrupted match enters `NET-04` directly and never enters this screen. Host Return to lobby sends all connected participants to `NET-04` with readiness cleared. Unexpected host contact failure enters guest `NET-07`. Only a valid End session notice accepted through the current established session enters guest `NET-09`.
 
 ## Required result content
 
@@ -33,8 +33,8 @@ The [retained `NET-04-R` scoreboard](network-lobby.md#retained-result) has its o
 ## Navigation and significant variants
 
 - The host can return all connected participants to `NET-04`; readiness is cleared and the completed result remains `Session only` in the lobby until a new match starts and clears it.
-- Host End session opens `End session for everyone?` Confirm sends the host to `NET-01`, guests to host-ended `NET-09`, and discards session results; Cancel returns to the summary.
-- Guest Leave opens `Leave session? Your players will be removed and you will return to Network.` Confirm enters guest `NET-01`; Cancel returns to the summary. A departed participant remains labeled `Departed` in retained result rows for participants still in session.
+- Host End session opens `End session for everyone?` Confirm returns the host directly to `MENU-01`, sends guests that accept the valid notice to host-ended `NET-09`, and discards session results; Cancel returns to the summary.
+- Guest Leave uses the [same confirmation as the lobby](network-lobby.md#navigation-and-significant-variants). Confirm returns the guest directly to `MENU-01`; Cancel returns to the summary. A departed participant remains labeled `Departed` in retained result rows for participants still in session.
 - An unintentional guest disconnect receives the original host-clock 30-second reservation through `NET-07` and returns to the current summary on strictly-before-deadline success.
 - Final-summary removal never reevaluates or replaces the completed match outcome; the retained lobby result labels affected rows `Departed`.
 - Accepted intentional host End enters `NET-09` and discards the result; every unexpected host failure remains guest `NET-07` until terminal rejection or deadline expiry.

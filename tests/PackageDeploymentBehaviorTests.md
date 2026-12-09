@@ -67,13 +67,13 @@ Use one of these scenarios:
 
 | Scenario | Assertions |
 |---|---|
-| `session` | Two graphical clients; four named players; both participant ownership rows; not-ready and ready states; actual gameplay; intentional End; guest Host Ended panel; client exit codes; owned-process/listener cleanup. |
+| `session` | Two graphical clients; four named players; both participant ownership rows; not-ready and ready states; actual gameplay; intentional End; guest Host Ended panel; direct return to MENU-01; client exit codes; owned-process/listener cleanup. |
 | `local` | Offline complete one-round Local Play with stock content, final summary, and real persisted statistics. |
 | `replacement` | Local Play first, then initial network session; fresh same-release reinstallation with own backup restoration; another real session; rollback from the saved complete archive plus the original backup; another real session. Later config/profile changes must not replace the prior backup. |
 | `mismatch` | Different valid guest `config.script`; exact wrapped gameplay-content mismatch copy; host still has only its own participant; no silent guest-config rewrite. Exits through Edit setup and Back. |
 | `invalid` | Symlinked guest gameplay file; exact local-invalid-content copy; Retry unavailable; host remains alone; cleanup. This is **local pre-admission invalidity**, not a remote invalid-manifest request. |
-| `failure-return` | Same real mismatch, then pointer-click Return to Network; require Network entry, not Join setup. Keep this expectation even if the checkpoint fails it. |
-| `failure-matrix` | Host/guest with Retry available/unavailable; Return enters NET-01, Edit retains NET-02/03 endpoint/people/controls, eligible Retry repeats and subsequently recovers, and disabled Retry dispatches no attempt. |
+| `failure-return` | Same real mismatch, then pointer-click Return to main menu; require MENU-01 and exit from it with a single Escape. |
+| `failure-matrix` | Host/guest with Retry available/unavailable; Return enters MENU-01, Edit retains NET-02/03 endpoint/people/controls, eligible Retry repeats and subsequently recovers, and disabled Retry dispatches no attempt. |
 
 People and statistics are created through the client. Config and custom profile
 backups are byte-compared before and after the real replacement sessions. Each
@@ -114,7 +114,8 @@ Disabled Retry is checked across fresh post-click frames for two seconds; an
 incorrect retry cannot pass merely by quickly failing with the same copy. Every
 case also verifies Edit's retained port, interface/address, names and K1/K2
 controls, then recreates the real failure and verifies pointer Return enters
-Network entry without beginning another attempt. No failure snapshot is injected,
+MENU-01 without beginning another attempt. Any new attempt begins by explicit
+F2 re-entry. No failure snapshot is injected,
 no unrelated listener is killed, and no game content is repaired while running.
 This is action/retention coverage, not deadline or race acceptance.
 

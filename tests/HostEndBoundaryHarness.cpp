@@ -106,9 +106,11 @@ namespace {
         guest.open({{"Boundary guest", k2.get(), "K2"}}, setup, {"Boundary guest"}, playableCatalog);
 
         const auto frame = [&] {
-            application.processEvents(guest);
-            host.update(0); guest.update(0);
-            guest.render();
+            application.processEvents(Context::getCurrent());
+            host.update(0);
+            if (guest.isCurrent() && !guest.isClosed()) guest.update(0);
+            if (guest.isCurrent() && guest.isClosed()) Context::pop();
+            Context::getCurrent().render();
             application.video->screenUpdate(application.console, *application.font);
         };
         const auto pump = [&](auto predicate, std::chrono::milliseconds timeout) {
@@ -202,25 +204,31 @@ namespace {
                 fs::create_directories(captures);
                 const auto path = captures / filename;
                 D6R_REQUIRE(!fs::exists(path));
-                guest.render();
+                Context::getCurrent().render();
                 application.video->getRenderer().makeScreenshot().save(path.string());
                 D6R_REQUIRE(fs::is_regular_file(path));
             }
         };
         if (scenario == "host-end") {
             D6R_REQUIRE(pump([&] { return host.runtime.snapshot().journey == Client::NetworkJourney::Inactive; }, 3s));
+            host.update(0); D6R_REQUIRE(host.isClosed());
             present("host-ended-1280x900.png", !captures.empty() && captureState != "entry");
-            key(application, guest, SDLK_RETURN); // Actual Return to Network, not a snapshot assignment.
-            D6R_REQUIRE(pump([&] { return guest.runtime.snapshot().journey == Client::NetworkJourney::Inactive; }, 3s));
-            D6R_REQUIRE(guest.setupScreen == NetworkMenu::SetupScreen::Entry && guest.focus == 0);
-            present("NET-01.png", !captures.empty() && captureState != "host-ended");
+            key(application, guest, SDLK_RETURN); // Actual Return to main menu.
+            D6R_REQUIRE(guest.isClosed()); frame();
+            D6R_REQUIRE(Context::getCurrent().is(*application.menu));
+            D6R_REQUIRE(guest.runtime.snapshot().journey == Client::NetworkJourney::Inactive);
+            if (!captures.empty() && captureState != "host-ended") {
+                key(application, *application.menu, SDLK_F2);
+                D6R_REQUIRE(guest.isCurrent() && guest.setupScreen == NetworkMenu::SetupScreen::Entry && guest.focus == 0);
+                present("NET-01.png", true);
+            }
         } else {
             const auto snapshot = guest.runtime.snapshot();
             D6R_REQUIRE(snapshot.reconnectSeconds && *snapshot.reconnectSeconds > 0);
             present({}, false);
         }
         guest.runtime.reset(); host.runtime.reset();
-        std::cout << "[boundary] cleanup=complete;return-entry=" << (scenario == "host-end") << std::endl;
+        std::cout << "[boundary] cleanup=complete;return-main-menu=" << (scenario == "host-end") << std::endl;
         return 0;
     }
 }

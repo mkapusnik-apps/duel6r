@@ -12,8 +12,8 @@ Presentation authority: [NET-08 UX contract](../design/screens/NET-08.md). NET-P
 
 | Functional state | Entry and outcome source | Permitted recovery |
 |---|---|---|
-| `NET-08-PUBLIC-SECURITY` | Common-channel encryption or confirmed secure-channel incompatibility failure under TRU-PUB-016, either hosting kind | `Secure connection could not be established. Check the endpoint and try again.` Edit setup to NET-03; Return to Network to NET-01; browser-origin return to NET-10 for refresh. No bypass, direct Retry, certificate prompt, alternate profile, or automatic unlocked retry. |
-| `NET-08-password-rejected` | Initial common Password failure under NET-PASS-004, either hosting mode | `Connection not authorized.`; Edit setup to correct Password in the same permitted bound/direct context, retaining local choices; contextual return to Network/browser. No credential disclosure or unlocked fallback. |
+| `NET-08-PUBLIC-SECURITY` | Common-channel encryption or confirmed secure-channel incompatibility failure under TRU-PUB-016, either hosting kind | `Secure connection could not be established. Check the endpoint and try again.` Edit setup to `NET-03`; offer the applicable exit below. No bypass, direct Retry, certificate prompt, alternate profile, or automatic unlocked retry. |
+| `NET-08-password-rejected` | Initial common Password failure under NET-PASS-004, either hosting mode | `Connection not authorized.`; Edit setup to correct Password in the same permitted bound/direct context, retaining local choices; offer the applicable exit below. No credential disclosure or unlocked fallback. |
 | `NET-08-PUBLIC-MAINTENANCE` | Confirmed service maintenance notice under HSL-PUB-007 | HSL-PUB-008; no restoration Retry. |
 | `NET-08-PUBLIC-CONTROLLER-EXPIRED` | Confirmed service expiry notice under HSL-PUB-006 | HSL-PUB-008; no restoration Retry. |
 
@@ -32,7 +32,13 @@ Issue #32 defines authoritative match failures for this screen in [`docs/network
 Issue #32 must not implement this graphical screen.
 Issue #38 owns its graphical controls, focus, disabled reasons, and visual evidence.
 
-Host startup or initial Join failure enters from `NET-02` or `NET-03`; terminal reconnect rejection or deadline expiry also enters here. The host application's local supervisor routes only the host here when its hosted service stops unexpectedly. Retry repeats a retained initial attempt when valid; Edit setup returns to editable `NET-02` or `NET-03`; Return to Network enters `NET-01`. Only an accepted intentional host End notice uses guest `NET-09`.
+Host startup or initial Join failure enters from `NET-02` or `NET-03`; terminal reconnect rejection or deadline expiry also enters here. The host application's local supervisor routes only the host here when its hosted service stops unexpectedly. Retry repeats a retained initial attempt when valid; Edit setup returns to editable `NET-02` or `NET-03`. Only an accepted intentional host End notice uses guest `NET-09`.
+
+## Exit and contextual return
+
+- For browser-selected origin, `Return to browser` must return to `NET-10` for refresh without silently adopting another selection.
+- Otherwise, `Return to main menu` must return directly to `MENU-01`, including for Host and independent Direct failures. Preserve required cleanup before returning.
+- Escape and controller Back must use the same destination as the applicable exit action. Retry and Edit setup keep their existing eligibility, retention, and destinations.
 
 ## Representative layout
 
@@ -40,14 +46,14 @@ Host startup or initial Join failure enters from `NET-02` or `NET-03`; terminal 
 - Show the attempted endpoint for a guest initial-connection failure.
 - Do not show an endpoint for a host-service lifecycle failure.
 - The representative state is `Host unreachable.` for the preserved direct endpoint.
-- Show a short recovery instruction, then Retry when valid, `Edit setup`, and `Return to Network`.
+- Show a short recovery instruction, then Retry when valid, `Edit setup`, and the applicable exit action.
 - Keep unsupported-feature marketing or speculative diagnostic controls out of the screen.
 - Keep the failure panel inside the shared 24-logical-pixel canvas margin.
 - Use a fixed state heading, a flexible reason and instruction region, and a fixed recovery-action region.
 - Keep the complete confirmed reason visible and wrap it at word boundaries.
 - Keep an entered guest endpoint inside a bounded context row.
 - Break an unspaced endpoint at a character boundary when it does not fit.
-- Keep Retry, Edit setup, and Return to Network in one row when they fit.
+- Keep Retry, Edit setup, and the exit action in one row when they fit.
 - Wrap recovery actions to a second row in reading order before captions clip or actions overlap.
 - Keep every enabled recovery action visible when the reason region scrolls.
 
@@ -85,61 +91,63 @@ Host startup or initial Join failure enters from `NET-02` or `NET-03`; terminal 
 
 ## Exact initial outcome mapping
 
-Before any host result, local guest content may produce `guest-gameplay-content-manifest-invalid` with `Local gameplay content is invalid. Restore the supported gameplay content and restart the application.` Retry is disabled until restart; Edit setup returns to retained `NET-03`; Return to Network enters `NET-01`.
+Before any host result, local guest content may produce `guest-gameplay-content-manifest-invalid` with `Local gameplay content is invalid. Restore the supported gameplay content and restart the application.` Retry is disabled until restart; Edit setup returns to retained `NET-03`. The mappings below use the applicable [exit and contextual return](#exit-and-contextual-return).
 
 The runtime must stop at the first applicable complete host result in the table order.
 
 | Order | Machine identifier | Exact visible copy | Recovery mapping |
 |---:|---|---|---|
-| 1 | `malformed-request` | `Connection request rejected.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 2 | `not-authorized` | `Connection not authorized.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 3 | `protocol-incompatible` | `Network release mismatch. Use the same supported game release as the host.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 4 | `network-release-mismatch` | `Network release mismatch. Use the same supported game release as the host.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 5 | `required-capability-unsupported` | `Network release mismatch. Use the same supported game release as the host.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 6 | `gameplay-content-manifest-invalid` | `Gameplay content manifest is invalid. Use the host's exact supported gameplay content.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 7 | `gameplay-content-mismatch` | `Gameplay content mismatch. Use the host's exact supported gameplay content.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 8 | `match-already-started` | `Match completed. Join when the host returns to the lobby.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`; browser-origin recovery → `NET-10` for refresh. |
-| 9 | `session-full` | `Session is full.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 10 | `host-policy-rejected` | `Host rejected the connection.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
+| 1 | `malformed-request` | `Connection request rejected.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 2 | `not-authorized` | `Connection not authorized.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 3 | `protocol-incompatible` | `Network release mismatch. Use the same supported game release as the host.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 4 | `network-release-mismatch` | `Network release mismatch. Use the same supported game release as the host.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 5 | `required-capability-unsupported` | `Network release mismatch. Use the same supported game release as the host.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 6 | `gameplay-content-manifest-invalid` | `Gameplay content manifest is invalid. Use the host's exact supported gameplay content.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 7 | `gameplay-content-mismatch` | `Gameplay content mismatch. Use the host's exact supported gameplay content.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 8 | `match-already-started` | `Match completed. Join when the host returns to the lobby.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 9 | `session-full` | `Session is full.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
+| 10 | `host-policy-rejected` | `Host rejected the connection.` | Retry the retained initial attempt when it is still valid; Edit setup → retained `NET-03`. |
 | 11 | `admitted` | No rejection copy. | Enter current `NET-04` or `NET-05`, including waiting, only after complete confirmation/calibration/snapshot validation; do not show `NET-08`. |
 
 Without a complete host response, the runtime must use the first applicable transport result in this order.
 
 | Order | Condition | Exact visible copy | Recovery mapping |
 |---:|---|---|---|
-| 1 | Name-resolution failure | `Host name could not be resolved.` | Retry the retained attempt; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 2 | Unreachable or refused connection | `Host unreachable.` | Retry the retained attempt; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 3 | Reset or close before complete admission | `Connection ended before admission completed.` | Retry the retained attempt; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
-| 4 | No complete result at the deadline | `Connection timed out.` | Retry the retained attempt; Edit setup → retained `NET-03`; Return to Network → `NET-01`. |
+| 1 | Name-resolution failure | `Host name could not be resolved.` | Retry the retained attempt; Edit setup → retained `NET-03`. |
+| 2 | Unreachable or refused connection | `Host unreachable.` | Retry the retained attempt; Edit setup → retained `NET-03`. |
+| 3 | Reset or close before complete admission | `Connection ended before admission completed.` | Retry the retained attempt; Edit setup → retained `NET-03`. |
+| 4 | No complete result at the deadline | `Connection timed out.` | Retry the retained attempt; Edit setup → retained `NET-03`. |
 
 A complete valid rejection or exact final confirmation that the guest accepts before the deadline must take precedence over a later transport symptom. An admission offer alone must not report success.
 User Cancel and local inline validation must take precedence over every result in these tables.
 
 ## Host and reconnect outcome mapping
 
+These outcomes use the applicable [exit and contextual return](#exit-and-contextual-return).
+
 | Condition | Exact visible copy | Recovery mapping |
 |---|---|---|
-| Invalid host manifest | `Hosted gameplay content is invalid. Restore the supported gameplay content and restart the application.` | Disable Retry for the current application session; Edit setup → retained `NET-02`; Return to Network → `NET-01`; leave no listener or session. |
-| Invalid guest-local manifest | `Local gameplay content is invalid. Restore the supported gameplay content and restart the application.` | Disable Retry until application restart; Edit setup → retained `NET-03`; Return to Network → `NET-01`; perform no resolution or connection. |
-| Host port unavailable | `The selected port is unavailable. Choose another port and try again.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`; Return to Network → `NET-01`. |
-| Generic host startup failure | `Hosted session could not start.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`; Return to Network → `NET-01`. |
-| Host service exited before readiness | `Hosted session stopped before it was ready.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`; Return to Network → `NET-01`. |
-| Host startup timeout | `Hosted session startup timed out.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`; Return to Network → `NET-01`. |
-| Host-local supervised service failure after readiness | `Hosted session stopped unexpectedly.` | Disable Retry; show `This ended session cannot be restored. Edit setup to start a new session.`; Edit setup → retained `NET-02`; Return to Network → `NET-01`; never use this outcome as guest evidence. |
-| Terminal reconnect authorization failure | `Reconnect authorization failed. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey; Return to Network → `NET-01`. |
-| Terminal reconnect missing reservation or removed participant | `Reconnect reservation is no longer available. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey; Return to Network → `NET-01`. |
-| Terminal reconnect protocol, release, or capability mismatch | `Network release mismatch. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey; Return to Network → `NET-01`. |
-| Terminal reconnect invalid manifest or content mismatch | `Gameplay content mismatch. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey; Return to Network → `NET-01`. |
-| Reconnect deadline expiry | `Reconnect time expired. The session could not be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey; Return to Network → `NET-01`. |
+| Invalid host manifest | `Hosted gameplay content is invalid. Restore the supported gameplay content and restart the application.` | Disable Retry for the current application session; Edit setup → retained `NET-02`; leave no listener or session. |
+| Invalid guest-local manifest | `Local gameplay content is invalid. Restore the supported gameplay content and restart the application.` | Disable Retry until application restart; Edit setup → retained `NET-03`; perform no resolution or connection. |
+| Host port unavailable | `The selected port is unavailable. Choose another port and try again.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`. |
+| Generic host startup failure | `Hosted session could not start.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`. |
+| Host service exited before readiness | `Hosted session stopped before it was ready.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`. |
+| Host startup timeout | `Hosted session startup timed out.` | Enable Retry after cleanup when retained setup remains valid; Edit setup → retained `NET-02`. |
+| Host-local supervised service failure after readiness | `Hosted session stopped unexpectedly.` | Disable Retry; show `This ended session cannot be restored. Edit setup to start a new session.`; Edit setup → retained `NET-02`; never use this outcome as guest evidence. |
+| Terminal reconnect authorization failure | `Reconnect authorization failed. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey. |
+| Terminal reconnect missing reservation or removed participant | `Reconnect reservation is no longer available. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey. |
+| Terminal reconnect protocol, release, or capability mismatch | `Network release mismatch. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey. |
+| Terminal reconnect invalid manifest or content mismatch | `Gameplay content mismatch. This session cannot be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey. |
+| Reconnect deadline expiry | `Reconnect time expired. The session could not be restored.` | Disable reconnect Retry; Edit setup may start a new initial `NET-03` journey. |
 
 ## Truthful copy, focus, and input
 
 - Never reduce every failure to `Disconnected`; use the most specific confirmed reason available.
-- Focus defaults to Retry when enabled, otherwise Edit setup or Return to Network. Disabled reconnect Retry remains readable with `This session cannot be restored.` Edit setup and Return to Network remain distinct destinations.
+- Focus defaults to Retry when enabled, otherwise Edit setup or the applicable exit action. Disabled reconnect Retry remains readable with `This session cannot be restored.` Edit setup and the exit action remain distinct destinations.
 - A port-unavailable host outcome must focus Edit setup by default.
 - Other eligible host startup outcomes must focus Retry by default.
 - A post-readiness hosted-service failure must focus Edit setup by default.
-- Keyboard Tab or directional controller input traverses available actions; Enter/Space/controller Confirm activates; Escape/controller Back returns to `NET-01`.
+- Keyboard Tab or directional controller input traverses available actions; Enter/Space/controller Confirm activates.
 - Copy and focus must not rely only on red color or transient motion.
 - The complete reason must remain visible as text until the user selects a recovery action.
 - A disabled Retry control must remain readable and must show its textual reason.
@@ -147,7 +155,7 @@ User Cancel and local inline validation must take precedence over every result i
 - Retry disabled because setup is invalid must show `Edit setup before you retry.`.
 - Retry disabled because application restart is required must show `Restart the application to try again.`.
 - Retry disabled after an active session ends must show `This ended session cannot be restored. Edit setup to start a new session.`.
-- The focus order must follow Retry when enabled, Edit setup, and Return to Network.
+- The focus order must follow Retry when enabled, Edit setup, and the applicable exit action.
 - The focus order must skip Retry when Retry is disabled.
 - The screen must not expose a peer-supplied name, release ID, capability, path, hash, count, credential, source address, threshold, payload, or raw filesystem value.
 - A host-service lifecycle outcome must not expose an endpoint, process value, command, credential, filesystem path, payload, or operating-system error text.

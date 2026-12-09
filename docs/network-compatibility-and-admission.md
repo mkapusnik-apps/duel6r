@@ -202,7 +202,7 @@ The host must enter `NET-08`. No listener or session may remain.
 
 Retry must be disabled for the current application session. Edit setup must return to `NET-02` with endpoint and local-player setup retained.
 
-Return to Network must enter `NET-01`. A confirmed invalid-manifest result before the deadline must take precedence over a later startup timeout.
+The [NET-08 exit](screens/network-failure.md#exit-and-contextual-return) returns to `MENU-01` after cleanup. A confirmed invalid-manifest result before the deadline must take precedence over a later startup timeout.
 
 ## Guest admission flow
 
@@ -243,7 +243,7 @@ An invalid guest manifest established strictly before the total attempt deadline
 
 `Local gameplay content is invalid. Restore the supported gameplay content and restart the application.`
 
-No resolution or transport connection may start. The guest must enter `NET-08`; Retry is disabled until application restart. Edit setup returns to `NET-03` with the endpoint and local players retained, and Return to Network enters `NET-01`. If local manifest work does not establish the specific result before the deadline, the attempt uses `Connection timed out.` instead.
+No resolution or transport connection may start. The guest must enter `NET-08`; Retry is disabled until application restart. Edit setup returns to `NET-03` with the endpoint and local players retained. The [NET-08 exit](screens/network-failure.md#exit-and-contextual-return) follows the Direct or browser-selected origin. If local manifest work does not establish the specific result before the deadline, the attempt uses `Connection timed out.` instead.
 
 ## Identity and capacity invariants
 

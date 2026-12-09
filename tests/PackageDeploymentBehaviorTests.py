@@ -185,10 +185,16 @@ class Client:
             self.click(90, y)
             self.click(300, 268)
 
-    def network(self, host, address="127.0.0.1", port=26660, start=True):
+    def open_network_setup(self, host):
         self.key("F2")
         self.expect({"text": "Host"}, {"text": "Join"})
-        self.click(425, 340 if host else 295)
+        self.click(425, 395 if host else 350)
+        if not host:
+            self.click(425, 48)  # Browser: Direct connect.
+        self.expect({"text": "HOST NETWORK SESSION" if host else "JOIN NETWORK SESSION"})
+
+    def network(self, host, address="127.0.0.1", port=26660, start=True):
+        self.open_network_setup(host)
         if port != 26660:
             self.click(200, 497 if host else 473)
             self.x("key", "--repeat", "5", "--delay", "80", "BackSpace")
@@ -233,7 +239,10 @@ class Client:
         require(self.process.wait(timeout=10) == 0, "Client did not exit cleanly")
         exit_file = self.result.with_suffix(".exit")
         require(exit_file.exists() and json.loads(exit_file.read_text())["exit_code"] == 0,
-                "Packaged client inferior did not report exit status zero")
+                 "Packaged client inferior did not report exit status zero")
+
+    def expect_main_menu(self):
+        return self.expect({"text": "PERSONS"}, {"text": "Play (F1)"}, {"text": "Network (F2)"})
 
     def close(self):
         # Kill only our own debugger/inferior tree; never by a global executable name.
@@ -276,13 +285,11 @@ def session(host_root, guest_root, scratch, seed_host=False, seed_guest=False):
         guest.expect({"contains": "Rounds:   1|"})
         host.click(740, 100)
         host.click(225, 272)
-        guest.expect({"text": "HOST ENDED SESSION"})
-        host.expect({"text": "Host"}, {"text": "Join"})
+        guest.expect({"text": "HOST ENDED SESSION"}, {"text": "Return to main menu"})
+        host.expect_main_menu()
         guest.click(425, 260)
-        guest.expect({"text": "Host"}, {"text": "Join"})
+        guest.expect_main_menu()
         for client in (host, guest):
-            client.key("Escape")
-            client.expect({"text": "PERSONS"})
             client.quit_menu()
     # Timing is not asserted under debugger instrumentation. Listener release is.
     listeners = subprocess.check_output(["ss", "-Hltn", "sport", "=", ":26660"], text=True)
@@ -371,20 +378,18 @@ def rejected_session(host_root, guest_root, scratch, invalid=False, check_return
         host.expect({"contains": "1 participants • 2 players"})
         if check_return:
             # Regression: Return must not dispatch the Edit setup action.
+            guest.expect({"text": "Return to main menu"})
             guest.click(685, 285)
-            guest.expect({"text": "Host"}, {"text": "Join"})
         else:
             # Independently exercise the supported Edit setup -> Back path.
             guest.click(425, 285)
             guest.expect({"text": "Connect"})
             guest.click(425, 54)
-            guest.expect({"text": "Host"}, {"text": "Join"})
+        guest.expect_main_menu()
         host.click(740, 64)
         host.click(225, 272)
-        host.expect({"text": "Host"}, {"text": "Join"})
+        host.expect_main_menu()
         for client in (host, guest):
-            client.key("Escape")
-            client.expect({"text": "PERSONS"})
             client.quit_menu()
     require(sha256(config) == original_config, "Admission rewrote guest configuration")
     require(not subprocess.check_output(["ss", "-Hltn", "sport", "=", ":26660"], text=True).strip(),
@@ -411,6 +416,7 @@ def failure_navigation_case(archive, work, host_role, retry_available):
         message = "Host unreachable."
     failure_text = [{"text": line} for line in textwrap.wrap(message, width=72)]
     failure_text.append({"text": "Retry" if retry_available else "Retry unavailable"})
+    failure_text.append({"text": "Return to main menu"})
     if not host_role:
         failure_text.append({"text": "Endpoint: 127.0.0.1:" + str(port)})
 
@@ -469,12 +475,14 @@ def failure_navigation_case(archive, work, host_role, retry_available):
         client.click(425, 98)
         count += 1
         failure(count)
-        client.click(685, 285)  # Return must enter NET-01, not editable NET-02/03.
-        entry = client.expect({"text": "Host"}, {"text": "Join"})
-        require(entry["attempts"][counter] == count, "Return to Network started a new attempt")
+        client.click(685, 285)
+        main_menu = client.expect_main_menu()
+        require(main_menu["attempts"][counter] == count, "Return to main menu started a new attempt")
 
         if retry_available:
-            client.click(425, 340 if host_role else 295)
+            client.open_network_setup(host_role)
+            # Explicit re-entry uses MENU-01's controls, not the old network-only edits.
+            client.click(600, 390)
             retained_setup()
             client.click(425, 98)
             count += 1
@@ -502,16 +510,12 @@ def failure_navigation_case(archive, work, host_role, retry_available):
             owner = client if host_role else peer
             owner.click(740, 64)
             owner.click(225, 272)
-            owner.expect({"text": "Host"}, {"text": "Join"})
+            owner.expect_main_menu()
             if peer is not None:
-                client.expect({"text": "HOST ENDED SESSION"})
+                client.expect({"text": "HOST ENDED SESSION"}, {"text": "Return to main menu"})
                 client.click(425, 260)
-                client.expect({"text": "Host"}, {"text": "Join"})
-                peer.key("Escape")
-                peer.expect({"text": "PERSONS"})
+                client.expect_main_menu()
                 peer.quit_menu()
-        client.key("Escape")
-        client.expect({"text": "PERSONS"})
         client.quit_menu()
     assert_people(root, prefix)
     require(not subprocess.check_output(["ss", "-Hltn", "sport", "=", ":" + str(port)], text=True).strip(),
@@ -552,13 +556,10 @@ def lan_participant(root, scratch, host, address, peer_ready_file=None):
             barrier(peer_ready_file.with_suffix(".match"))
             client.click(740, 100)
             client.click(225, 272)
-            client.expect({"text": "Host"}, {"text": "Join"})
         else:
-            client.expect({"text": "HOST ENDED SESSION"}, timeout=70)
+            client.expect({"text": "HOST ENDED SESSION"}, {"text": "Return to main menu"}, timeout=70)
             client.click(425, 260)
-            client.expect({"text": "Host"}, {"text": "Join"})
-        client.key("Escape")
-        client.expect({"text": "PERSONS"})
+        client.expect_main_menu()
         client.quit_menu()
     finally:
         client.close()
@@ -577,9 +578,7 @@ def cancel_connection(root, scratch, address):
         client.click(425, 54)
         client.expect({"text": "Connect"})
         client.click(425, 54)
-        client.expect({"text": "Host"}, {"text": "Join"})
-        client.key("Escape")
-        client.expect({"text": "PERSONS"})
+        client.expect_main_menu()
         client.quit_menu()
     finally:
         client.close()

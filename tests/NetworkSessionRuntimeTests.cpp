@@ -1010,6 +1010,13 @@ namespace {
             menu.localPlayers = {{"Ada", &controls, controls.getDescription()}};
             menu.runtime.players = menu.localPlayers; menu.runtime.sampledActions.resize(1);
         }
+        ~ReviewMenuFixture() {
+            if (menu.isCurrent()) Context::pop();
+        }
+        void pushFreshContext() {
+            if (menu.isCurrent()) Context::pop();
+            Context::push(menu);
+        }
         void draw() {
             recorder.frames.clear(); recorder.lines.clear(); recorder.draws.clear(); recorder.quads.clear();
             menu.render();
@@ -1538,9 +1545,9 @@ D6R_TEST_CASE("NET-10 lowered footer keeps equal frames centered captions focus 
             // Corners outside the caption exercise the entire scaled rectangle.
             for (int x: {action.x + 1, action.x + 249}) for (int y: {33, 63}) {
                 reset(); click(x, y);
-                D6R_REQUIRE_EQ(action.focus == 1 ? 2 : 0, menu.focus);
-                if (action.focus == 6) D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+                if (action.focus == 6) D6R_REQUIRE(menu.isClosed());
                 else {
+                    D6R_REQUIRE_EQ(action.focus == 1 ? 2 : 0, menu.focus);
                     D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Join);
                     D6R_REQUIRE_EQ(action.focus == 1, menu.joinFromBrowser);
                     D6R_REQUIRE_EQ(action.focus == 1, menu.browserSelection.has_value());
@@ -2246,6 +2253,10 @@ D6R_TEST_CASE("NET-ENTRY modal geometry navigation controller and runtime-unavai
     auto &menu = f.menu;
     int backdropCalls = 0;
     menu.renderMainMenu = [&] { ++backdropCalls; };
+    const auto enter = [&] {
+        f.pushFreshContext();
+        menu.setupScreen = NetworkMenu::SetupScreen::Entry; menu.focus = 0;
+    };
     const auto entryCaptions = [&] {
         std::vector<std::string> captions;
         for (const auto &quad: f.recorder.quads)
@@ -2258,7 +2269,7 @@ D6R_TEST_CASE("NET-ENTRY modal geometry navigation controller and runtime-unavai
         const float scale = std::min(1.35f, std::min(float(size.first) / 850, float(size.second) / 700));
         const int tx = (size.first - int(850 * scale)) / 2, ty = (size.second - int(700 * scale)) / 2;
         const auto click = [&](int x, int y) { f.click(tx + int(x * scale), ty + int(y * scale)); };
-        menu.setupScreen = NetworkMenu::SetupScreen::Entry; menu.focus = 0; menu.pointerHeld = false;
+        enter();
         f.draw();
         D6R_REQUIRE(std::any_of(f.recorder.quads.begin(), f.recorder.quads.end(), [](const auto &quad) {
             return quad.material.getTexture() == Texture{} && quad.material.getColor() == Color(192)
@@ -2280,7 +2291,12 @@ D6R_TEST_CASE("NET-ENTRY modal geometry navigation controller and runtime-unavai
         f.key(SDLK_TAB); D6R_REQUIRE_EQ(0, menu.focus);
         click(425, 395); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host);
         D6R_REQUIRE(menu.runtime.snapshot().journey == Client::NetworkJourney::Inactive);
-        menu.back(); D6R_REQUIRE_EQ(0, menu.focus);
+        f.key(SDLK_TAB); f.key(SDLK_RETURN);
+        D6R_REQUIRE(menu.hostAddressSelectorOpen);
+        f.key(SDLK_ESCAPE);
+        D6R_REQUIRE(!menu.hostAddressSelectorOpen && !menu.isClosed());
+        f.key(SDLK_ESCAPE); D6R_REQUIRE(menu.isClosed());
+        enter();
         click(425, 350); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser);
         D6R_REQUIRE(menu.browser.pending.valid()); // Original current-listings request.
         menu.browser.pending.wait(); menu.browser.update(); // Unchannelled fixture: directory unavailable.
@@ -2288,8 +2304,8 @@ D6R_TEST_CASE("NET-ENTRY modal geometry navigation controller and runtime-unavai
         menu.focus = 3; menu.activate();
         D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Join);
         D6R_REQUIRE(!menu.browserSelection && !menu.joinFromBrowser);
-        menu.back(); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
-        D6R_REQUIRE_EQ(0, menu.focus);
+        menu.back(); D6R_REQUIRE(menu.isClosed());
+        enter();
         menu.entryRuntimeAvailable = false; menu.pointerHeld = false;
         f.draw();
         D6R_REQUIRE(entryCaptions() == (std::vector<std::string>{
@@ -2300,16 +2316,15 @@ D6R_TEST_CASE("NET-ENTRY modal geometry navigation controller and runtime-unavai
         menu.entryRuntimeAvailable = true;
     }
     D6R_REQUIRE_EQ(6, backdropCalls);
-    menu.setupScreen = NetworkMenu::SetupScreen::Entry; menu.focus = 0;
+    enter();
     ReviewController controller(f);
     controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_UP); D6R_REQUIRE_EQ(2, menu.focus);
     controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_DOWN); D6R_REQUIRE_EQ(0, menu.focus);
     controller.pulse(SDL_CONTROLLER_BUTTON_A); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host);
-    controller.pulse(SDL_CONTROLLER_BUTTON_B); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
-    D6R_REQUIRE_EQ(0, menu.focus);
+    controller.pulse(SDL_CONTROLLER_BUTTON_B); D6R_REQUIRE(menu.isClosed());
+    enter();
     controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_DOWN); D6R_REQUIRE_EQ(1, menu.focus);
     controller.pulse(SDL_CONTROLLER_BUTTON_A); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Browser);
-    controller.pulse(SDL_CONTROLLER_BUTTON_B); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
     controller.pulse(SDL_CONTROLLER_BUTTON_B); D6R_REQUIRE(menu.isClosed());
 }
 
@@ -2349,6 +2364,102 @@ D6R_TEST_CASE("NET-ENTRY actual main menu backdrop and context dispatch isolate 
     key(SDLK_ESCAPE); D6R_REQUIRE(menu.isClosed()); Context::pop(); checkRetained();
     click(300, 45); D6R_REQUIRE(Context::getCurrent().is(menu)); D6R_REQUIRE_EQ(0, menu.focus);
     menu.focus = 2; key(SDLK_SPACE); D6R_REQUIRE(menu.isClosed()); Context::pop(); checkRetained();
+    key(SDLK_F2); key(SDLK_RETURN); // Editable Host, not startup.
+    D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host);
+    key(SDLK_ESCAPE); D6R_REQUIRE(menu.isClosed()); Context::pop();
+    D6R_REQUIRE(Context::getCurrent().is(main)); checkRetained();
+    key(SDLK_F2); D6R_REQUIRE(Context::getCurrent().is(menu) && menu.focus == 0);
+}
+
+D6R_TEST_CASE("Confirmed guest departure keeps pending delivery inert and never renders entry") {
+    using Journey = Client::NetworkJourney;
+    using Phase = Network::Replication::Phase;
+    using Confirmation = NetworkMenu::Confirmation;
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    int mainBackdropCalls = 0;
+    menu.renderMainMenu = [&] { ++mainBackdropCalls; };
+    for (auto journey: {Journey::Lobby, Journey::Match, Journey::Summary, Journey::Reconnecting}) {
+        menu.open(menu.localPlayers, {}, {}, {});
+        menu.setupScreen = NetworkMenu::SetupScreen::Join;
+        f.lobby(false);
+        auto &snapshot = menu.runtime.current;
+        snapshot.journey = menu.lastJourney = journey;
+        if (journey == Journey::Match || journey == Journey::Reconnecting)
+            snapshot.canonical->phase = Phase::ActiveRound;
+        else if (journey == Journey::Summary) snapshot.canonical->phase = Phase::FinalSummary;
+        f.draw();
+        const auto openConfirmation = [&] {
+            f.key(SDLK_ESCAPE);
+            if (journey == Journey::Lobby) {
+                D6R_REQUIRE(menu.confirmation == Confirmation::None && !menu.isClosed());
+                D6R_REQUIRE_EQ(3, menu.focus); // Escape focuses Leave, not the dialog.
+                f.key(SDLK_RETURN);
+            }
+            D6R_REQUIRE(menu.confirmation == Confirmation::Leave);
+            f.draw();
+            if (journey == Journey::Lobby || journey == Journey::Summary)
+                D6R_REQUIRE(f.text("Your players will be removed and you will return to the main menu."));
+        };
+        openConfirmation();
+        f.key(SDLK_ESCAPE);
+        D6R_REQUIRE(menu.confirmation == Confirmation::None && !menu.isClosed());
+        D6R_REQUIRE(snapshot.journey == journey && menu.runtime.pendingGuestCommands.empty());
+        f.draw();
+        openConfirmation();
+        menu.password = "synthetic-review-only";
+        menu.update(0); f.draw(); // Release and render before Confirm.
+        f.key(SDLK_RETURN);
+        D6R_REQUIRE(!menu.isClosed() && menu.password.empty());
+        D6R_REQUIRE(snapshot.journey == Journey::Cancelling);
+        D6R_REQUIRE_EQ(1u, menu.runtime.pendingGuestCommands.size());
+        const auto leave = Network::Lifecycle::deserializeParticipantAction(menu.runtime.pendingGuestCommands.front());
+        D6R_REQUIRE(leave && leave->kind == Network::Lifecycle::ParticipantActionKind::Leave);
+        menu.update(0);
+        D6R_REQUIRE(!menu.isClosed()); // Cancellation of delivery would strand the guest on the host.
+
+        // Guest worker finishes just before Application renders, not in menu.update().
+        snapshot = {};
+        f.key(SDLK_ESCAPE); f.key(SDLK_RETURN); f.click(425, 395);
+        f.draw();
+        D6R_REQUIRE_EQ(0, mainBackdropCalls);
+        D6R_REQUIRE(f.text("Leaving session…") && !f.text("Host") && !f.text("Join"));
+        D6R_REQUIRE_EQ(1u, menu.runtime.pendingGuestCommands.size());
+        menu.update(0);
+        D6R_REQUIRE(menu.isClosed());
+        Context::pop();
+        D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
+        D6R_REQUIRE(!menu.runtime.snapshot().canonical);
+    }
+}
+
+D6R_TEST_CASE("Direct failure and host-ended screens close to main menu without replacing recovery actions") {
+    using Journey = Client::NetworkJourney;
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    for (auto journey: {Journey::Failure, Journey::HostEnded}) for (bool pointer: {false, true}) {
+        f.pushFreshContext();
+        menu.setupScreen = NetworkMenu::SetupScreen::Join;
+        menu.runtime.current.journey = journey;
+        menu.focus = 0;
+        menu.password = "synthetic-review-only";
+        if (journey == Journey::HostEnded) {
+            // An armed Leave from the previous screen must not obscure NET-09.
+            menu.renderingJourney = Journey::Lobby;
+            menu.showConfirmation(NetworkMenu::Confirmation::Leave);
+            menu.confirmationInputArmed = true;
+            f.key(SDLK_RETURN);
+            D6R_REQUIRE(!menu.isClosed() && menu.runtime.pendingGuestCommands.empty());
+        }
+        f.draw();
+        D6R_REQUIRE(f.text("Return to main menu") && !f.text("Return to browser"));
+        D6R_REQUIRE_EQ(journey == Journey::Failure, f.text("Edit setup"));
+        if (pointer) f.click(journey == Journey::Failure ? 686 : 425, journey == Journey::Failure ? 285 : 260);
+        else f.key(SDLK_ESCAPE);
+        D6R_REQUIRE(menu.isClosed());
+        Context::pop();
+        D6R_REQUIRE(menu.password.empty() && menu.runtime.snapshot().journey == Journey::Inactive);
+    }
 }
 
 D6R_TEST_CASE("NET-ENTRY production SDL queue hands off entry release shortcuts pointers and return to the current context") {
@@ -2511,6 +2622,7 @@ D6R_TEST_CASE("NET-02 editable footer keeps one action row conditional feedback 
     for (const auto &size: {std::pair{850, 700}, std::pair{1280, 720},
                            std::pair{1280, 900}, std::pair{1920, 1080}}) {
         f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
+        f.pushFreshContext();
         menu.setupScreen = NetworkMenu::SetupScreen::Host; menu.focus = 2;
         menu.port = "26660"; menu.pointerHeld = false;
         f.key(SDLK_RETURN); menu.enterText("masked");
@@ -2551,15 +2663,17 @@ D6R_TEST_CASE("NET-02 editable footer keeps one action row conditional feedback 
         D6R_REQUIRE_EQ(std::size_t(1), menu.hostSetup.localPlayerNames.size());
         D6R_REQUIRE(menu.runtime.snapshot().journey == Client::NetworkJourney::Inactive);
         menu.focus = footer; f.key(SDLK_TAB); D6R_REQUIRE_EQ(footer + 1, menu.focus);
-        f.key(SDLK_RETURN); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+        f.key(SDLK_RETURN); D6R_REQUIRE(menu.isClosed());
+        f.pushFreshContext();
         menu.setupScreen = NetworkMenu::SetupScreen::Host; menu.focus = 0;
-        click(600, 50); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+        click(600, 50); D6R_REQUIRE(menu.isClosed());
     }
     // Join retains its original stacked actions and idle/status copy.
+    f.pushFreshContext();
     menu.setupScreen = NetworkMenu::SetupScreen::Join; menu.focus = 0;
     menu.password.clear(); f.draw(); D6R_REQUIRE(f.text("Ready to connect."));
     f.video.screen = ScreenParameters(850, 700, 24, 24, 0, false);
-    click(425, 50); D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+    click(425, 50); D6R_REQUIRE(menu.isClosed());
 }
 
 D6R_TEST_CASE("NET-02 lower row and taller host lists retain ten rows scrolling and separate pointer targets") {
@@ -2887,8 +3001,16 @@ D6R_TEST_CASE("NET-02 editable Port accepts ASCII digits and rejects invalid tex
 D6R_TEST_CASE("NET-02 fresh Host and Direct Join round-trip incompatible port drafts independently") {
     BrowserPresentationFixture f;
     auto &menu = f.menu;
-    const auto direct = [&] {
+    const auto reopen = [&] {
+        if (menu.isCurrent()) {
+            f.key(SDLK_ESCAPE); D6R_REQUIRE(menu.isClosed());
+            Context::pop();
+        }
+        menu.open(menu.localPlayers, menu.hostSetup, {}, {}, menu.resolveAppearance);
         D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+    };
+    const auto direct = [&] {
+        reopen();
         std::promise<Client::DirectoryPage> response;
         f.enterWithPendingRead(response);
         response.set_value({true, {}, {}});
@@ -2899,8 +3021,7 @@ D6R_TEST_CASE("NET-02 fresh Host and Direct Join round-trip incompatible port dr
         D6R_REQUIRE_EQ(1, menu.focus);
     };
     const auto host = [&] {
-        f.key(SDLK_ESCAPE);
-        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+        reopen();
         f.key(SDLK_RETURN);
         D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Host && menu.focus == 0);
     };
@@ -2909,12 +3030,10 @@ D6R_TEST_CASE("NET-02 fresh Host and Direct Join round-trip incompatible port dr
     Network::Endpoint endpoint;
     for (const std::string invalid : {"+1", "123456"}) {
         // Start from a different admissible draft each time (blank or padded).
-        f.key(SDLK_ESCAPE);
         direct(); clear();
         type(invalid == "+1" ? "0001" : "");
         host();
         const auto hostDraft = menu.port;
-        f.key(SDLK_ESCAPE);
         direct(); clear(); type(invalid);
         D6R_REQUIRE_EQ(invalid, menu.port);
         D6R_REQUIRE(!menu.endpoint(endpoint));
@@ -2923,7 +3042,6 @@ D6R_TEST_CASE("NET-02 fresh Host and Direct Join round-trip incompatible port dr
         type("2");
         D6R_REQUIRE_EQ(hostDraft + "2", menu.port);
         D6R_REQUIRE(menu.endpoint(endpoint) && endpoint.host == "0.0.0.0");
-        f.key(SDLK_ESCAPE);
         direct();
         D6R_REQUIRE_EQ(invalid, menu.port);
         D6R_REQUIRE(!menu.endpoint(endpoint));
@@ -5791,7 +5909,7 @@ D6R_TEST_CASE("public reviewed headers failure recovery and full setup slots sta
             menu.focus = 0; f.draw();
             D6R_REQUIRE(f.text(terminal ? "SESSION ENDED" : "CONNECTION FAILED"));
             menu.joinFromBrowser = true; f.draw();
-            D6R_REQUIRE(f.text("Return to browser") && !f.text("Return to Network"));
+            D6R_REQUIRE(f.text("Return to browser") && !f.text("Return to main menu"));
             D6R_REQUIRE_EQ(!terminal, !textQuads("Endpoint:").empty());
             D6R_REQUIRE_EQ(terminal, f.text("Retry unavailable"));
             D6R_REQUIRE(!f.text("Retry"));
@@ -5835,7 +5953,9 @@ D6R_TEST_CASE("public reviewed headers failure recovery and full setup slots sta
         D6R_REQUIRE_EQ(1u, menu.runtime.pendingGuestCommands.size());
         const auto action = Network::Lifecycle::deserializeParticipantAction(menu.runtime.pendingGuestCommands.front());
         D6R_REQUIRE(action && action->kind == Network::Lifecycle::ParticipantActionKind::Leave && action->participantId == 1);
-        menu.runtime.pendingGuestCommands.clear(); menu.runtime.current = {};
+        menu.runtime.current = {};
+        menu.update(0); D6R_REQUIRE(menu.isClosed());
+        menu.beforeClose(nullptr); menu.departure = NetworkMenu::Confirmation::None;
     }
 }
 
@@ -6757,7 +6877,7 @@ D6R_TEST_CASE("PR83 capture Application K2 endpoint text holds do not invoke Bac
         }
         key(SDLK_TAB, true); key(SDLK_TAB, false); menu.update(0); // Leave the Password control.
         key(SDLK_1, true); menu.update(0);
-        D6R_REQUIRE(menu.setupScreen == NetworkMenu::SetupScreen::Entry);
+        D6R_REQUIRE(menu.isClosed());
         key(SDLK_1, false); menu.update(0);
     }
     menu.setupScreen = NetworkMenu::SetupScreen::Join; menu.focus = 0; menu.address.clear(); menu.update(0);
@@ -7012,6 +7132,7 @@ D6R_TEST_CASE("PR83 Application Return repeat Tab and modal input isolation for 
             D6R_REQUIRE(leave && leave->kind == Network::Lifecycle::ParticipantActionKind::Leave);
         }
         menu.runtime.pendingGuestCommands.clear();
+        menu.departure = NetworkMenu::Confirmation::None; // Next independent role fixture.
     }
 }
 

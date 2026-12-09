@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1040" viewBox="0 0 1280 1040" role="img" aria-labelledby="title desc">
   <title id="title">NET-09 — Confirmed intentional host-ended session</title>
-  <desc id="desc">1280 by 900 client. A centered 640-pixel blocking panel overlays the last confirmed arena and explains an accepted intentional host End session notice. Return to Network is the sole action and has initial focus. Match context includes the no-local-persistence statement. Lobby context omits that statement. There is no countdown, migration, save or resume action.</desc>
+  <desc id="desc">1280 by 900 client. A centered 640-pixel blocking panel overlays the last confirmed arena and explains an accepted intentional host End session notice. Return to main menu is the sole action and has initial focus. Match context includes the no-local-persistence statement. Lobby context omits that statement. There is no countdown, migration, save or resume action.</desc>
   <rect width="1280" height="1040" fill="white"/>
   <g fill="none" stroke="black" stroke-width="2">
     <rect x="1" y="1" width="1278" height="898"/>
@@ -23,7 +23,7 @@
     <text x="344" y="460">local statistics or Elo.</text>
     <rect x="342" y="522" width="596" height="44" fill="none" stroke="black" stroke-width="2"/>
     <rect x="344" y="524" width="592" height="40" fill="none" stroke="black"/>
-    <text x="640" y="549" text-anchor="middle">Return to Network</text>
+    <text x="640" y="549" text-anchor="middle">Return to main menu</text>
   </g>
   <g font-family="sans-serif" font-size="18" fill="black">
     <text x="20" y="932">ANNOTATIONS — not UI. Only a valid accepted intentional-end notice selects this state; silence, crash or timeout does not.</text>

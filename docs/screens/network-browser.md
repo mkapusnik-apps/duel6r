@@ -22,7 +22,7 @@ This screen lets the user find active registered player-hosted and ready dedicat
 - Pointer, wheel, keyboard and controller input must exclude hidden rows and hidden paging targets.
 - Direct connect, Back, and applicable recovery actions remain available under their existing contracts. Read failure must not end an active session or change admission authority.
 - All supported clients, including Linux AArch64/Pi 5 and experimental Apple Silicon macOS 14+, must permit eligible dedicated selection and common Password/No password setup. The dedicated label alone must not disable Join.
-- Back must return to `NET-01` without starting or ending a hosted session.
+- Back must return directly to `MENU-01` without starting or ending a hosted session.
 - Failed browser-origin admission must permit return here for refresh.
 
 ## Functional states

@@ -160,22 +160,25 @@ UX owns the common whole-screen design, affected screen specifications, structur
 ```text
 MENU-01 → NET-01 → Host → NET-02 → NET-04
                    Join → NET-10 → Direct connect or eligible listing → NET-03 → NET-04/NET-05
+NET-01, editable NET-02, NET-10, or editable Direct NET-03 Back → MENU-01
+editable browser-selected NET-03 Back → NET-10
 NET-02 startup Cancel → editable NET-02 with setup retained and no listener
 NET-02 Starting → Cancel only; no setup edits, second Start, lobby, listening, or ready claim
-NET-02 startup failure after cleanup → NET-08 → eligible Retry, retained NET-02, or NET-01
+NET-02 startup failure after cleanup → NET-08 → eligible Retry, retained NET-02, or MENU-01
 NET-03 connection Cancel → editable NET-03 with setup retained
 NET-04 → NET-05 → completed NET-06 → following NET-04
 NET-05 active-round or non-final-summary interruption → NET-04; never NET-06
-NET-04 guest Leave confirm → guest NET-01; Cancel → NET-04
-NET-05 guest Leave session confirm → guest NET-01; Cancel → NET-05
-NET-06 guest Leave confirm → guest NET-01; Cancel → NET-06
-connection/startup failure → NET-08 → Retry, Edit NET-02/NET-03, or NET-01
+NET-04 guest Leave confirm → guest MENU-01; Cancel → NET-04
+NET-05 guest Leave session confirm → guest MENU-01; Cancel → NET-05
+NET-06 guest Leave confirm → guest MENU-01; Cancel → NET-06
+NET-08 → eligible Retry, Edit NET-02/NET-03, or contextual exit (NET-10 for browser-selected origin; otherwise MENU-01)
 guest disconnect from NET-04, NET-05, or NET-06 → NET-07
 NET-07 success → current authoritative NET-04/NET-05/NET-06
-NET-07 Leave session confirm → guest NET-01; Cancel → NET-07 with deadline unchanged
+NET-07 guest Leave or dedicated controller End confirm → MENU-01; Cancel → NET-07 with deadline unchanged
 NET-07 retryable resolution/refusal/unreachable/reset/timeout/host-crash/machine-or-listener-loss/temporary/no-response → remain NET-07
 NET-07 terminal rejection or deadline expiry → NET-08 with reconnect Retry disabled
-host End session confirm from NET-04/NET-05/NET-06 → host NET-01; guests host-ended NET-09
+host End session confirm from NET-04/NET-05/NET-06 → host MENU-01; guests accepting valid notice → NET-09
+NET-09 Return to main menu → MENU-01
 host-local supervised hosted-service failure → host NET-08; guests remain NET-07 until terminal rejection/expiry
 player-host application shutdown, crash, or forced termination → no guest NET-09 claim
 dedicated controller received normal-shutdown request → intentional controller-end outcome
@@ -183,7 +186,7 @@ dedicated confirmed controller-expiry or maintenance notice → NET-08, reconnec
 dedicated unconfirmed contact loss → NET-07 against the unchanged deadline
 ```
 
-Back from `NET-01` returns to `MENU-01`. `Play (F1)` remains local-only and does not enter this graph. New admission remains available during active rounds and non-final round-end delays when otherwise eligible. The first non-final outcome changes spawn eligibility; the final-round outcome closes admission through the final delay and summary. Lobby Return reopens admission. Dedicated session-ending and cleanup rules retain their existing precedence. Neither hosting mode permits host or controller migration. Browser failure can return to `NET-10` for refresh without blocking direct Join.
+Only `Network (F2)` on `MENU-01` opens `NET-01`. `Play (F1)` remains local-only and does not enter this graph. New admission remains available during active rounds and non-final round-end delays when otherwise eligible. The first non-final outcome changes spawn eligibility; the final-round outcome closes admission through the final delay and summary. Lobby Return reopens admission. Dedicated session-ending and cleanup rules retain their existing precedence. Neither hosting mode permits host or controller migration. Browser failure can return to `NET-10` for refresh without blocking direct Join.
 
 ## Optional Stitch mapping
 

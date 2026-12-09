@@ -91,6 +91,7 @@ namespace {
         // resume with the current owner until this click's press/release is drained.
         do {
             app.processEvents(Context::getCurrent());
+            if (Context::getCurrent().isClosed()) Context::pop();
         } while (SDL_HasEvents(SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP));
     }
 }
@@ -260,6 +261,9 @@ D6R_TEST_CASE("Mac network pointer and F2 share entry setup browser and full dra
         D6R_REQUIRE(network.setupScreen == NetworkMenu::SetupScreen::Host);
         viewportWrites.clear(); network.render(); expectFullDrawable();
         network.keyEvent(KeyPressEvent(SDLK_ESCAPE, SysEvent::ButtonState::PRESSED, KMOD_NONE));
+        D6R_REQUIRE(network.isClosed()); Context::pop();
+        D6R_REQUIRE(Context::getCurrent().is(menu));
+        clickLogical(app, 300, 45);
         clickLogical(app, 425, 352); // Entry: Join opens the browser.
         D6R_REQUIRE(network.setupScreen == NetworkMenu::SetupScreen::Browser);
         viewportWrites.clear(); network.render(); expectFullDrawable();
@@ -267,14 +271,14 @@ D6R_TEST_CASE("Mac network pointer and F2 share entry setup browser and full dra
         D6R_REQUIRE(network.setupScreen == NetworkMenu::SetupScreen::Join);
         viewportWrites.clear(); network.render(); expectFullDrawable();
         network.keyEvent(KeyPressEvent(SDLK_ESCAPE, SysEvent::ButtonState::PRESSED, KMOD_NONE));
-        clickLogical(app, 425, 352); // Return to the browser through Entry: Join.
+        D6R_REQUIRE(network.isClosed()); Context::pop();
+        D6R_REQUIRE(Context::getCurrent().is(menu));
+        menu.keyEvent(KeyPressEvent(SDLK_F2, SysEvent::ButtonState::PRESSED, KMOD_NONE));
+        clickLogical(app, 425, 352); // Explicit F2 re-entry, then Join.
         D6R_REQUIRE(network.setupScreen == NetworkMenu::SetupScreen::Browser);
         viewportWrites.clear(); network.render(); expectFullDrawable();
         clickLogical(app, 693, 48); // Browser: distinct Back center (x568..818, y32..64).
-        D6R_REQUIRE(network.setupScreen == NetworkMenu::SetupScreen::Entry);
-        D6R_REQUIRE(Context::getCurrent().is(network));
-        viewportWrites.clear(); network.render(); expectFullDrawable();
-        network.back(); Context::pop();
+        D6R_REQUIRE(network.isClosed());
         D6R_REQUIRE(Context::getCurrent().is(menu));
         menu.keyEvent(KeyPressEvent(SDLK_F2, SysEvent::ButtonState::PRESSED, KMOD_NONE));
         D6R_REQUIRE(Context::getCurrent().is(network));

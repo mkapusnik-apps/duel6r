@@ -11,7 +11,7 @@ The [functional owner](../network-failure.md) and [NET-08 presentation owner](..
 - A host-service lifecycle failure omits endpoint and process context.
 - Retry remains visible but shows a reason when disabled.
 - Initial admission and transport failures use the fixed product precedence and non-disclosing copy. Invalid complete host admission messages use `Connection ended before admission completed.`; an offer alone is not success. Endpoint validation remains inline in `NET-03`.
-- Eligible Retry repeats retained data after cleanup; Edit setup returns to retained `NET-02` or `NET-03`; Return to Network enters `NET-01`.
+- Eligible Retry repeats retained data after cleanup; Edit setup returns to retained `NET-02` or `NET-03`. Use the [product-owned exit](../network-failure.md#exit-and-contextual-return).
 - Host port unavailable, generic start failure, exit before readiness, and startup timeout use the exact copy in the specification.
 - Retry stays disabled with `Cleanup in progress.` until final cleanup completes.
 - Post-readiness `Hosted session stopped unexpectedly.` always disables Retry and directs the host to Edit setup for a new session.

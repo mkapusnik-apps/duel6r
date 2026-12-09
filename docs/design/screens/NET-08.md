@@ -1,6 +1,6 @@
 # NET-08 — Failure and recovery
 
-Functional authority: [NET-08](../../screens/network-failure.md), NET-PASS-003/004/011–018, NET-DIR-014, NET-ADM-002–005, current trust and lifecycle contracts. Structural source: existing NET-08. No geometry, screen/state ID or failure wireframe changes.
+Functional authority: [NET-08](../../screens/network-failure.md), NET-PASS-003/004/011–018, NET-DIR-014, NET-ADM-002–005, current trust and lifecycle contracts. The existing NET-08 wireframe supplies structure. The exit caption changes without changing geometry or screen/state IDs.
 
 Visual impact: preserve the unified failure panel and browser recovery. Common Password rejection replaces the certificate-specific capture prerequisite. No controls, geometry, styles, or disclosure are added. Product owns exact failure causes, fixed copy, recovery eligibility, and retirement of unreachable certificate-specific outcomes.
 
@@ -24,16 +24,16 @@ Visual impact: preserve the unified failure panel and browser recovery. Common P
 - `NET-08-admission-closed` must show the product-confirmed `Match completed. Join when the host returns to the lobby.` without an obsolete first-round-only or unsupported-joining claim.
 - Unreachable transport must retain `Host unreachable.` without a listing-based success claim.
 - Browser-origin failure must retain Return to browser after Edit setup in reading and focus order.
-- Return to Network must retain its NET-01 destination.
+- The non-browser exit must show the product-owned `Return to main menu` caption without changing the action order or focus behavior.
 - Retry must follow the confirmed outcome and input eligibility.
 
 ## Common security and dedicated lifecycle outcomes
 
 | Functional state | Heading | Recovery presentation |
 |---|---|---|
-| `NET-08-PUBLIC-SECURITY` | CONNECTION FAILED | Product-confirmed common-channel encryption or secure-channel incompatibility failure: Edit setup first and focused; Return to browser for selected origin, Return to Network for direct origin; no Retry or bypass; no certificate prerequisite |
-| `NET-08-PUBLIC-MAINTENANCE` | SESSION ENDED | Ended-session Retry treatment; Edit setup focused; Return to Network |
-| `NET-08-PUBLIC-CONTROLLER-EXPIRED` | SESSION ENDED | Ended-session Retry treatment; Edit setup focused; Return to Network |
+| `NET-08-PUBLIC-SECURITY` | CONNECTION FAILED | Product-confirmed common-channel encryption or secure-channel incompatibility failure: Edit setup first and focused; show the applicable exit action; no Retry or bypass; no certificate prerequisite |
+| `NET-08-PUBLIC-MAINTENANCE` | SESSION ENDED | Ended-session Retry treatment; Edit setup focused; show the applicable exit action |
+| `NET-08-PUBLIC-CONTROLLER-EXPIRED` | SESSION ENDED | Ended-session Retry treatment; Edit setup focused; show the applicable exit action |
 
 - Security and authorization must use product's exact non-disclosing copy.
 - Pilot admission failure must not show generic player-hosted startup advice.
@@ -63,8 +63,8 @@ Do not offer an insecure fallback for any connection type. Hosting lifecycle doe
 
 UX-NET-08-010 is a retired invitation-only identifier and must never be reused. Current correction authority is common NET-PASS-003/004/011–018; historical invitation assessments do not establish new Password conformance.
 
-Retain the current complete, wrapped failure layout and action order. Ineligible correction must use the existing flat disabled treatment without a focus stop or activation target; product owns outcome eligibility. No new failure wireframe is added. Direct dedicated and player-hosted recovery destinations remain unchanged.
+Retain the current complete, wrapped failure layout and action order. Ineligible correction must use the existing flat disabled treatment without a focus stop or activation target; product owns outcome eligibility and the [contextual destination](../../screens/network-failure.md#exit-and-contextual-return).
 
 - **UX-NET-08-017** Started phase alone or successful Connected-waiting admission must not show failure; actual final-closure rejection must retain the existing failure layout and recovery with product-confirmed fixed copy.
 
-Imported develop ongoing reference UX-NET-08-008 maps to UX-NET-08-017. Existing UX-NET-08-008 retains its selected-origin meaning. The existing [NET-08 structural source](../../screens/wireframes/network-failure.md) remains read-only and unchanged; the common Password rejection representative retains the established no-Retry treatment, focused Edit setup, and contextual browser return. Replace the current certificate-derived representative only after functional closure confirms the actual common Password outcome and capture route.
+Imported develop ongoing reference UX-NET-08-008 maps to UX-NET-08-017. Existing UX-NET-08-008 retains its selected-origin meaning. The [NET-08 wireframe](../../screens/wireframes/network-failure.md) illustrates the Direct failure; the common Password rejection representative retains the established no-Retry treatment, focused Edit setup, and contextual browser return.

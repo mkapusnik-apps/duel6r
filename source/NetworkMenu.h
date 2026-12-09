@@ -113,6 +113,7 @@ namespace Duel6 {
         Network::Replication::Identity finalSession = 0, finalMatch = 0;
         int rankingScroll = 0;
         Confirmation confirmation = Confirmation::None;
+        Confirmation departure = Confirmation::None;
         bool confirmationInputArmed = false;
         bool scoreOverlay = false;
         std::uint32_t consumedKeyboardActions = 0;
@@ -120,6 +121,7 @@ namespace Duel6 {
         bool controllerConfirm = false, controllerBack = false, controllerUp = false, controllerDown = false;
         bool controllerLeft = false, controllerRight = false;
         bool controllerSessionBack = false;
+        bool sampleNavigationOnOpen = false;
         PolledConfirmPress controllerConfirmPress, keyboardConfirmPress;
         Client::NetworkJourney lastJourney = Client::NetworkJourney::Inactive;
         Client::NetworkJourney lastStableJourney = Client::NetworkJourney::Inactive;
@@ -142,6 +144,7 @@ namespace Duel6 {
                       const Client::NetworkRuntimeSnapshot *inputSnapshot = nullptr);
         void showConfirmation(Confirmation value);
         void back();
+        void exitFailure();
         void moveFocus(int direction);
         void syncLobbyScroll(const Client::NetworkRuntimeSnapshot &snapshot);
         void syncSetupScroll();
@@ -176,6 +179,7 @@ namespace Duel6 {
         void clearPassword();
         void clearSessionName();
         void clearConfirmedPassword();
+        void clearBrowserBinding();
         void enterDirectSetup();
         void joinEndpoint(const Network::Endpoint &endpoint);
         void enterText(std::string_view text);

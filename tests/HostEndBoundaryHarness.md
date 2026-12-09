@@ -3,7 +3,6 @@
 This Linux-only test executable exercises the actual encrypted transport, host
 service, production guest admission/recovery callbacks, and native network menu.
 It is not installed in runtime bundles and provides no shipped fault switch.
-Product/UX requirements and wireframes remain unchanged.
 
 ## Controlled boundary
 
@@ -17,9 +16,10 @@ delayed during this interval; canonical/UI state is never fabricated. The sealed
 input operation releases those actual frames and the real close timestamp.
 
 The `host-end` scenario starts an actual two-player match, confirms the host's
-normal End action, verifies the rejected probe and eligible sealed notice, renders
-NET-09 over the confirmed match context, and activates Return to Network to render
-NET-01 with Host focused. `ordinary-close` uses normal supervisor application exit,
+normal End action, verifies the rejected probe and eligible sealed notice, and
+renders NET-09 over the confirmed match context. Host End closes the host menu
+after cleanup, and the guest's Return to main menu restores MENU-01 directly.
+`ordinary-close` uses normal supervisor application exit,
 verifies a rejected probe with no intentional notice, and renders actual reconnect
 state with a positive countdown. Existing deterministic admission regressions
 cover wrong-session, malformed, and late notices; this harness does not forge them.
@@ -70,7 +70,8 @@ hold. Ordinary reconnect still follows its original deadline.
 
 Add `--capture-dir /tmp/issue111-captures/campaign-name` to a fresh `host-end`
 scenario. Native framebuffer PNGs are written as `host-ended-1280x900.png` and
-`NET-01.png`. These correspond to the authorized SS023 and SS015 destinations;
+`NET-01.png`. The NET-01 capture uses explicit F2 re-entry from MENU-01; it is
+not the destination of the host-ended action. These correspond to SS023 and SS015;
 the capture owner transfers them to those canonical destinations and records
 provenance/hashes. No screenshot manifest is edited by this executable.
 
