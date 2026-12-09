@@ -1079,6 +1079,7 @@ namespace Duel6 {
         }
 
         roundsTextbox->setText(Format("{0}") << game->getSettings().getMaxRounds());
+        lastSyncedRoundsText = roundsTextbox->getText();
     }
 
     void Menu::applyRoundsTextbox() {
@@ -1115,8 +1116,11 @@ namespace Duel6 {
     }
 
     void Menu::beforeStart(Context *prevContext) {
-        // Network play overlays this menu without applying its Local Play draft.
-        if (!networkMenu || prevContext != networkMenu.get()) updateRoundsTextbox();
+        // Preserve only an edit to the last synchronized display. The console
+        // can change the applied setting while Network is open.
+        const bool returningWithDraft = networkMenu && prevContext == networkMenu.get()
+                && roundsTextbox->getText() != lastSyncedRoundsText;
+        if (!returningWithDraft) updateRoundsTextbox();
         loadPersonData(personDataPath());
         joyRescan();
         SDL_ShowCursor(SDL_ENABLE);

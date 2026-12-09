@@ -2460,6 +2460,20 @@ D6R_TEST_CASE("NET-ENTRY actual main menu backdrop and context dispatch isolate 
     }
     focusRounds(); key(SDLK_RETURN);
     checkRetained(); // The usual Enter action, not the Network round trip, applied 7.
+
+    key(SDLK_F2);
+    D6R_REQUIRE(menu.isCurrent());
+    key(SDLK_BACKQUOTE); D6R_REQUIRE(application.console.isActive());
+    application.textInputEvent(menu, TextInputEvent("rounds 9"));
+    key(SDLK_RETURN);
+    key(SDLK_BACKQUOTE); D6R_REQUIRE(!application.console.isActive());
+    D6R_REQUIRE_EQ(9, application.gameSettings.getMaxRounds());
+    click(425, 305);
+    D6R_REQUIRE(menu.isClosed()); Context::pop();
+    D6R_REQUIRE(main.isCurrent());
+    D6R_REQUIRE_EQ(std::string("9"), main.roundsTextbox->getText());
+    focusRounds(); key(SDLK_RETURN);
+    D6R_REQUIRE_EQ(9, application.gameSettings.getMaxRounds()); // A clean field cannot reapply the old 7.
 }
 
 D6R_TEST_CASE("Confirmed guest departure keeps pending delivery inert and never renders entry") {

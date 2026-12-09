@@ -91,6 +91,7 @@ namespace Duel6 {
         Gui::Spinner *controlSwitch[D6_MAX_PLAYERS];
         Gui::Textbox *textbox;
         Gui::Textbox *roundsTextbox;
+        std::string lastSyncedRoundsText;
         Gui::Spinner *gameModeSwitch;
         Gui::Label *teamCountLabel;
         Gui::Spinner *teamCountSwitch;
