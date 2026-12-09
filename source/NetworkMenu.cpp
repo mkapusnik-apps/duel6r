@@ -75,6 +75,7 @@ namespace Duel6 {
         constexpr char LobbyReadinessReasonSuffix[] = " to be ready.";
         constexpr Int32 LobbyResultLeft = 32, LobbyResultBottom = 135;
         constexpr Int32 LobbyResultWidth = 534, LobbyResultHeight = 215;
+        constexpr Int32 LobbyResultWheelRight = 818;
         constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, LobbyResultWidth - 42, 152};
 
         constexpr Int32 lobbyReadyWidth(bool host) {
@@ -1494,8 +1495,10 @@ namespace Duel6 {
                 if (scale <= 0) return;
                 const int x = int((event.getX() - (width - Int32(CanvasWidth * scale)) / 2) / scale);
                 const int y = int((event.getY() - (height - Int32(CanvasHeight * scale)) / 2) / scale);
-                // A read-only result panel must not move current membership or focus.
-                if (pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) return;
+                // Narrowing the result must not route wheel input in the former
+                // result band (now also the gap and sidebar) to membership.
+                if (pointerInside(x, y, LobbyResultLeft, LobbyResultBottom,
+                                  LobbyResultWheelRight - LobbyResultLeft, LobbyResultHeight)) return;
             }
             const auto maximum = snap.canonical && snap.canonical->result.available
                     ? std::max(snap.canonical->players.size(), snap.canonical->participants.size()) - 1

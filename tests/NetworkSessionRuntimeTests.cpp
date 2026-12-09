@@ -9620,6 +9620,33 @@ D6R_TEST_CASE("NET-06 Guest can reach all 19 Team rows and exact scores at 850x7
     D6R_REQUIRE_EQ(0, plan().scroll.vertical);
 }
 
+D6R_TEST_CASE("NET-04-R wheel over the sidebar and gap preserves settings focus and current membership") {
+    ReviewMenuFixture f;
+    for (const auto &size: {std::pair{850,700}, std::pair{1280,720}, std::pair{1280,900}}) {
+        f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
+        f.lobby(true, true);
+        f.menu.runtime.current.canonical->settings.mode = "Team deathmatch";
+        f.menu.setupScroll = 0;
+        f.menu.focus = 8; // Rounds.
+        f.draw();
+        const auto scale = size.second / 700.0f;
+        const auto wheel = [&](int x, int y) {
+            const int px = (size.first - int(850 * scale)) / 2 + int(x * scale);
+            f.menu.mouseWheelEvent(MouseWheelEvent(px, int(y * scale), 1, -1));
+        };
+        for (const auto &point: {std::pair{100,268}, std::pair{570,268}, std::pair{600,268}}) {
+            wheel(point.first, point.second);
+            D6R_REQUIRE_EQ(0, f.menu.setupScroll);
+            D6R_REQUIRE_EQ(8, f.menu.focus);
+            D6R_REQUIRE_EQ(0, f.menu.retainedScroll.vertical);
+            D6R_REQUIRE_EQ(0, f.menu.retainedScroll.horizontal);
+        }
+        wheel(200, 420); // The membership list still owns its existing wheel path.
+        D6R_REQUIRE_EQ(1, f.menu.setupScroll);
+        D6R_REQUIRE_EQ(2, f.menu.focus);
+    }
+}
+
 D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and headings after Return to lobby") {
     namespace A = Server::Authoritative;
     namespace R = Network::Replication;
@@ -9698,7 +9725,18 @@ D6R_TEST_CASE("NET-04-R scrolls one retained scoreboard under fixed state and he
         click(570, 200); // The former result width would have captured this gap.
         D6R_REQUIRE_EQ(0, f.menu.focus);
         click(100, 200);
-        D6R_REQUIRE_EQ(static_cast<int>(f.menu.localPlayers.size() * 2 + 12 + state.players.size()), f.menu.focus);
+        const int resultFocus = static_cast<int>(f.menu.localPlayers.size() * 2 + 12 + state.players.size());
+        D6R_REQUIRE_EQ(resultFocus, f.menu.focus);
+        const auto [wheelX, wheelY] = toClient(600, 268);
+        const auto membershipScroll = f.menu.setupScroll;
+        f.menu.mouseWheelEvent(MouseWheelEvent(wheelX, wheelY, 1, -1));
+        D6R_REQUIRE_EQ(64, plan().scroll.horizontal);
+        D6R_REQUIRE(plan().scroll.vertical > 0);
+        D6R_REQUIRE_EQ(membershipScroll, f.menu.setupScroll);
+        D6R_REQUIRE_EQ(resultFocus, f.menu.focus);
+        f.menu.mouseWheelEvent(MouseWheelEvent(wheelX, wheelY, -1, 1));
+        D6R_REQUIRE_EQ(0, plan().scroll.horizontal);
+        D6R_REQUIRE_EQ(0, plan().scroll.vertical);
         const auto clickArrow = [&](const F::Rect &rect) {
             click(rect.x + rect.width / 2, 700 - rect.y - rect.height / 2);
         };

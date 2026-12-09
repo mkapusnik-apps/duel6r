@@ -238,10 +238,15 @@ namespace Duel6::FinalSummaryPresentation {
             ScrollFeedback feedback;
             if (plan.bounds.vertical) feedback.rows = "Rows " + std::to_string(firstVisible) + "-" + std::to_string(lastVisible)
                     + "/" + std::to_string(plan.bounds.totalRows);
-            if (plan.bounds.horizontal)
-                feedback.position = "Position " + std::to_string(plan.scroll.horizontal / Glyph + 1) + "-"
+            if (plan.bounds.horizontal) {
+                // The retained viewport can clamp between glyphs; don't
+                // count the partial leading column that clipping discards.
+                const int firstColumn = plan.scroll.horizontal / Glyph + 1
+                        + (lobby && plan.scroll.horizontal % Glyph != 0);
+                feedback.position = "Position " + std::to_string(firstColumn) + "-"
                         + std::to_string(std::min(plan.bounds.contentWidth, plan.scroll.horizontal + layout.rows.width) / Glyph)
                         + "/" + std::to_string((plan.bounds.contentWidth + Glyph - 1) / Glyph);
+            }
             return feedback;
         }
     }
