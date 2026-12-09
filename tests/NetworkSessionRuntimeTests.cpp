@@ -4899,12 +4899,9 @@ D6R_TEST_CASE("NET-05 practice feedback uses current spawned opposition and loca
     third.rosterPosition = 2;
     state.players.push_back(third);
     state.round->rosterOrder.push_back(103);
-    state.players[1].presentationAlpha = 25; // Dead Predator still counts.
-    expect(false);
     state.players[1].lifeState = R::LifeState::Departed;
-    expect(true); // Two spawned Marines are not opposing sides.
     state.players[1].presentationAlpha = state.players[2].presentationAlpha = 51; // Invisibility masks role.
-    expect(false); // The accepted frame cannot confirm which masked actor is Predator.
+    expect(false); // No accepted history confirms which masked actor is Predator.
     state.players[2].presentationAlpha = 255;
     expect(true); // Both remaining actors are known Marines.
     state.players[2].lifeState = R::LifeState::Departed;
@@ -4926,6 +4923,82 @@ D6R_TEST_CASE("NET-05 practice feedback uses current spawned opposition and loca
     expect(false);
     D6R_REQUIRE(!f.text("Rounds:   1|  3"));
     D6R_REQUIRE(f.text("World active • 1s") && f.text("Rounds: 1|3"));
+}
+
+D6R_TEST_CASE("NET-05 retains confirmed Predator role through Invisibility only in the same round") {
+    namespace R = Network::Replication;
+    using ConnectionPresentation = Network::Responsiveness::ConnectionPresentationState;
+    ReviewMenuFixture f;
+    f.lobby();
+    auto &runtime = f.menu.runtime;
+    auto observed = *runtime.current.canonical;
+    observed.phase = R::Phase::ActiveRound;
+    observed.matchId = 4;
+    observed.currentRoundNumber = 1;
+    observed.settings.mode = "Predator";
+    observed.settings.roundLimit = 3;
+    observed.round = R::RoundState{};
+    observed.round->roundId = 6;
+    observed.round->roundNumber = 1;
+    observed.round->rosterOrder = {101, 102, 103};
+    auto marine = observed.players[0];
+    marine.playerId = 103;
+    marine.rosterPosition = 2;
+    marine.displayName = "Ivy";
+    observed.players.push_back(marine);
+    observed.participants[0].ownedPlayerIds.push_back(marine.playerId);
+    observed.players[1].presentationAlpha = 25;
+
+    auto masked = observed;
+    masked.players[1].presentationAlpha = masked.players[2].presentationAlpha = 51;
+    auto departed = masked;
+    departed.players[1].lifeState = R::LifeState::Departed;
+    const auto expect = [&](const R::CanonicalState &frame, bool practice,
+                            const ConnectionPresentation &presentation = {}) {
+        runtime.applyCanonical(frame, presentation);
+        f.draw();
+        D6R_REQUIRE_EQ(practice, f.text("Practice"));
+    };
+
+    // Neither a fresh ambiguous frame nor a retained frame can establish role evidence.
+    expect(departed, false);
+    f.lobby();
+    ConnectionPresentation retained;
+    retained.retainingLastConfirmedState = true;
+    expect(observed, false, retained);
+    expect(departed, false);
+
+    // A positively identified departure also works without earlier role history.
+    f.lobby();
+    auto visibleDeparture = departed;
+    visibleDeparture.players[1].presentationAlpha = 25;
+    expect(visibleDeparture, true);
+
+    f.lobby();
+    runtime.applyCanonical(observed); // Learn at acceptance even if the frame is never drawn.
+    masked.players[1].lifeState = R::LifeState::Dead;
+    masked.participants[1].connection = R::ConnectionState::Reconnecting;
+    expect(masked, false); // A dead, invisible, reserved Predator still supplies opposition.
+    expect(departed, true);
+    retained.resynchronizing = true;
+    expect(departed, false, retained);
+    expect(departed, true);
+
+    auto nextRound = departed;
+    ++nextRound.round->roundId;
+    nextRound.currentRoundNumber = nextRound.round->roundNumber = 2;
+    nextRound.completedRounds = 1;
+    nextRound.round->rosterOrder = {101, 103};
+    expect(nextRound, false); // The new Predator may be the remaining masked actor.
+
+    for (bool changeSession: {false, true}) {
+        f.lobby();
+        runtime.applyCanonical(observed);
+        auto other = departed;
+        if (changeSession) ++other.sessionId;
+        else ++other.matchId;
+        expect(other, false);
+    }
 }
 
 D6R_TEST_CASE("UX-NET round progress uses current authoritative round during active and frozen end delay") {

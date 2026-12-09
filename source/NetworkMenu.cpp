@@ -318,13 +318,13 @@ namespace Duel6 {
         }
 
         bool showPracticeCue(const Network::Replication::CanonicalState &state,
-                             Network::Replication::Identity localParticipantId) {
+                             Network::Replication::Identity localParticipantId, bool confirmedPredatorDeparted) {
             namespace R = Network::Replication;
             if (!state.round || localParticipantId == 0) return false;
 
             std::size_t members = 0;
             bool locallyPlayable = false, opposingTeams = false;
-            bool allMembersOpaque = true, departedPredator = false;
+            bool allMembersOpaque = true;
             std::uint8_t firstTeam = 0;
             for (const auto &player: state.players) {
                 if (player.lifeState == R::LifeState::Alive || player.lifeState == R::LifeState::Dead) {
@@ -333,9 +333,6 @@ namespace Duel6 {
                     allMembersOpaque &= player.presentationAlpha == 255;
                     locallyPlayable |= player.lifeState == R::LifeState::Alive
                         && player.ownerParticipantId == localParticipantId;
-                } else if (player.lifeState == R::LifeState::Departed && player.presentationAlpha == 25) {
-                    const auto &roster = state.round->rosterOrder;
-                    departedPredator |= std::find(roster.begin(), roster.end(), player.playerId) != roster.end();
                 }
             }
             if (!locallyPlayable) return false;
@@ -348,7 +345,7 @@ namespace Duel6 {
                 // Canonical appearance uses alpha 25 for Predator and 255 for
                 // Marines, but Invisibility overrides either. Only show practice
                 // when the accepted state proves opposition cannot be present.
-                return members < 2 || departedPredator || allMembersOpaque;
+                return members < 2 || confirmedPredatorDeparted || allMembersOpaque;
             }
             return false;
         }
@@ -2786,8 +2783,9 @@ namespace Duel6 {
         if (state.phase == Network::Replication::Phase::ActiveRound) {
             const auto limit = state.settings.roundLimit;
             if (limit > 0) ArenaRoundCounter::render(renderer, font, width, height, state.currentRoundNumber, limit);
-            if (showLiveNetworkState && !snap.presentation.resynchronizing
-                && showPracticeCue(state, snap.localParticipantId)) {
+            if (showLiveNetworkState && !snap.presentation.retainingLastConfirmedState
+                && !snap.presentation.reconnecting && !snap.presentation.resynchronizing
+                && showPracticeCue(state, snap.localParticipantId, snap.confirmedPredatorDeparted)) {
                 const std::string label = "Practice";
                 const auto labelWidth = font.getTextWidth(label, font.getCharHeight());
                 const Int32 x = (width - labelWidth) / 2;
