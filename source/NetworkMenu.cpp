@@ -68,18 +68,15 @@ namespace Duel6 {
             return InterfaceListTop - InterfaceListInset - (static_cast<Int32>(row) + 1) * InterfaceRowHeight;
         }
 
-        constexpr Int32 LobbyReadyLeft = 40, LobbyReadyHeight = 24;
+        constexpr Int32 LobbyReadyLeft = 40;
         constexpr Int32 LobbyStartLeft = 408, LobbyActionBottom = 54, LobbyActionHeight = 24;
         constexpr char LobbyReadinessReasonSuffix[] = " to be ready.";
         constexpr Int32 LobbyResultLeft = 32, LobbyResultBottom = 135;
         constexpr Int32 LobbyResultWidth = 786, LobbyResultHeight = 215;
         constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, 744, 152};
 
-        constexpr Int32 lobbyReadyWidth(bool retained, bool host) {
-            return retained && host ? 88 : 220;
-        }
-        constexpr Int32 lobbyReadyBottom(bool retained, bool host) {
-            return retained ? LobbyActionBottom : host ? 84 : 164;
+        constexpr Int32 lobbyReadyWidth(bool host) {
+            return host ? 88 : 220;
         }
         constexpr Float32 CanvasMaximumScale = 1.35f;
         constexpr int BrowserVisibleRows = 10;
@@ -1320,8 +1317,7 @@ namespace Duel6 {
                 }
             }
             const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
-            if (pointerInside(x, y, LobbyReadyLeft, lobbyReadyBottom(retained, snap.host),
-                              lobbyReadyWidth(retained, snap.host), LobbyReadyHeight)) {
+            if (pointerInside(x, y, LobbyReadyLeft, LobbyActionBottom, lobbyReadyWidth(snap.host), LobbyActionHeight)) {
                 std::string reason; if (localReadyEligible(reason)) { focus = readyIndex; activate(); }
                 return;
             }
@@ -3091,9 +3087,8 @@ namespace Duel6 {
             drawFocusKeyline(rectangle.left, rectangle.bottom, rectangle.width, rectangle.height, selected);
         }
         std::string readyReason;
-        const Int32 readyBottom = lobbyReadyBottom(retainedResult, snap.host);
-        const Int32 readyWidth = lobbyReadyWidth(retainedResult, snap.host);
-        drawButton(LobbyReadyLeft, readyBottom, readyWidth, LobbyReadyHeight,
+        const Int32 readyWidth = lobbyReadyWidth(snap.host);
+        drawButton(LobbyReadyLeft, LobbyActionBottom, readyWidth, LobbyActionHeight,
                    confirmedLocalReady(snap) ? "Ready" : "Not ready", focus == readyIndex,
                    localReadyEligible(readyReason));
         if (!snap.host && retainedResult) {
@@ -3123,7 +3118,7 @@ namespace Duel6 {
             const std::string_view readinessSuffix = LobbyReadinessReasonSuffix;
             if (reason.size() >= readinessSuffix.size()
                 && reason.compare(reason.size() - readinessSuffix.size(), readinessSuffix.size(), readinessSuffix) == 0)
-                drawText(LobbyReadyLeft + readyWidth + 8, readyBottom + 4, reason);
+                drawText(LobbyReadyLeft + readyWidth + 8, LobbyActionBottom + 4, reason);
             else if (!reason.empty())
                 drawClippedText(42, 116, reason, 96);
             else {

@@ -3188,12 +3188,12 @@ D6R_TEST_CASE("UX-NET geometry keeps endpoint gaps Host password controls Join h
         const auto order = textPosition("Order");
         D6R_REQUIRE_EQ(520.0f,order.x);
         D6R_REQUIRE(order.x+f.font.getTextWidth("Order",16) <= 564-4); // Inner heading right padding.
-        D6R_REQUIRE(fill(40,164,220,24,Color(192)));
-        D6R_REQUIRE_EQ(8,196-(164+24)); // Panel, not only inset body, clears Ready.
+        D6R_REQUIRE(fill(40,54,220,24,Color(192)));
         click(150,190); D6R_REQUIRE_EQ(0,menu.focus); D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
-        click(150,166); D6R_REQUIRE_EQ(2,menu.focus);
+        click(150,166); D6R_REQUIRE_EQ(0,menu.focus); D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
+        click(150,66); D6R_REQUIRE_EQ(2,menu.focus);
         D6R_REQUIRE_EQ(std::size_t(1),menu.runtime.pendingGuestCommands.size());
-        click(150,166,false); D6R_REQUIRE_EQ(std::size_t(1),menu.runtime.pendingGuestCommands.size());
+        click(150,66,false); D6R_REQUIRE_EQ(std::size_t(1),menu.runtime.pendingGuestCommands.size());
         const auto ready = Network::Lifecycle::deserializeParticipantAction(menu.runtime.pendingGuestCommands.front());
         D6R_REQUIRE(ready && ready->kind == Network::Lifecycle::ParticipantActionKind::Ready);
         f.lobby(false,true); f.draw(); D6R_REQUIRE(fill(40,54,220,24,Color(192))); // Accepted retained layout unchanged.
@@ -3232,11 +3232,11 @@ D6R_TEST_CASE("UX-NET-04 participant width top and settings bottom align without
                     D6R_REQUIRE(fill(40, rosterBottom, width, rosterTop - rosterBottom, Color(192)));
                     D6R_REQUIRE(fill(578, rosterBottom, 238, 482 - rosterBottom, Color(192)));
                     D6R_REQUIRE(fill(42, rosterBottom + 2, 522, host ? 170 : 146, Color::WHITE));
-                    D6R_REQUIRE(fill(40, host ? 84 : 164, 220, 24, Color(192)));
+                    D6R_REQUIRE(!fill(40, host ? 84 : 164, 220, 24, Color(192)));
                 } else {
                     D6R_REQUIRE(fill(406, 350, 410, 132, Color(192))); // Compact result layout unchanged.
-                    D6R_REQUIRE(fill(40, 54, host ? 88 : 220, 24, Color(192)));
                 }
+                D6R_REQUIRE(fill(40, 54, host ? 88 : 220, 24, Color(192)));
                 D6R_REQUIRE_EQ(before, lobbyConfigurationFingerprint(f.menu.runtime.snapshot()));
                 D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty());
                 D6R_REQUIRE(f.menu.runtime.pendingGuestCommands.empty());
@@ -3293,7 +3293,7 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
         requireText("3", retained ? 384 : 552, retained ? 394 : 354);
         requireText("Waiting for Guest 2 to reconnect.", 42, 116);
         if (!retained) requireText("Lobby updated.", 42, 144);
-        requireText("Ready", retained ? 64 : 130, retained ? 58 : 88);
+        requireText("Ready", 64, 58);
         D6R_REQUIRE(f.text("Host • Network session • 127.0.0.1:26660"));
         D6R_REQUIRE(f.text("Directory: Unavailable • Retry publication (F5)"));
         D6R_REQUIRE(!f.text("Session is still running. Share the endpoint for direct connection."));
@@ -3307,30 +3307,16 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
             const std::string reason = hostReady ? "Waiting for Guest 2 to be ready."
                                                  : "Waiting for Host to be ready.";
             const auto &quad = reviewTextQuad(f, reason);
-            requireText(reason, retained ? 136 : 268, retained ? 58 : 88);
-            D6R_REQUIRE(quad.vertices[2].x <= (retained ? 400 : 566));
+            requireText(reason, 136, 58);
+            D6R_REQUIRE(quad.vertices[2].x <= 400); // Start's focus outline begins at x=406.
             const auto copies = std::count_if(f.recorder.quads.begin(), f.recorder.quads.end(),
                     [&](const auto &draw) { return draw.material.getTexture() == quad.material.getTexture(); });
             D6R_REQUIRE_EQ(1, copies);
-            if (!hostReady) requireText("Not ready", retained ? 48 : 114, retained ? 58 : 88);
+            if (!hostReady) requireText("Not ready", 48, 58);
         }
-        menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
-        const int readyClickY = retained ? 66 : 96;
-        const int reasonClickX = retained ? 150 : 280;
-        f.click(reasonClickX, readyClickY); f.click(reasonClickX, readyClickY, false);
-        if (!retained) {
-            f.click(150, 176); f.click(150, 176, false); // The former Ready surface does not toggle readiness.
-        }
-        D6R_REQUIRE_EQ(0, menu.focus);
-        D6R_REQUIRE(menu.runtime.pendingHostCommands.empty());
-        f.click(100, readyClickY); f.click(100, readyClickY, false);
-        D6R_REQUIRE_EQ(2, menu.focus);
-        D6R_REQUIRE_EQ(std::size_t(1), menu.runtime.pendingHostCommands.size());
-        menu.runtime.pendingHostCommands.clear();
-        menu.runtime.supervisor.reset();
         f.lobby(false, retained);
         f.draw();
-        requireText("Not ready", 114, retained ? 58 : 168);
+        requireText("Not ready", 114, 58);
         D6R_REQUIRE(!f.text("Waiting for Guest 2 to be ready."));
         D6R_REQUIRE(f.text("Host settings and authoritative roster order are read-only."));
 
@@ -3347,12 +3333,47 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
         }
         f.draw();
         const std::string longest = "Waiting for Guest 15 to be ready.";
-        requireText(longest, retained ? 136 : 268, retained ? 58 : 88);
+        requireText(longest, 136, 58);
         const auto &reason = reviewTextQuad(f, longest);
-        D6R_REQUIRE(reason.vertices[2].x <= (retained ? 400 : 566));
+        D6R_REQUIRE(reason.vertices[2].x <= 400);
         const auto copies = std::count_if(f.recorder.quads.begin(), f.recorder.quads.end(),
                 [&](const auto &draw) { return draw.material.getTexture() == reason.material.getTexture(); });
         D6R_REQUIRE_EQ(1, copies);
+    }
+}
+
+D6R_TEST_CASE("UX-NET-04 readiness uses the same footer hit region per role in both layouts") {
+    ReviewMenuFixture f;
+    auto &menu = f.menu;
+    const auto click = [&](int x, int y) { f.click(x, y); f.click(x, y, false); };
+    for (bool dedicated: {false, true}) for (bool retained: {false, true}) for (bool host: {false, true}) {
+        f.lobby(host, retained);
+        menu.runtime.current.publicSession = dedicated;
+        if (host && !dedicated) menu.runtime.supervisor = std::make_unique<Client::HostServiceSupervisor>();
+        auto &commands = host && !dedicated ? menu.runtime.pendingHostCommands : menu.runtime.pendingGuestCommands;
+        const auto inert = [&](int x, int y) {
+            click(x, y);
+            D6R_REQUIRE_EQ(0, menu.focus);
+            D6R_REQUIRE(commands.empty());
+        };
+        if (!retained) inert(100, host ? 96 : 176); // Former button position.
+        inert(host ? 128 : 260, 66); // Right edge is exclusive.
+        if (host) inert(150, 66); // The named reason and the old width are not part of the target.
+
+        click(host ? 127 : 259, 66);
+        D6R_REQUIRE_EQ(2, menu.focus);
+        D6R_REQUIRE_EQ(std::size_t(1), commands.size());
+        if (host && !dedicated) {
+            D6R_REQUIRE(commands.front() == Network::HostComposition::serializeAction(Network::HostComposition::Kind::NotReady));
+        } else {
+            const auto action = Network::Lifecycle::deserializeParticipantAction(commands.front());
+            D6R_REQUIRE(action && action->kind == (host ? Network::Lifecycle::ParticipantActionKind::NotReady
+                                                         : Network::Lifecycle::ParticipantActionKind::Ready));
+        }
+        f.draw();
+        D6R_REQUIRE(f.frame(38, 52, host ? 92 : 224, 28, 2));
+        commands.clear();
+        menu.runtime.supervisor.reset();
     }
 }
 
@@ -5600,8 +5621,8 @@ D6R_TEST_CASE("UX-NET review disabled focused setup start and missing-controller
     menu.localPlayers[0].controlDescription = "Removed controller binding";
     menu.joyDeviceRemovedEvent(JoyDeviceRemovedEvent(-1));
     D6R_REQUIRE(menu.localPlayers[0].controls == nullptr); D6R_REQUIRE_EQ(2, menu.focus);
-    f.draw(); D6R_REQUIRE(f.frame(40, 164, 220, 24, 1)); D6R_REQUIRE(f.frame(38, 162, 224, 28, 2));
-    f.key(SDLK_RETURN); f.key(SDLK_SPACE); f.click(150, 180); controller.pulse(SDL_CONTROLLER_BUTTON_A);
+    f.draw(); D6R_REQUIRE(f.frame(40, 54, 220, 24, 1)); D6R_REQUIRE(f.frame(38, 52, 224, 28, 2));
+    f.key(SDLK_RETURN); f.key(SDLK_SPACE); f.click(150, 66); controller.pulse(SDL_CONTROLLER_BUTTON_A);
     D6R_REQUIRE_EQ(2, menu.focus); D6R_REQUIRE(menu.runtime.pendingGuestCommands.empty());
     D6R_REQUIRE(!menu.runtime.current.canonical->participants[1].ready);
 }
