@@ -3293,7 +3293,7 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
         requireText("3", retained ? 384 : 552, retained ? 394 : 354);
         requireText("Waiting for Guest 2 to reconnect.", 42, 116);
         if (!retained) requireText("Lobby updated.", 42, 144);
-        requireText("Ready", 64, 58);
+        requireText("Not Ready", 48, 58);
         D6R_REQUIRE(f.text("Host • Network session • 127.0.0.1:26660"));
         D6R_REQUIRE(f.text("Directory: Unavailable • Retry publication (F5)"));
         D6R_REQUIRE(!f.text("Session is still running. Share the endpoint for direct connection."));
@@ -3312,11 +3312,11 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
             const auto copies = std::count_if(f.recorder.quads.begin(), f.recorder.quads.end(),
                     [&](const auto &draw) { return draw.material.getTexture() == quad.material.getTexture(); });
             D6R_REQUIRE_EQ(1, copies);
-            if (!hostReady) requireText("Not ready", 48, 58);
+            requireText(hostReady ? "Not Ready" : "Ready", hostReady ? 48 : 64, 58);
         }
         f.lobby(false, retained);
         f.draw();
-        requireText("Not ready", 114, 58);
+        requireText("Ready", 130, 58);
         D6R_REQUIRE(!f.text("Waiting for Guest 2 to be ready."));
         D6R_REQUIRE(f.text("Host settings and authoritative roster order are read-only."));
 

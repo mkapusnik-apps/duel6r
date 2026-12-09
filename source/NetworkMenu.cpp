@@ -3124,7 +3124,7 @@ namespace Duel6 {
         std::string readyReason;
         const Int32 readyWidth = lobbyReadyWidth(snap.host);
         drawButton(LobbyReadyLeft, LobbyActionBottom, readyWidth, LobbyActionHeight,
-                   confirmedLocalReady(snap) ? "Ready" : "Not ready", focus == readyIndex,
+                   confirmedLocalReady(snap) ? "Not Ready" : "Ready", focus == readyIndex,
                    localReadyEligible(readyReason));
         if (!snap.host && retainedResult) {
             const auto &status = state.messages.status;
