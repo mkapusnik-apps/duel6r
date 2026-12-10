@@ -40,6 +40,14 @@ namespace Duel6 {
     private:
         enum class SetupScreen { Entry, Host, Join, Browser };
         enum class Confirmation { None, Leave, End };
+        struct LobbySettingsView {
+            Network::Replication::Identity session;
+            // Activation also checks the context of other lobby controls.
+            bool team, retained;
+            bool operator==(const LobbySettingsView &other) const {
+                return session == other.session && team == other.team && retained == other.retained;
+            }
+        };
         struct FinalActionView {
             Client::NetworkJourney journey;
             Network::Replication::Identity session, match;
@@ -147,11 +155,13 @@ namespace Duel6 {
         Confirmation pointerConfirmation = Confirmation::None;
         Client::NetworkJourney pointerJourney = Client::NetworkJourney::Inactive;
         mutable Client::NetworkJourney renderingJourney = Client::NetworkJourney::Inactive;
+        mutable std::optional<LobbySettingsView> renderedLobbySettings;
         mutable std::optional<FinalActionView> renderedFinalActions;
 
         void beforeStart(Context *) override;
         void beforeClose(Context *) override;
         void inputEventsCollected() override;
+        std::optional<LobbySettingsView> lobbySettingsView(const Client::NetworkRuntimeSnapshot &snapshot) const;
         std::optional<FinalActionView> finalActionView(const Client::NetworkRuntimeSnapshot &snapshot) const;
         bool actionsWereRendered(const Client::NetworkRuntimeSnapshot &snapshot) const;
         void activate(SDL_Keycode keyboardSource = SDLK_UNKNOWN,

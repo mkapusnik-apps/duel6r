@@ -1,5 +1,6 @@
 #include "NetworkMenu.h"
 #include "ArenaRoundCounter.h"
+#include "GameSettingsPresentation.h"
 #include "NetworkRoundSummary.h"
 #include "RoundSummaryCounter.h"
 
@@ -73,8 +74,11 @@ namespace Duel6 {
         constexpr Int32 LobbyStartLeft = 408, LobbyActionBottom = 54, LobbyActionHeight = 24;
         constexpr char LobbyReadinessReasonSuffix[] = " to be ready.";
         constexpr Int32 LobbyResultLeft = 32, LobbyResultBottom = 135;
-        constexpr Int32 LobbyResultWidth = 786, LobbyResultHeight = 215;
-        constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, 744, 152};
+        constexpr Int32 LobbyResultWidth = 534, LobbyResultHeight = 215;
+        constexpr Int32 LobbyResultWheelRight = 818;
+        constexpr FinalSummaryPresentation::Rect LobbyTableViewport{50, 401, LobbyResultWidth - 42, 152};
+        constexpr Int32 LobbySettingsLeft = 578, LobbySettingsRight = 816;
+        constexpr Int32 LobbySettingsTop = 482, LobbyRetainedSettingsBottom = 196;
 
         constexpr Int32 lobbyReadyWidth(bool host) {
             return host ? 88 : 220;
@@ -573,24 +577,26 @@ namespace Duel6 {
             Int32 height = 0;
         };
 
-        constexpr Int32 LobbySettingLeft = 584;
-        constexpr Int32 LobbySettingTop = 430;
-        constexpr Int32 LobbySettingWidth = 226;
-        constexpr Int32 LobbySettingHeight = 19;
-        constexpr Int32 LobbySettingStride = 24;
-        constexpr int LobbySettingCount = 9;
+        using SettingRow = GameSettingsPresentation::Row;
+        // Focus IDs stay in activation order, independently of screen position.
+        constexpr std::array LobbySettingFocusOrder{
+                SettingRow::Mode, SettingRow::Teams, SettingRow::FriendlyFire, SettingRow::LevelPlan,
+                SettingRow::Level, SettingRow::Rounds, SettingRow::Assistance, SettingRow::QuickLiquid,
+                SettingRow::BurnableTrees};
 
-        LobbySettingRectangle lobbySettingRectangle(int index, bool retained = false) {
-            if (retained) return {408 + (index % 2) * 204, 440 - (index / 2) * 22, 198, 18};
-            return {LobbySettingLeft, LobbySettingTop - index * LobbySettingStride,
-                    LobbySettingWidth, LobbySettingHeight};
+        std::optional<LobbySettingRectangle> lobbySettingRectangle(SettingRow row, bool team) {
+            using namespace GameSettingsPresentation;
+            if (!visible(row, team)) return std::nullopt;
+            return LobbySettingRectangle{LobbySettingsLeft + 6, stackY(row, team, 427), 226, 19};
         }
 
-        std::vector<int> visibleLobbySettings(bool team) {
-            std::vector<int> indices;
-            for (int index = 0; index < LobbySettingCount; ++index)
-                if (team || (index != 1 && index != 2)) indices.push_back(index);
-            return indices;
+        std::optional<int> lobbySettingHit(Int32 x, Int32 y, bool team) {
+            for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
+                const auto rect = lobbySettingRectangle(LobbySettingFocusOrder[index], team);
+                if (rect && pointerInside(x, y, rect->left, rect->bottom, rect->width, rect->height))
+                    return static_cast<int>(index);
+            }
+            return std::nullopt;
         }
 
         LobbyControlRectangles lobbyControlRectangles(std::size_t offset, bool retained) {
@@ -743,6 +749,7 @@ namespace Duel6 {
         consumedKeyboardActions = 0; previousRoundSummary = false;
         sampleNavigationOnOpen = true;
         failureBackPress = {}; failureSessionBackPress = {}; failureConfirmPress = {};
+        renderedLobbySettings.reset();
         renderedFinalActions.reset();
         renderingJourney = Client::NetworkJourney::Inactive;
         controllerConfirmPress = {}; keyboardConfirmPress = {};
@@ -1310,6 +1317,16 @@ namespace Duel6 {
         } else if (snap.journey == Client::NetworkJourney::Lobby && snap.canonical) {
             const bool retained = snap.canonical->result.available;
             const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
+            const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
+            const auto view = lobbySettingsView(snap);
+            const auto currentRow = view ? lobbySettingHit(x, y, view->team) : std::nullopt;
+            const auto paintedRow = renderedLobbySettings && renderedLobbySettings->session == snap.canonical->sessionId
+                    ? lobbySettingHit(x, y, renderedLobbySettings->team) : std::nullopt;
+            // An update can move a different setting under the same point before the next paint.
+            if (paintedRow != currentRow) return;
+            if (currentRow) {
+                focus = readyIndex + 1 + *currentRow; activate(SDLK_UNKNOWN, &snap); return;
+            }
             if (retained && pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) {
                 const auto plan = retainedResultPlan(*snap.canonical);
                 if (!plan.layout.navigation.height) return;
@@ -1359,21 +1376,11 @@ namespace Duel6 {
                     }
                 }
             }
-            const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
             if (pointerInside(x, y, LobbyReadyLeft, LobbyActionBottom, lobbyReadyWidth(snap.host), LobbyActionHeight)) {
                 std::string reason; if (localReadyEligible(reason)) { focus = readyIndex; activate(); }
                 return;
             }
             if (snap.host) {
-                const auto settings = visibleLobbySettings(snap.canonical->settings.mode == "Team deathmatch");
-                for (std::size_t row = 0; row < settings.size(); ++row) {
-                    const int index = settings[row];
-                    const auto rectangle = lobbySettingRectangle(static_cast<int>(row), retained);
-                    if (pointerInside(x, y, rectangle.left, rectangle.bottom,
-                                      rectangle.width, rectangle.height)) {
-                        focus = readyIndex + 1 + index; activate(); return;
-                    }
-                }
                 std::vector<Network::Replication::PlayerState> roster = snap.canonical->players;
                 std::sort(roster.begin(), roster.end(), [](const auto &left, const auto &right) {
                     return left.rosterPosition < right.rosterPosition;
@@ -1488,8 +1495,14 @@ namespace Duel6 {
                 if (scale <= 0) return;
                 const int x = int((event.getX() - (width - Int32(CanvasWidth * scale)) / 2) / scale);
                 const int y = int((event.getY() - (height - Int32(CanvasHeight * scale)) / 2) / scale);
-                // A read-only result panel must not move current membership or focus.
-                if (pointerInside(x, y, LobbyResultLeft, LobbyResultBottom, LobbyResultWidth, LobbyResultHeight)) return;
+                // Keep the full retained sidebar and its gutter out of membership scrolling.
+                constexpr Int32 gutterLeft = LobbyResultLeft + LobbyResultWidth;
+                if (pointerInside(x, y, gutterLeft, LobbyRetainedSettingsBottom,
+                                  LobbySettingsRight - gutterLeft, LobbySettingsTop - LobbyRetainedSettingsBottom))
+                    return;
+                // Preserve the passive wheel band of the original full-width result.
+                if (pointerInside(x, y, LobbyResultLeft, LobbyResultBottom,
+                                  LobbyResultWheelRight - LobbyResultLeft, LobbyResultHeight)) return;
             }
             const auto maximum = snap.canonical && snap.canonical->result.available
                     ? std::max(snap.canonical->players.size(), snap.canonical->participants.size()) - 1
@@ -1619,6 +1632,14 @@ namespace Duel6 {
         focus = 0;
     }
 
+    std::optional<NetworkMenu::LobbySettingsView> NetworkMenu::lobbySettingsView(
+            const Client::NetworkRuntimeSnapshot &snap) const {
+        if (snap.journey != Client::NetworkJourney::Lobby || !snap.host || !snap.canonical
+            || confirmation != Confirmation::None) return std::nullopt;
+        const auto &state = *snap.canonical;
+        return LobbySettingsView{state.sessionId, state.settings.mode == "Team deathmatch", state.result.available};
+    }
+
     std::optional<NetworkMenu::FinalActionView> NetworkMenu::finalActionView(
             const Client::NetworkRuntimeSnapshot &snap) const {
         using Journey = Client::NetworkJourney;
@@ -1653,6 +1674,8 @@ namespace Duel6 {
         if (!actionsWereRendered(snap)) return;
         if (inputSnapshot) {
             using Journey = Client::NetworkJourney;
+            if (inputSnapshot->journey == Journey::Lobby
+                && !(lobbySettingsView(*inputSnapshot) == lobbySettingsView(snap))) return;
             const auto isMatchView = [](Journey journey) { return journey == Journey::Match || journey == Journey::Summary; };
             if (isMatchView(inputSnapshot->journey) || isMatchView(snap.journey)) {
                 // Focus slots are contextual. Match End and completed Return
@@ -3063,14 +3086,13 @@ namespace Duel6 {
         drawField(42, participants.bottom + 2, participants.width - 4, participants.top - 42 - participants.bottom);
         drawPlayers(state, snap.host, snap.publicSession);
         const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
-        const Int32 settingsBottom = state.result.available ? 350 : rosterLayout.bottom;
-        const Int32 settingsLeft = state.result.available ? 406 : LobbySettingLeft - 6;
-        const Int32 settingsWidth = 816 - settingsLeft;
-        drawPanel(settingsLeft, settingsBottom, settingsWidth, 482 - settingsBottom, "HOST MATCH SETTINGS");
-        const std::vector<std::string> settingLabels{
-                "Mode", "Teams", "Friendly fire", "", "Level", "Rounds 1–99",
+        const Int32 settingsBottom = state.result.available ? LobbyRetainedSettingsBottom : rosterLayout.bottom;
+        drawPanel(LobbySettingsLeft, settingsBottom, LobbySettingsRight - LobbySettingsLeft,
+                  LobbySettingsTop - settingsBottom, "HOST MATCH SETTINGS");
+        const std::array<std::string, LobbySettingFocusOrder.size()> settingLabels{
+                "Mode:", "Teams:", "Friendly fire", "", "Level:", "Rounds 1–99:",
                 "Assistance", "Quick Liquid", "Burnable Trees"};
-        const std::vector<std::string> settingValues{
+        const std::array<std::string, LobbySettingFocusOrder.size()> settingValues{
                 state.settings.mode, std::to_string(state.settings.teamCount), onOff(state.settings.friendlyFire),
                 state.settings.levelPlan, levelDisplayName(state.settings.fixedLevel),
                 std::to_string(state.settings.roundLimit), onOff(state.settings.assistance),
@@ -3159,34 +3181,50 @@ namespace Duel6 {
             }
         }
         const int readyIndex = static_cast<int>(localPlayers.size()) * 2;
-        const auto settings = visibleLobbySettings(state.settings.mode == "Team deathmatch");
-        for (std::size_t row = 0; row < settings.size(); ++row) {
-            const int index = settings[row];
-            const auto rectangle = lobbySettingRectangle(static_cast<int>(row), retainedResult);
-            const bool selected = snap.host && focus == readyIndex + 1 + index;
-            const bool toggle = index == 2 || index >= 6;
+        const bool team = state.settings.mode == "Team deathmatch";
+        const Int32 fontHeight = font.getCharHeight();
+        const Int32 charWidth = fontHeight / 2;
+        for (std::size_t index = 0; index < LobbySettingFocusOrder.size(); ++index) {
+            using namespace GameSettingsPresentation;
+            const auto row = LobbySettingFocusOrder[index];
+            const auto rect = lobbySettingRectangle(row, team);
+            if (!rect) continue;
+            const auto &rectangle = *rect;
+            const bool selected = snap.host && focus == readyIndex + 1 + static_cast<int>(index);
             const auto &label = settingLabels[index];
             const auto &value = settingValues[index];
-            const Int32 textY = rectangle.bottom + (rectangle.height - 16) / 2;
-            if (toggle) {
+            const Int32 textY = rectangle.bottom + (rectangle.height - fontHeight) / 2;
+            const Int32 labelX = rectangle.left + 4;
+            const Int32 right = rectangle.left + rectangle.width - 4;
+            if (isToggle(row)) {
                 if (snap.host) {
-                    renderer.quadXY(Vector(rectangle.left + 2, rectangle.bottom + 1), Vector(16, 16), Color(192));
-                    drawBevel(rectangle.left + 2, rectangle.bottom + 1, 16, 16, value == "On");
+                    const Int32 boxY = rectangle.bottom + (rectangle.height - CheckboxSize) / 2;
+                    renderer.quadXY(Vector(labelX, boxY), Vector(CheckboxSize, CheckboxSize), Color(192));
+                    drawBevel(labelX, boxY, CheckboxSize, CheckboxSize, value == "On");
                 }
-                const Int32 textX = rectangle.left + (snap.host ? 22 : 4);
-                drawClippedText(textX, textY, label + ": " + value,
-                                static_cast<std::size_t>((rectangle.left + rectangle.width - 2 - textX) / 8));
+                const Int32 textX = labelX + (snap.host ? CheckboxLabelOffset : 0);
+                drawClippedText(textX, textY, label + ": " + value, static_cast<std::size_t>((right - textX) / charWidth));
             } else {
-                // These are still single forward-cycle rows, not Spinner or Textbox controls.
-                const std::string prefix = (snap.host ? "↻ " : "") + (label.empty() ? "" : label + ": ");
-                const Int32 valueX = rectangle.left + 2 + static_cast<Int32>(utf8Length(prefix)) * 8;
-                drawText(rectangle.left + 2, textY, prefix);
-                if (snap.host) drawField(valueX, rectangle.bottom, rectangle.left + rectangle.width - valueX,
-                                         rectangle.height);
-                drawClippedText(valueX + 2, textY, value,
-                                static_cast<std::size_t>((rectangle.left + rectangle.width - valueX - 4) / 8));
+                const bool compact = row == SettingRow::Teams || row == SettingRow::Rounds;
+                const Int32 insetLeft = compact ? right - 68
+                        : label.empty() ? labelX : labelX + font.getTextWidth(label, fontHeight) + 4;
+                const Int32 markerX = right - 12;
+                const Int32 valueRight = (snap.host ? markerX : right) - 4;
+                drawText(labelX, textY, label);
+                if (snap.host) {
+                    drawField(insetLeft, rectangle.bottom, right - insetLeft, rectangle.height);
+                    drawText(markerX, textY, "↻");
+                }
+                if (compact) drawText(valueRight - font.getTextWidth(value, fontHeight), textY, value);
+                else drawClippedText(insetLeft + 4, textY, value,
+                                     static_cast<std::size_t>((valueRight - insetLeft - 4) / charWidth));
             }
-            drawFocusKeyline(rectangle.left, rectangle.bottom, rectangle.width, rectangle.height, selected);
+            // Keep the focus outset and its stroke inside the settings panel.
+            const Int32 focusLeft = std::max(rectangle.left, LobbySettingsLeft + 4);
+            const Int32 focusBottom = std::max(rectangle.bottom, settingsBottom + 4);
+            drawFocusKeyline(focusLeft, focusBottom,
+                             rectangle.left + rectangle.width - focusLeft,
+                             rectangle.bottom + rectangle.height - focusBottom, selected);
         }
         std::string readyReason;
         const Int32 readyWidth = lobbyReadyWidth(snap.host);
@@ -3291,8 +3329,10 @@ namespace Duel6 {
         drawText(50, 308, "State: " + state.result.state);
         const auto plan = retainedResultPlan(state);
         const auto &body = plan.layout.body;
-        drawField(42, CanvasHeight - body.y - body.height - 2, 766, body.height + 4);
-        renderer.quadXY(Vector(46, CanvasHeight - plan.layout.rows.y), Vector(758, 1), Color(170));
+        drawField(LobbyResultLeft + 10, CanvasHeight - body.y - body.height - 2,
+                  LobbyResultWidth - 20, body.height + 4);
+        renderer.quadXY(Vector(LobbyResultLeft + 14, CanvasHeight - plan.layout.rows.y),
+                        Vector(LobbyResultWidth - 28, 1), Color(170));
         if (plan.bounds.horizontal) {
             const auto &back = plan.layout.horizontalBack;
             const auto &forward = plan.layout.horizontalForward;
@@ -3405,6 +3445,7 @@ namespace Duel6 {
             snap.status = departure == Confirmation::End ? "Ending session…" : "Leaving session…";
         }
         renderingJourney = snap.journey;
+        renderedLobbySettings = lobbySettingsView(snap);
         renderedFinalActions = finalActionView(snap);
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             drawRetainedContext(snap, width, height);

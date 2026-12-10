@@ -26,6 +26,7 @@
 */
 
 #include "CheckBox.h"
+#include "../GameSettingsPresentation.h"
 
 namespace Duel6 {
     namespace Gui {
@@ -58,8 +59,9 @@ namespace Duel6 {
         void CheckBox::draw(Renderer &renderer, const Font &font) const {
             Int32 px, py;
 
-            drawFrame(renderer, x, y, 16, 16, checked);
-            px = x + 32;
+            using namespace GameSettingsPresentation;
+            drawFrame(renderer, x, y, CheckboxSize, CheckboxSize, checked);
+            px = x + CheckboxLabelOffset;
             py = y - (height >> 1) - 7;
             font.print(px, py, Color(0), label);
         }

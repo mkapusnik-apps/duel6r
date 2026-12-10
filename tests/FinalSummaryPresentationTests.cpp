@@ -399,14 +399,15 @@ D6R_TEST_CASE("Network score navigation exposes furniture only for the overflowi
     D6R_REQUIRE_EQ(16, host.layout.footer.y - host.layout.panel.y - host.layout.panel.height);
 
     wide.cumulative.rows.front().cells.front() += " • Departed";
-    const Rect lobbyViewport{50, 401, 744, 152};
+    const Rect lobbyViewport{50, 401, 492, 152};
     const auto lobbyWide = composeLobbyTable(wide.cumulative, lobbyViewport, {});
     D6R_REQUIRE_EQ(0, lobbyWide.bounds.vertical);
     D6R_REQUIRE(lobbyWide.bounds.horizontal > 0);
     D6R_REQUIRE(lobbyWide.layout.horizontalBack.width > 0 && lobbyWide.layout.horizontalForward.width > 0);
-    D6R_REQUIRE(std::any_of(lobbyWide.commands.begin(), lobbyWide.commands.end(), [](const auto &c) {
-        return c.text.find("Position ") == 0 && c.text.find("PgUp/PgDn") == std::string::npos;
-    }));
+    D6R_REQUIRE(hasText(lobbyWide, "Position 1-61/121 • ←/→"));
+    const auto clamped = composeLobbyTable(wide.cumulative, lobbyViewport, {0, INT_MAX});
+    D6R_REQUIRE_EQ(476, clamped.scroll.horizontal); // 59 whole glyphs plus half a glyph.
+    D6R_REQUIRE(hasText(clamped, "Position 61-121/121 • ←/→"));
     const auto lobbyTall = composeLobbyTable(tall.cumulative, lobbyViewport, {});
     D6R_REQUIRE(lobbyTall.bounds.vertical > 0);
     D6R_REQUIRE_EQ(0, lobbyTall.bounds.horizontal);
