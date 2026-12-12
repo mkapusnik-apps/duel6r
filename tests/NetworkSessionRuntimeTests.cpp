@@ -3594,6 +3594,116 @@ D6R_TEST_CASE("UX-NET-04 ordinary panels align and retained settings sit beside 
     }
 }
 
+D6R_TEST_CASE("UX-NET-04 confirmed role titles and details stay in the live or frozen lobby header") {
+    using Journey = Client::NetworkJourney;
+    ReviewMenuFixture f;
+    auto &snap = f.menu.runtime.current;
+    const auto textAt = [&](const std::string &text, int x, int y) {
+        return std::any_of(f.recorder.quads.begin(), f.recorder.quads.end(), [&](const auto &quad) {
+            return quad.vertices[0].x == x && quad.vertices[0].y == y
+                && std::any_of(f.font.fontCache.entryList.begin(), f.font.fontCache.entryList.end(), [&](const auto &entry) {
+                    return entry.texture == quad.material.getTexture() && entry.text == text;
+                });
+        });
+    };
+    const std::string endpoint = "127.0.0.1:26660";
+    constexpr auto guidance = "The host controls this session. It ends when the host leaves.";
+    constexpr auto listed = "Directory: Listed";
+    constexpr auto registering = "Directory: Registering…";
+    constexpr auto unavailable = "Directory: Unavailable • Retry publication (F5)";
+    for (const auto &size : {std::pair{850, 700}, std::pair{1280, 720}}) {
+        f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
+        for (bool dedicated : {false, true}) for (bool host : {false, true}) for (bool retained : {false, true}) {
+            f.lobby(host, retained);
+            f.menu.setupScroll = 0;
+            snap.publicSession = dedicated;
+            snap.endpoint = {"127.0.0.1", 26660};
+            snap.directoryAvailable = true;
+            std::vector<std::string> expectedDetails;
+            if (dedicated) {
+                if (!host) expectedDetails.push_back("Guest");
+                expectedDetails.push_back("Endpoint: " + endpoint);
+            } else {
+                expectedDetails.push_back(std::string(host ? "" : "Guest • ") + "Network session • " + endpoint);
+            }
+            for (const auto journey : {Journey::Lobby, Journey::Reconnecting, Journey::HostEnded}) {
+                snap.journey = journey;
+                f.draw();
+                const std::string expectedTitle = std::string(host ? "Network Lobby (Host)" : "NETWORK LOBBY")
+                    + (journey == Journey::Lobby ? "" : " • LAST CONFIRMED");
+                unsigned titles = 0;
+                std::vector<std::string> details;
+                for (const auto &quad : f.recorder.quads) for (const auto &entry : f.font.fontCache.entryList) {
+                    if (entry.texture != quad.material.getTexture()) continue;
+                    const auto &text = entry.text;
+                    const auto &position = quad.vertices[0];
+                    if (text.find("Network Lobby") == 0 || text.find("NETWORK LOBBY") == 0) {
+                        ++titles;
+                        D6R_REQUIRE_EQ(expectedTitle, text);
+                        D6R_REQUIRE(position.x == 30 && position.y == 550);
+                        D6R_REQUIRE(quad.vertices[2].x <= 824 && quad.vertices[2].y <= 566);
+                        D6R_REQUIRE_EQ(Color::WHITE, quad.material.getColor());
+                    }
+                    if (position.x >= 24 && position.x < 826 && position.y >= 508 && position.y < 548) {
+                        D6R_REQUIRE(text != "Host" && text.find("Host • ") != 0);
+                        D6R_REQUIRE(text.find("Dedicated session") == std::string::npos);
+                    }
+                    if (position.x == 42 && position.y >= 508 && position.y <= 528) {
+                        details.push_back(text);
+                        D6R_REQUIRE(quad.vertices[2].x <= 816);
+                    }
+                }
+                D6R_REQUIRE_EQ(1u, titles);
+                D6R_REQUIRE_EQ(expectedDetails, details);
+                if (dedicated) {
+                    D6R_REQUIRE(textAt("Endpoint: " + endpoint, 42, 508));
+                    D6R_REQUIRE_EQ(!host, textAt("Guest", 42, 528));
+                } else {
+                    D6R_REQUIRE(textAt(expectedDetails.front(), 42, host ? 528 : 516));
+                }
+                D6R_REQUIRE_EQ(dedicated && !host, textAt(guidance, 42, 488));
+                D6R_REQUIRE_EQ(host && !dedicated, textAt(listed, 42, 504));
+                D6R_REQUIRE(!f.text(registering) && !f.text(unavailable));
+                if (journey == Journey::Reconnecting)
+                    D6R_REQUIRE(f.text(dedicated && host ? "HOST • RECONNECTING" : "RECONNECTING"));
+                if (journey == Journey::HostEnded)
+                    D6R_REQUIRE(f.text("HOST ENDED SESSION") && f.text("Return to main menu"));
+
+                const int firstRoleY = retained && !host && !dedicated ? 440 : !retained && host ? 422 : 416;
+                D6R_REQUIRE(textAt("Host", 42, firstRoleY));
+                D6R_REQUIRE(textAt("Connected", 142, firstRoleY) && textAt("Ready", 254, firstRoleY));
+                if (!retained || (!host && !dedicated))
+                    D6R_REQUIRE(textAt("Guest 2", 42, firstRoleY - 18));
+                if (!retained) {
+                    const int firstOwnerY = host ? 310 : 322;
+                    D6R_REQUIRE(textAt("Host", 78, firstOwnerY));
+                    D6R_REQUIRE(textAt("Guest 2", 78, firstOwnerY - 24));
+                }
+            }
+            if (host && !dedicated) {
+                snap.journey = Journey::Lobby;
+                snap.directoryAvailable = false;
+                snap.directoryRegistering = true;
+                f.draw();
+                D6R_REQUIRE(textAt(registering, 42, 504) && !f.text(listed) && !f.text(unavailable));
+                snap.directoryRegistering = false;
+                f.draw();
+                D6R_REQUIRE(f.text(unavailable) && !f.text(listed) && !f.text(registering));
+            }
+        }
+        for (bool host : {false, true}) {
+            f.lobby(host);
+            snap.publicSession = true;
+            snap.journey = Journey::Match;
+            snap.canonical->phase = Network::Replication::Phase::ActiveRound;
+            f.draw();
+            D6R_REQUIRE(textAt(host ? "Host • Dedicated session • Connected" : "Guest • Dedicated session • Connected",
+                               20, 20));
+            D6R_REQUIRE(!f.text("Network Lobby (Host)") && !f.text("NETWORK LOBBY"));
+        }
+    }
+}
+
 D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in their own regions") {
     ReviewMenuFixture f;
     auto &menu = f.menu;
@@ -3634,7 +3744,7 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
         requireText("Waiting for Guest 2 to reconnect.", 42, 116);
         if (!retained) requireText("Lobby updated.", 42, 144);
         requireText("Not Ready", 48, 58);
-        D6R_REQUIRE(f.text("Host • Network session • 127.0.0.1:26660"));
+        requireText("Network session • 127.0.0.1:26660", 42, 528);
         D6R_REQUIRE(f.text("Directory: Unavailable • Retry publication (F5)"));
         D6R_REQUIRE(!f.text("Session is still running. Share the endpoint for direct connection."));
         D6R_REQUIRE(!f.text("Optional scripts are disabled for network play."));
@@ -6077,10 +6187,8 @@ D6R_TEST_CASE("public reviewed headers failure recovery and full setup slots sta
             menu.runtime.current.publicSession = true;
             menu.runtime.current.endpoint = {longestEndpoint, 65535};
             f.draw();
-            const auto roles = textQuads(host ? "Host • Dedicated session" : "Guest • Dedicated session");
             const auto endpoints = textQuads("Endpoint:");
-            D6R_REQUIRE_EQ(1u, roles.size()); D6R_REQUIRE_EQ(1u, endpoints.size());
-            D6R_REQUIRE_EQ(528.0f, roles.front().vertices[0].y);
+            D6R_REQUIRE_EQ(1u, endpoints.size());
             D6R_REQUIRE_EQ(508.0f, endpoints.front().vertices[0].y);
             D6R_REQUIRE(endpoints.front().vertices[2].x <= 816);
             D6R_REQUIRE(!f.text("You control this session. Leaving ends it for everyone."));

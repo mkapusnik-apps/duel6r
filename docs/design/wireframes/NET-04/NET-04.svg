@@ -47,7 +47,7 @@
   <g font-family="sans-serif" font-size="13" fill="black">
     <text x="390" y="85">Existing banner</text>
     <text x="395" y="153">Runtime version</text>
-    <text x="65" y="188">Host • Dedicated session</text>
+    <text x="55" y="166">Network Lobby (Host)</text>
     <text x="65" y="211">Endpoint: actual operator hostname or IPv4 and port</text>
     <text x="73" y="250">PARTICIPANTS</text><text x="583" y="250" text-anchor="end">3</text>
     <text x="73" y="274">Role       Connection       Readiness       Owned</text>

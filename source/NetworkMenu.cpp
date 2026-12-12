@@ -80,6 +80,10 @@ namespace Duel6 {
         constexpr Int32 LobbySettingsLeft = 578, LobbySettingsRight = 816;
         constexpr Int32 LobbySettingsTop = 482, LobbyRetainedSettingsBottom = 196;
 
+        const char *lobbyTitle(bool host) {
+            return host ? "Network Lobby (Host)" : "NETWORK LOBBY";
+        }
+
         constexpr Int32 lobbyReadyWidth(bool host) {
             return host ? 88 : 220;
         }
@@ -3064,12 +3068,12 @@ namespace Duel6 {
             drawText(right - 6 - font.getTextWidth(text, font.getCharHeight()), y, text, Color::WHITE);
         };
         if (snap.publicSession) {
-            drawText(42, 528, std::string(snap.host ? "Host" : "Guest") + " • Dedicated session");
+            if (!snap.host) drawText(42, 528, "Guest");
             drawClippedText(42, 508, "Endpoint: " + snap.endpoint.host + ":" + std::to_string(snap.endpoint.port), 96);
             if (!snap.host)
                 drawWrappedText(42, 488, "The host controls this session. It ends when the host leaves.", 96, 2);
-        } else drawClippedText(42, snap.host ? 528 : 516, (snap.host ? "Host" : "Guest")
-                               + std::string(" • Network session • ") + snap.endpoint.host + ":"
+        } else drawClippedText(42, snap.host ? 528 : 516,
+                               std::string(snap.host ? "" : "Guest • ") + "Network session • " + snap.endpoint.host + ":"
                                 + std::to_string(snap.endpoint.port), 96);
         if (snap.host && !snap.publicSession) {
             if (snap.directoryAvailable || snap.directoryRegistering)
@@ -3377,7 +3381,7 @@ namespace Duel6 {
             drawPanel(24, 24, 802, 544, "MATCH SUMMARY • LAST CONFIRMED");
             drawSummary(snap);
         } else {
-            drawPanel(24, 24, 802, 544, "NETWORK LOBBY • LAST CONFIRMED");
+            drawPanel(24, 24, 802, 544, std::string(lobbyTitle(snap.host)) + " • LAST CONFIRMED");
             drawLobby(snap);
         }
         renderer.setViewMatrix(Matrix::IDENTITY);
@@ -3492,13 +3496,11 @@ namespace Duel6 {
         else if (snap.journey == Client::NetworkJourney::Inactive && setupScreen == SetupScreen::Join) title = "JOIN NETWORK SESSION";
         else if (snap.journey == Client::NetworkJourney::Starting
                  && !snap.host && setupScreen == SetupScreen::Join) title = "JOIN NETWORK SESSION";
-        else if (snap.journey == Client::NetworkJourney::Lobby) title = "NETWORK LOBBY";
+        else if (snap.journey == Client::NetworkJourney::Lobby) title = lobbyTitle(snap.host);
         else if (snap.journey == Client::NetworkJourney::Summary) title = "MATCH SUMMARY";
         else if (snap.journey == Client::NetworkJourney::Reconnecting) title = "RECONNECTING";
         else if (snap.journey == Client::NetworkJourney::Failure)
             title = (snap.publicSession ? publicSessionEnded(snap) : snap.host) ? "SESSION ENDED" : "CONNECTION FAILED";
-        else if (snap.journey == Client::NetworkJourney::HostEnded && snap.canonical
-                 && snap.canonical->phase == Network::Replication::Phase::Lobby) title = "NETWORK LOBBY";
         else if (snap.journey == Client::NetworkJourney::HostEnded && snap.canonical
                  && snap.canonical->phase == Network::Replication::Phase::FinalSummary) title = "MATCH SUMMARY";
         else if (snap.journey == Client::NetworkJourney::HostEnded) title = "HOST ENDED SESSION";
