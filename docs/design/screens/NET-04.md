@@ -8,7 +8,7 @@ Both lobbies use the aligned-panel geometry below. Host Match Settings follows t
 
 The [unified visual baseline](../../design.md#unified-network-presentation) applies to both wireframes.
 
-- **UX-NET-04-001** The fixed session header must keep endpoint, role, and applicable status above the body, without participant or player totals.
+- **UX-NET-04-001** In both lobby layouts and hosting variants, the confirmed Host sees `Network Lobby (Host)` in the panel title strip with no separate Host detail label. The Guest sees `NETWORK LOBBY` and keeps the `Guest` detail label. Keep the bounded endpoint and applicable status above the body, without participant or player totals. A frozen lobby behind reconnect or host-ended feedback appends ` • LAST CONFIRMED` to the same role-specific title.
 - **UX-NET-04-002** The ordinary body must retain approximately two-thirds membership/roster and one-third host settings. The retained body uses the sidebar allocation below. Keep at least 8 logical pixels of clearance between body columns.
 - **UX-NET-04-003** Participant and roster sections must use fixed headings above inset list bodies. Right-align the current admitted participant and player totals as bare, non-interactive numbers in the `PARTICIPANTS` and `PLAYERS AND CONTROLS` title strips, respectively. Use the session totals, including reconnecting reservations, not visible rows, local ownership counts, or historical result totals. NET-04-R uses a compact `PLAYERS AND CONTROLS` title strip above its roster and owned controls.
 - **UX-NET-04-004** Role, Connection, Readiness, and Owned must remain separate participant columns.
@@ -92,6 +92,7 @@ In the retained sidebar, use the ordinary settings row bounds and spacing: 226 �
 ## Player-hosted listing feedback
 
 - Player-hosted status must distinguish the session from its directory listing.
+- The Host detail is `Network session • <endpoint>`; the Guest detail is `Guest • Network session • <endpoint>`.
 - It must use confirmed `Directory: Registering…`, `Directory: Listed`, or `Directory: Unavailable` state.
 - Publication failure must keep the endpoint and lobby actions available without the static `Session is still running. Share the endpoint for direct connection.` line.
 - Eligible Retry publication must remain beside directory feedback and separate from Start match.
@@ -103,8 +104,8 @@ In the retained sidebar, use the ordinary settings row bounds and spacing: 226 �
 
 ## Dedicated role presentation
 
-- Dedicated headers must show `Dedicated session` and the service-confirmed `Host` or `Guest` role.
-- Endpoint must occupy a separate bounded line from the role and session type.
+- Do not show `Dedicated session` in the lobby header. The Guest keeps `Guest` in the existing detail row; the Host has no separate detail label.
+- Keep `Endpoint: <endpoint>` in its existing separate bounded line.
 - Do not show static Host consequence guidance in either lobby layout. The end confirmation communicates the consequence.
 - Guest guidance must say `The host controls this session. It ends when the host leaves.`
 - Guest guidance must wrap within at most two reserved header lines.
