@@ -26,26 +26,5 @@
         }
       }
     }
-  },
-  "agents": {
-    "architect": {
-      "permissions": [
-        {
-          "action": "github_projects_list",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "github_projects_get",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "github_projects_write",
-          "resource": "*",
-          "effect": "allow"
-        }
-      ]
-    }
   }
 }
