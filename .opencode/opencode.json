@@ -5,7 +5,7 @@
       "github": {
         "type": "local",
         "command": [
-          "/opt/opencode-runtime/bin/github-mcp-server",
+          "github-mcp-server",
           "stdio",
           "--toolsets=all"
         ],
