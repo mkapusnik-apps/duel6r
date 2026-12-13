@@ -56,15 +56,15 @@ namespace Duel6 {
         constexpr Int32 InterfacePopupBottom = 202;
         constexpr Int32 InterfaceRowLeft = EndpointLeft + 10, InterfaceRowWidth = EndpointWidth - 20;
         constexpr Int32 InterfaceRowHeight = 24, InterfaceModeBottom = EndpointSecondBottom - 58;
-        constexpr Int32 InterfaceCloseWidth = 108, InterfaceCloseHeight = 28;
-        constexpr Int32 InterfaceCloseLeft = EndpointLeft + EndpointWidth - 12 - InterfaceCloseWidth;
-        constexpr Int32 InterfaceCloseBottom = InterfacePopupBottom + 12;
         constexpr std::size_t InterfaceVisibleRows = 5;
         constexpr Int32 InterfaceListInset = 4;
         constexpr Int32 InterfaceListHeight = InterfaceVisibleRows * InterfaceRowHeight + 2 * InterfaceListInset;
-        constexpr Int32 InterfaceListBottom = InterfaceCloseBottom + InterfaceCloseHeight + 14;
-        constexpr Int32 InterfaceListTop = InterfaceListBottom + InterfaceListHeight;
-        constexpr Int32 InterfaceEmptyFeedbackY = 336;
+        constexpr Int32 InterfaceListTop = InterfaceModeBottom - 20;
+        constexpr Int32 InterfaceListBottom = InterfaceListTop - InterfaceListHeight;
+        constexpr Int32 InterfaceCloseWidth = 108, InterfaceCloseHeight = 28;
+        constexpr Int32 InterfaceCloseLeft = EndpointLeft + EndpointWidth - 12 - InterfaceCloseWidth;
+        constexpr Int32 InterfaceCloseBottom = InterfaceListBottom - 7 - InterfaceCloseHeight;
+        constexpr Int32 InterfaceRetainedFeedbackY = 220, InterfaceEmptyFeedbackY = 336;
 
         constexpr Int32 interfaceOptionBottom(std::size_t row) {
             return InterfaceListTop - InterfaceListInset - (static_cast<Int32>(row) + 1) * InterfaceRowHeight;
@@ -3658,12 +3658,9 @@ namespace Duel6 {
                              listeningAddressLabel(hostAddresses[index]) + (unavailable ? " • Unavailable" : ""),
                              listening.all || listening.contains(hostAddresses[index]), index + 1 == hostAddressHighlight, !listening.all);
                 }
-                constexpr Int32 feedbackY = InterfaceCloseBottom + (InterfaceCloseHeight - 16) / 2;
                 if (!listening.available)
-                    drawText(InterfaceRowLeft, visible ? feedbackY : InterfaceEmptyFeedbackY,
+                    drawText(InterfaceRowLeft, visible ? InterfaceRetainedFeedbackY : InterfaceEmptyFeedbackY,
                              "Individual addresses could not be listed.");
-                else if (hostAddresses.size() > visible) drawText(InterfaceRowLeft, feedbackY, "Addresses " + std::to_string(first + 1)
-                        + "–" + std::to_string(first + visible) + " of " + std::to_string(hostAddresses.size()));
                 drawButton(InterfaceCloseLeft, InterfaceCloseBottom, InterfaceCloseWidth, InterfaceCloseHeight,
                            "Close", hostAddressHighlight == hostAddresses.size() + 1);
             }

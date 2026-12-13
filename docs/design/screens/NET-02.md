@@ -96,7 +96,7 @@ These requirements apply to `NET-02-listen-all`, `NET-02-listen-explicit`, `NET-
 - **UX-NET-02-033** The popup must contain pointer interaction and focus while it is open so that covered setup controls and Start session cannot activate.
 - **UX-NET-02-034** The popup must use the existing network panel, inset list, checkbox, disabled-state, and non-color focus treatments without new visual tokens.
 
-On the 850 × 700 logical canvas, keep the popup at (224,202), with width 586 and top edge at y=462. Keep the listbox width. The 128-logical-pixel listbox spans y=256 to y=384. Its top edge is 20 logical px below the bottom edge of the `Listen on all` row; its bottom edge is 14 logical px above the top edge of `Close`. Keep the overflow and enumeration feedback readable in their existing regions.
+On the 850 × 700 logical canvas, keep the popup at (224,202), with width 586 and top edge at y=462. Keep the listbox width. The 128-logical-pixel listbox spans y=256 to y=384. Its top edge is 20 logical px below the bottom edge of the `Listen on all` row. The `Close` frame and pointer target share bounds (690, 221, 108, 28), leaving 7 logical px between the frame and the listbox and 11 logical px to the nearest actionable address row. Keep enumeration feedback readable in its existing region.
 
 The mode row is separate from the individual-address list. A checked wildcard row is not a select-all shortcut for explicit mode. The wildcard list illustrates OS coverage; it is not a complete interface-coverage guarantee. Do not add refresh, discovery, per-address ports, publication-address selection, or network-configuration actions.
 
@@ -111,7 +111,7 @@ The mode row is separate from the individual-address list. A checked wildcard ro
 - **UX-NET-02-041** Disabled wildcard address rows must not activate or imply independently editable selections.
 - **UX-NET-02-042** A focus retained on a row that becomes disabled must remain visible under the shared disabled-focus rule.
 - **UX-NET-02-043** Mode changes must keep focus on Listen on all so that enabling address choices does not trigger an address toggle.
-- **UX-NET-02-044** The popup must reserve space for readable list-position feedback when its address rows overflow.
+- **UX-NET-02-044** The popup must omit address-range text without replacement in wildcard and explicit modes, both initially and while scrolling. Overflowing addresses must remain accessible through existing scrolling.
 - **UX-NET-02-045** The popup must keep its fixed controls and live feedback inside the existing 850 × 700 logical canvas at every supported desktop scale.
 
 The popup ends above the validation region. It can cover Password and the roster panels, including the local-player count in the underlying header. Closing it restores their visibility without changing their allocation. The diagrams show approximate space allocation, not production typography or appearance. No mobile presentation is introduced.
@@ -123,7 +123,7 @@ The popup ends above the validation region. It can cover Password and the roster
 - **UX-NET-02-AC-003** Keyboard, controller, and pointer input must permit an independent explicit subset and popup closure without starting a service or leaving NET-02.
 - **UX-NET-02-AC-004** Empty, stale, and unknown-eligibility explicit states must show a disabled Start reason and a discoverable recovery path through Listening interface.
 - **UX-NET-02-AC-005** Enumeration failure in wildcard mode must preserve the wildcard summary and enabled listening-mode control without adding a listening-validation blocker.
-- **UX-NET-02-AC-006** Overflow and maximum-length descriptions must preserve full addresses, focus bounds, readable list-position feedback, Close, and the underlying status/footer.
+- **UX-NET-02-AC-006** With six addresses, five complete rows must be visible initially and the sixth must be fully visible after scrolling. Neither mode may show address-range text initially or after scrolling. Overflow and maximum-length descriptions must preserve full addresses, focus bounds, Close, and the underlying status/footer. Clicking the moved Close button must return focus to `Interface:`.
 
 Focused QA must also cover first explicit initialization, later mode restoration, a newly eligible unchecked address, stale-selection clearing, return focus, popup opening-input protection, maximum local slots, long names/control labels, invalid Port, and Cancel/Edit setup retention. Product criteria NET-HOST-IF-AC-001–007 and HSL-AC-019 own bind success, atomic cleanup, and reset behavior; screenshots alone cannot prove them. NET-04 owns publication-unavailable feedback and keeps its existing wireframes.
 
