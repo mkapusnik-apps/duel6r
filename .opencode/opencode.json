@@ -10,8 +10,6 @@
           "--toolsets=all"
         ],
         "environment": {
-          "GITHUB_APP_ID": "{file:/opt/opencode/config/github-app-id}",
-          "GITHUB_APP_PRIVATE_KEY_PATH": "/run/secrets/github-app-private-key",
           "GITHUB_APP_PRIVATE_KEY": "",
           "GH_TOKEN": "",
           "GITHUB_TOKEN": "",
