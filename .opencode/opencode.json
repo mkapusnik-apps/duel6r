@@ -20,8 +20,6 @@
         },
         "codemode": false,
         "timeout": {
-          "startup": 20000,
-          "catalog": 20000,
           "execution": 60000
         }
       }
