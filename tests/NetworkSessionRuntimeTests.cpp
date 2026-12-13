@@ -3035,6 +3035,20 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
         D6R_REQUIRE(&reviewTextQuad(f, "LISTENING INTERFACE") > &*popup);
         D6R_REQUIRE(!f.text("Listening interface:"));
         D6R_REQUIRE(!f.text("Changes are kept when closed."));
+        const auto listbox = std::find_if(f.recorder.quads.begin(), f.recorder.quads.end(), [](const auto &quad) {
+            return quad.material.getTexture() == Texture{} && quad.material.getColor() == Color::WHITE
+                && quad.vertices[0].x == 232 && quad.vertices[0].y == 256
+                && quad.vertices[2].x == 802 && quad.vertices[2].y == 384;
+        });
+        const auto closeButton = std::find_if(f.recorder.quads.begin(), f.recorder.quads.end(), [](const auto &quad) {
+            return quad.material.getTexture() == Texture{} && quad.material.getColor() == Color(192)
+                && quad.vertices[0].x == 690 && quad.vertices[2].x == 798
+                && quad.vertices[2].y - quad.vertices[0].y == 28;
+        });
+        D6R_REQUIRE(listbox != f.recorder.quads.end());
+        D6R_REQUIRE(closeButton != f.recorder.quads.end());
+        D6R_REQUIRE_EQ(7.0f, listbox->vertices[0].y - closeButton->vertices[2].y);
+        D6R_REQUIRE(f.raisedBevel(690, 221, 108, 28) && f.text("Close"));
     };
     requireOverlay(); D6R_REQUIRE(f.text("Listen on all (0.0.0.0)"));
     f.click(300, 506); menu.textInputEvent(TextInputEvent("ignored"));
@@ -3075,7 +3089,10 @@ D6R_TEST_CASE("NET-02 multiselect popup confines input retains independent choic
     const auto &unlisted = reviewTextQuad(f, "Individual addresses could not be listed.");
     D6R_REQUIRE_EQ(336.0f, unlisted.vertices[0].y);
     D6R_REQUIRE(unlisted.vertices[2].y < 384);
-    f.click(744, 226); D6R_REQUIRE(!menu.hostAddressSelectorOpen && menu.focus == 1);
+    f.click(744, 217); f.click(744, 217, false); // The vacated bottom of the Close target is inert.
+    D6R_REQUIRE(menu.hostAddressSelectorOpen && menu.listening.all);
+    f.click(744, 246); f.click(744, 246, false); // The moved Close target extends above its old bounds.
+    D6R_REQUIRE(!menu.hostAddressSelectorOpen && menu.focus == 1);
     f.draw(); requireHostRosterCount(f, 1);
     D6R_REQUIRE(f.frame(222, 460, 590, 28, 2));
 }
@@ -3315,15 +3332,41 @@ D6R_TEST_CASE("NET-02 popup traversal and overflow retain fixed bounds at suppor
     menu.listening.available = std::vector<std::string>{
         "127.0.0.1", "10.1.2.3", "10.2.3.4", "192.168.244.254", "192.168.245.254", "223.255.255.254"};
     menu.hostAddresses = menu.listening.rows();
-    constexpr auto fourth = "192.168.244.254 (Private LAN)";
-    constexpr auto fifth = "192.168.245.254 (Private LAN)";
-    constexpr auto sixth = "223.255.255.254 (Public IPv4)";
+    constexpr std::array labels{"127.0.0.1 (Same machine)", "10.1.2.3 (Private LAN)", "10.2.3.4 (Private LAN)",
+                                "192.168.244.254 (Private LAN)", "192.168.245.254 (Private LAN)",
+                                "223.255.255.254 (Public IPv4)"};
+    const auto requireViewport = [&](std::size_t first) {
+        for (std::size_t row = 0; row < labels.size(); ++row) {
+            if (row < first || row >= first + 5) {
+                D6R_REQUIRE(!f.text(labels[row]));
+                continue;
+            }
+            const int bottom = 356 - static_cast<int>(row - first) * 24;
+            const auto &text = reviewTextQuad(f, labels[row]);
+            D6R_REQUIRE_EQ(float(bottom + 4), text.vertices[0].y);
+            D6R_REQUIRE(text.vertices[2].y <= bottom + 24 && text.vertices[2].x < 802);
+            D6R_REQUIRE(std::any_of(f.recorder.quads.begin(), f.recorder.quads.end(), [&](const auto &quad) {
+                return quad.material.getTexture() == Texture{} && quad.material.getColor() == Color(192)
+                    && quad.vertices[0].x == 238 && quad.vertices[0].y == bottom + 4
+                    && quad.vertices[2].x == 254 && quad.vertices[2].y == bottom + 20;
+            }));
+        }
+        for (const auto &quad: f.recorder.quads)
+            for (const auto &entry: f.font.fontCache.entryList)
+                if (entry.texture == quad.material.getTexture() && entry.text.find("Addresses ") == 0)
+                    Test::fail("no address-position text", __FILE__, __LINE__, entry.text);
+        D6R_REQUIRE(f.text("Close"));
+    };
     f.draw();
-    D6R_REQUIRE(f.text(fifth) && !f.text(sixth) && f.text("Addresses 1–5 of 6"));
+    requireViewport(0);
     D6R_REQUIRE(f.frame(238, 264, 16, 16, 1));
     f.click(300, 272); f.click(300, 272, false);
     D6R_REQUIRE(menu.listening.all && menu.listening.selected.empty() && menu.hostAddressHighlight == 0);
+    menu.mouseWheelEvent(MouseWheelEvent(300, 272, 0, -1));
+    D6R_REQUIRE_EQ(1u, menu.hostAddressScroll);
+    f.draw(); requireViewport(1);
     controller.pulse(SDL_CONTROLLER_BUTTON_A); D6R_REQUIRE(!menu.listening.all);
+    f.draw(); requireViewport(0);
     for (unsigned row = 0; row < 5; ++row) f.key(SDLK_TAB);
     D6R_REQUIRE_EQ(5u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(0u, menu.hostAddressScroll);
     menu.port = "0";
@@ -3338,25 +3381,10 @@ D6R_TEST_CASE("NET-02 popup traversal and overflow retain fixed bounds at suppor
     for (const auto &size: {std::pair{850, 700}, std::pair{1280, 720}, std::pair{1280, 900}, std::pair{1920, 1080}}) {
         f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
         f.draw();
-        const auto &position = reviewTextQuad(f, "Addresses 1–5 of 6");
-        const auto &close = reviewTextQuad(f, "Close");
-        D6R_REQUIRE(position.vertices[2].x < close.vertices[0].x && position.vertices[0].y == close.vertices[0].y);
-        D6R_REQUIRE(position.vertices[2].y < 256);
+        requireViewport(0);
         const auto &validation = reviewTextQuad(f, "Enter a valid port (1–65535).");
         D6R_REQUIRE(validation.vertices[2].y < 202 && f.text("Start session") && f.text("Back"));
-        int bottom = 356;
-        for (auto label: {"127.0.0.1 (Same machine)", "10.1.2.3 (Private LAN)", "10.2.3.4 (Private LAN)", fourth, fifth}) {
-            const auto &text = reviewTextQuad(f, label);
-            D6R_REQUIRE_EQ(float(bottom + 4), text.vertices[0].y);
-            D6R_REQUIRE(text.vertices[2].y <= bottom + 24 && text.vertices[2].x < 802);
-            D6R_REQUIRE(std::any_of(f.recorder.quads.begin(), f.recorder.quads.end(), [&](const auto &quad) {
-                return quad.material.getTexture() == Texture{} && quad.material.getColor() == Color(192)
-                    && quad.vertices[0].x == 238 && quad.vertices[0].y == bottom + 4
-                    && quad.vertices[2].x == 254 && quad.vertices[2].y == bottom + 20;
-            }));
-            bottom -= 24;
-        }
-        D6R_REQUIRE(!f.text(sixth) && f.frame(232, 258, 570, 28, 2));
+        D6R_REQUIRE(f.frame(232, 258, 570, 28, 2));
 
         click(253); // Between the five rows and Close: no row or underlying roster action.
         D6R_REQUIRE_EQ(6u, menu.listening.selected.size());
@@ -3369,8 +3397,7 @@ D6R_TEST_CASE("NET-02 popup traversal and overflow retain fixed bounds at suppor
     }
     controller.pulse(SDL_CONTROLLER_BUTTON_DPAD_DOWN);
     D6R_REQUIRE_EQ(6u, menu.hostAddressHighlight); D6R_REQUIRE_EQ(1u, menu.hostAddressScroll);
-    f.draw();
-    D6R_REQUIRE(f.text("Addresses 2–6 of 6") && f.text(sixth) && !f.text("127.0.0.1 (Same machine)"));
+    f.draw(); requireViewport(1);
     D6R_REQUIRE(f.frame(232, 258, 570, 28, 2)); // The scrolled row and its full keyline are visible.
     controller.pulse(SDL_CONTROLLER_BUTTON_A); D6R_REQUIRE(!menu.listening.contains("223.255.255.254"));
     click(272); // The bottom hit target now belongs to the sixth address.
