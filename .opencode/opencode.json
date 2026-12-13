@@ -1,0 +1,51 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "github": {
+        "type": "local",
+        "command": [
+          "/opt/opencode-runtime/bin/github-mcp-server",
+          "stdio",
+          "--toolsets=all"
+        ],
+        "environment": {
+          "GITHUB_APP_ID": "{file:/opt/opencode/config/github-app-id}",
+          "GITHUB_APP_PRIVATE_KEY_PATH": "/run/secrets/github-app-private-key",
+          "GITHUB_APP_PRIVATE_KEY": "",
+          "GH_TOKEN": "",
+          "GITHUB_TOKEN": "",
+          "GITHUB_APP_INSTALLATION_ID": "155162015",
+          "GITHUB_PERSONAL_ACCESS_TOKEN": ""
+        },
+        "codemode": false,
+        "timeout": {
+          "startup": 20000,
+          "catalog": 20000,
+          "execution": 60000
+        }
+      }
+    }
+  },
+  "agents": {
+    "architect": {
+      "permissions": [
+        {
+          "action": "github_projects_list",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "github_projects_get",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "github_projects_write",
+          "resource": "*",
+          "effect": "allow"
+        }
+      ]
+    }
+  }
+}
