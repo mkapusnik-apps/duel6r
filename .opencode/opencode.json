@@ -10,11 +10,7 @@
           "--toolsets=all"
         ],
         "environment": {
-          "GITHUB_APP_PRIVATE_KEY": "",
-          "GH_TOKEN": "",
-          "GITHUB_TOKEN": "",
-          "GITHUB_APP_INSTALLATION_ID": "155162015",
-          "GITHUB_PERSONAL_ACCESS_TOKEN": ""
+          "GITHUB_APP_INSTALLATION_ID": "155162015"
         },
         "codemode": false,
         "timeout": {
