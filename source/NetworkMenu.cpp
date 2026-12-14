@@ -683,7 +683,27 @@ namespace Duel6 {
             std::size_t rows;
         };
 
-        constexpr LobbyParticipantLayout lobbyParticipantLayout(bool retained, bool host, bool dedicated) {
+        bool liveOrdinaryLobby(const Client::NetworkRuntimeSnapshot &snap) {
+            return snap.journey == Client::NetworkJourney::Lobby && snap.canonical && !snap.canonical->result.available;
+        }
+
+        constexpr Int32 LobbyRetryLeft = 40, LobbyRetryWidth = 650;
+        constexpr Int32 lobbyRetryBottom(bool live) { return live ? 524 : 500; }
+        constexpr Int32 lobbyRetryHeight(bool live) { return live ? 20 : 24; }
+
+        std::optional<Int32> lobbyRetryTarget(const Client::NetworkRuntimeSnapshot &snap) {
+            if (snap.journey != Client::NetworkJourney::Lobby || !snap.host || snap.publicSession
+                || snap.directoryAvailable || snap.directoryRegistering) return std::nullopt;
+            return lobbyRetryBottom(liveOrdinaryLobby(snap));
+        }
+
+        constexpr LobbyParticipantLayout lobbyParticipantLayout(bool live, bool retained, bool host, bool dedicated) {
+            if (live) {
+                const Int32 top = host ? (dedicated ? 540 : 520) : 512;
+                const Int32 bottom = host ? 380 : 392;
+                const Int32 first = top - 56;
+                return {top, bottom, 526, first, static_cast<std::size_t>(1 + (first - bottom - 4) / 18)};
+            }
             if (retained) return host || dedicated ? LobbyParticipantLayout{476, 410, 358, 416, 1}
                                                   : LobbyParticipantLayout{500, 410, 358, 440, 2};
             if (host) return {dedicated ? 488 : 482, 380, 526, 422, 3};
@@ -710,7 +730,7 @@ namespace Duel6 {
         }
 
         std::size_t lobbyMaximumScroll(const Network::Replication::CanonicalState &state, bool host, bool dedicated) {
-            return std::max(lobbyListMaximumScroll(state.participants.size(), lobbyParticipantLayout(false, host, dedicated).rows),
+            return std::max(lobbyListMaximumScroll(state.participants.size(), lobbyParticipantLayout(true, false, host, dedicated).rows),
                             lobbyListMaximumScroll(state.players.size(), ordinaryLobbyRosterLayout(host).rows));
         }
     }
@@ -1213,8 +1233,9 @@ namespace Duel6 {
         const Int32 ty = (height - Int32(CanvasHeight * scale)) / 2;
         const Int32 x = Int32((event.getX() - tx) / scale), y = Int32((event.getY() - ty) / scale);
         if (x < 0 || x >= CanvasWidth || y < 0 || y >= CanvasHeight) return;
-        if (snap.host && !snap.publicSession && !snap.directoryAvailable && !snap.directoryRegistering
-            && snap.journey == Client::NetworkJourney::Lobby && pointerInside(x, y, 40, 500, 650, 24)) {
+        const auto retryBottom = lobbyRetryTarget(snap);
+        if (retryBottom && retryBottom == renderedLobbyRetryBottom
+            && pointerInside(x, y, LobbyRetryLeft, *retryBottom, LobbyRetryWidth, lobbyRetryHeight(liveOrdinaryLobby(snap)))) {
             focus = publicationFocusIndex(snap, localPlayers.size()); runtime.retryPublication(); return;
         }
         if (snap.journey == Client::NetworkJourney::Inactive && setupScreen == SetupScreen::Entry) {
@@ -2814,8 +2835,9 @@ namespace Duel6 {
         drawPanel(24, 24, 802, 544, "");
     }
 
-    void NetworkMenu::drawPlayers(const Network::Replication::CanonicalState &state, bool host, bool dedicated) const {
-        const auto layout = lobbyParticipantLayout(state.result.available, host, dedicated);
+    void NetworkMenu::drawPlayers(const Client::NetworkRuntimeSnapshot &snap) const {
+        const auto &state = *snap.canonical;
+        const auto layout = lobbyParticipantLayout(liveOrdinaryLobby(snap), state.result.available, snap.host, snap.publicSession);
         const auto visible = lobbyListWindow(setupScroll, state.participants.size(), layout.rows);
         Int32 y = layout.firstRowY;
         for (std::size_t row = 0; row < visible.count; ++row) {
@@ -3051,6 +3073,7 @@ namespace Duel6 {
 
     void NetworkMenu::drawLobby(const Client::NetworkRuntimeSnapshot &snap) const {
         const auto &state = *snap.canonical;
+        const bool live = liveOrdinaryLobby(snap);
         // A retained snapshot can still carry departed players and their owners
         // before the lobby roster is rebuilt. Reserved players are not departed.
         const auto admitted = [](const auto &player) {
@@ -3067,7 +3090,24 @@ namespace Duel6 {
             const auto text = std::to_string(count);
             drawText(right - 6 - font.getTextWidth(text, font.getCharHeight()), y, text, Color::WHITE);
         };
-        if (snap.publicSession) {
+        if (live) {
+            constexpr Int32 right = 820;
+            const Int32 height = font.getCharHeight();
+            const Int32 left = 30 + font.getTextWidth(lobbyTitle(snap.host), height) + 12;
+            const auto port = ':' + std::to_string(snap.endpoint.port);
+            std::string name = snap.endpoint.host;
+            std::string endpoint = name + port;
+            while (!name.empty() && font.getTextWidth(endpoint, height) > right - left) {
+                name.resize(utf8ByteOffset(name, utf8Length(name) - 1));
+                endpoint = name + "…" + port;
+            }
+            drawText(right - font.getTextWidth(endpoint, height), 550, endpoint, Color::WHITE);
+            if (!snap.host) {
+                drawText(42, 532, "Guest");
+                if (snap.publicSession)
+                    drawWrappedText(104, 532, "The host controls this session. It ends when the host leaves.", 88, 2);
+            }
+        } else if (snap.publicSession) {
             if (!snap.host) drawText(42, 528, "Guest");
             drawClippedText(42, 508, "Endpoint: " + snap.endpoint.host + ":" + std::to_string(snap.endpoint.port), 96);
             if (!snap.host)
@@ -3077,22 +3117,24 @@ namespace Duel6 {
                                 + std::to_string(snap.endpoint.port), 96);
         if (snap.host && !snap.publicSession) {
             if (snap.directoryAvailable || snap.directoryRegistering)
-                drawText(42, 504, snap.directoryAvailable ? "Directory: Listed" : "Directory: Registering…");
-            else drawButton(40, 500, 650, 24, "Directory: Unavailable • Retry publication (F5)",
+                drawText(42, live ? 528 : 504, snap.directoryAvailable ? "Directory: Listed" : "Directory: Registering…");
+            else drawButton(LobbyRetryLeft, lobbyRetryBottom(live), LobbyRetryWidth, lobbyRetryHeight(live),
+                            "Directory: Unavailable • Retry publication (F5)",
                             focus == publicationFocusIndex(snap, localPlayers.size()));
         }
-        const auto participants = lobbyParticipantLayout(state.result.available, snap.host, snap.publicSession);
+        const auto participants = lobbyParticipantLayout(live, state.result.available, snap.host, snap.publicSession);
         drawPanel(40, participants.bottom, participants.width, participants.top - participants.bottom, "PARTICIPANTS");
         drawTitleCount(40 + participants.width, participants.top - 18, participantTotal);
         renderer.quadXY(Vector(42, participants.top - 40), Vector(participants.width - 4, 20), Color(170));
         drawText(44, participants.top - 36, "Role"); drawText(142, participants.top - 36, "Connection");
         drawText(254, participants.top - 36, "Readiness"); drawText(350, participants.top - 36, "Owned");
         drawField(42, participants.bottom + 2, participants.width - 4, participants.top - 42 - participants.bottom);
-        drawPlayers(state, snap.host, snap.publicSession);
+        drawPlayers(snap);
         const auto rosterLayout = ordinaryLobbyRosterLayout(snap.host);
+        const Int32 settingsTop = live ? participants.top : LobbySettingsTop;
         const Int32 settingsBottom = state.result.available ? LobbyRetainedSettingsBottom : rosterLayout.bottom;
         drawPanel(LobbySettingsLeft, settingsBottom, LobbySettingsRight - LobbySettingsLeft,
-                  LobbySettingsTop - settingsBottom, "HOST MATCH SETTINGS");
+                  settingsTop - settingsBottom, "HOST MATCH SETTINGS");
         const std::array<std::string, LobbySettingFocusOrder.size()> settingLabels{
                 "Mode:", "Teams:", "Friendly fire", "", "Level:", "Rounds 1–99:",
                 "Assistance", "Quick Liquid", "Burnable Trees"};
@@ -3450,6 +3492,7 @@ namespace Duel6 {
         }
         renderingJourney = snap.journey;
         renderedLobbySettings = lobbySettingsView(snap);
+        renderedLobbyRetryBottom = confirmation == Confirmation::None ? lobbyRetryTarget(snap) : std::nullopt;
         renderedFinalActions = finalActionView(snap);
         if (snap.journey == Client::NetworkJourney::HostEnded) {
             drawRetainedContext(snap, width, height);
