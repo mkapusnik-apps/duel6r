@@ -97,7 +97,6 @@ jobs:
         run: |
           mkdir -p build/macos-nightly-smoke
           {
-            brew install imagemagick
             xcrun swiftc -parse-as-library macos/nightly-gui.swift -o build/nightly-gui
             "$D6R_PYTHON" docker/nightly-native-smoke.py smoke "macos-$ARCH" \
               "build/macos/duel6r-macos-$ARCH.zip" "$SOURCE_SHA" build/macos-nightly-smoke/observations \

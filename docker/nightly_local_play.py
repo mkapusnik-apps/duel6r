@@ -130,8 +130,14 @@ class Journey:
         while time.monotonic() < deadline:
             require(app.poll() is None, f"application exited with status {app.returncode}")
             try:
-                self.capture(screenshot)
-                observation = recognize_frame(load_rgb(str(screenshot), self.canvas.height, self.canvas.width))
+                frame = self.capture(screenshot)
+                if frame is None:  # X11 adapters write only PNG evidence.
+                    frame = load_rgb(str(screenshot), self.canvas.height, self.canvas.width)
+                else:
+                    expected = self.canvas.width * self.canvas.height * 3
+                    require(isinstance(frame, bytes), "capture did not return RGB bytes")
+                    require(len(frame) == expected, f"expected {expected} RGB bytes, got {len(frame)}")
+                observation = recognize_frame(frame)
             except (ValueError, AssertionError) as error:
                 observation = str(error)
             else:

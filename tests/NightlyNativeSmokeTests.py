@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixture coverage of nightly archive validation and the release receipt gate."""
+"""Fixture coverage of nightly archive validation, capture, and the release receipt gate."""
 
 import hashlib
 import importlib.util
@@ -99,6 +99,47 @@ class NativeSmokeTests(unittest.TestCase):
                 archive = self.arm_fixture(exe, sha, extra)
                 with self.assertRaisesRegex(ValueError, error):
                     smoke.install_arm(archive, Path(extracted))
+
+    def test_raw_capture_recognizes_roster_without_png_fallback(self):
+        # Odd width and asymmetric anchors expose padded rows, flipped rows, or BGR.
+        canvas = smoke.MacCanvas(853, 700)
+        frame = bytearray(b"\x23\x17\x3d" * (canvas.width * canvas.height))
+
+        def paint(box, rgb):
+            left, top, right, bottom = canvas.box(box)
+            for y in range(top, bottom):
+                offset = (y * canvas.width + left) * 3
+                frame[offset:offset + 3 * (right - left)] = rgb * (right - left)
+
+        for box in ((180, 560, 130, 12), (540, 560, 90, 12), (795, 560, 35, 12)):
+            paint(box, b"\x00\x00\xc8")
+        paint((285, 330, 12, 70), b"\xff\xff\xff")
+        for row in range(3):
+            paint((337, 536 - row * 18, 54, 15), b"\xff\xff\xff")
+        paint((339, 540, 10, 4), b"\x00\x00\x00")
+        valid = bytes(frame)
+
+        for label, pixels in (("valid", valid), ("truncated", valid[:-1]), ("empty", b"")):
+            with self.subTest(buffer=label):
+                def capture(path):
+                    path.write_bytes(b"fixture PNG evidence")
+                    return pixels
+
+                journey = smoke.Journey(self.root, canvas, capture, None, None)
+                app = mock.Mock()
+                app.poll.return_value = None
+                # Even a recognizable PNG must not rescue a malformed raw capture.
+                with mock.patch("nightly_local_play.load_rgb", return_value=valid) as load_png, \
+                        mock.patch("nightly_local_play.time.monotonic", side_effect=(0, 0, 2)), \
+                        mock.patch("nightly_local_play.time.sleep"):
+                    check_roster = lambda rgb: journey.roster(rgb, 1)
+                    if label == "valid":
+                        journey.wait_frame(app, "one-player", check_roster, seconds=1)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "one-player deadline:"):
+                            journey.wait_frame(app, "one-player", check_roster, seconds=1)
+                    load_png.assert_not_called()
+                self.assertEqual((self.root / "one-player.png").read_bytes(), b"fixture PNG evidence")
 
     def test_failed_runtime_never_writes_a_publication_receipt(self):
         target = "linux-aarch64"

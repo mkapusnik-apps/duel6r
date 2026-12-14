@@ -117,6 +117,10 @@ or any required or deferred native acceptance.
   with `ditto`, checks bundled source/architecture and integrity, and launches
   the extracted client directly. ScreenCaptureKit captures only the focused
   fullscreen window owned by that PID; Quartz input goes to that same PID.
+  At each capture the helper writes PNG evidence and emits tightly packed,
+  top-down sRGB RGB8 bytes from the same exact-sized image on binary stdout.
+  Recognition uses those bytes without resizing or decoding the PNG and
+  rejects any size mismatch. The macOS smoke does not require ImageMagick.
   The helper requires an active logged-in desktop, supported geometry, and
   already-authorized Screen Recording and Accessibility/event posting. It does
   not request or grant permissions. The same Foundation Application Support
@@ -191,7 +195,7 @@ and the matching source checkout:
 
 ```sh
 # On each matching native macOS 15 runner with an approved desktop/session.
-# Use Python 3.13 and ImageMagick, as on CI; this is not a minimum-OS test.
+# Use Python 3.13 and the native Swift toolchain, as on CI; this is not a minimum-OS test.
 xcrun swiftc -parse-as-library macos/nightly-gui.swift -o /path/to/scratch/nightly-gui
 python3 docker/nightly-native-smoke.py smoke "macos-$ARCH" \
   "/path/to/duel6r-macos-$ARCH.zip" "$SOURCE_SHA" /path/to/new-mac-evidence \

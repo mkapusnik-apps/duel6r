@@ -2,6 +2,7 @@
 // Never request or change TCC grants. Capture only the owned fullscreen window.
 import AppKit
 import CoreGraphics
+import Foundation
 import ScreenCaptureKit
 
 struct Unsupported: Error, CustomStringConvertible {
@@ -10,6 +11,41 @@ struct Unsupported: Error, CustomStringConvertible {
 }
 
 struct WindowNotReady: Error {}
+
+func packedRGB(_ image: CGImage) throws -> Data {
+    let width = image.width
+    let height = image.height
+    // Draw at native size into an sRGB RGBX bitmap with explicit channel order.
+    let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue
+    guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB),
+          let bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                 bytesPerRow: 0, space: sRGB, bitmapInfo: format),
+          let pixels = bitmap.data else {
+        throw Unsupported("Could not allocate an sRGB capture bitmap")
+    }
+    bitmap.setBlendMode(.copy)
+    bitmap.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+    // Bitmap storage is top-down. Drop the unused channel and any row padding.
+    let source = pixels.assumingMemoryBound(to: UInt8.self)
+    let stride = bitmap.bytesPerRow
+    var rgb = Data(count: width * height * 3)
+    rgb.withUnsafeMutableBytes { (output: UnsafeMutableRawBufferPointer) in
+        var index = 0
+        for row in 0..<height {
+            var pixel = source + row * stride
+            for _ in 0..<width {
+                output[index] = pixel[0]
+                output[index + 1] = pixel[1]
+                output[index + 2] = pixel[2]
+                index += 3
+                pixel += 4
+            }
+        }
+    }
+    withExtendedLifetime(bitmap) {}  // The bitmap owns the source pointer.
+    return rgb
+}
 
 @main
 struct NightlyGUI {
@@ -76,6 +112,7 @@ struct NightlyGUI {
                 throw Unsupported("Unexpected captured client geometry or image encoding failure")
             }
             try png.write(to: URL(fileURLWithPath: args[4]), options: .atomic)
+            try FileHandle.standardOutput.write(contentsOf: packedRGB(image))
         case "click" where args.count == 6:
             guard let x = Int(args[4]), let y = Int(args[5]), (0..<width).contains(x), (0..<height).contains(y),
                   let source = CGEventSource(stateID: .privateState) else {

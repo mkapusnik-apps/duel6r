@@ -151,14 +151,14 @@ def mac_journey(exe, scratch, evidence, env, helper):
                 raise ValueError("packaged process does not yet have a focused fullscreen window; see gui.log")
             if result.returncode:
                 raise RuntimeError(f"macOS GUI helper {args[0]} exited {result.returncode}; see gui.log")
-            if result.stdout:
+            if args[0] != "capture" and result.stdout:
                 log.write(result.stdout)
                 log.flush()
-            return result.stdout.decode().strip()
+            return result.stdout
 
         # Check the same Foundation lookup used by the bundled SDL before
         # creating a fixture or allowing the client to touch a person's data.
-        width, height, support = gui("preflight").split("\n", 2)
+        width, height, support = gui("preflight").decode().strip().split("\n", 2)
         canvas = MacCanvas(int(width), int(height))
         require(Path(support).resolve() == Path(env["HOME"]).resolve() / "Library/Application Support",
                 "macOS Application Support lookup escaped the isolated home; refusing to launch")
