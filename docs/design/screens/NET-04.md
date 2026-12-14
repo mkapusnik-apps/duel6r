@@ -8,7 +8,7 @@ Both lobbies use the aligned-panel geometry below. Host Match Settings follows t
 
 The [unified visual baseline](../../design.md#unified-network-presentation) applies to both wireframes.
 
-- **UX-NET-04-001** In both lobby layouts and hosting variants, the confirmed Host sees `Network Lobby (Host)` in the panel title strip with no separate Host detail label. The Guest sees `NETWORK LOBBY` and keeps the `Guest` detail label. Keep the bounded endpoint and applicable status above the body, without participant or player totals. A frozen lobby behind reconnect or host-ended feedback appends ` • LAST CONFIRMED` to the same role-specific title.
+- **UX-NET-04-001** In both hosting variants, keep `Network Lobby (Host)` or `NETWORK LOBBY` at the left of the title strip for the confirmed Host or Guest, respectively. In live ordinary NET-04, show the confirmed `host:port` once, right-aligned in the same strip, without an `Endpoint:` label or duplicate detail. Bound it by rendered width, preserving space beside the title; if needed, ellipsize the hostname at a UTF-8 character boundary and keep the port visible. The Guest keeps a `Guest` detail and the Host has no separate role detail. NET-04-R and frozen lobby backdrops keep their legacy endpoint details and list allocations. A frozen lobby behind reconnect or host-ended feedback appends ` • LAST CONFIRMED` to the role title. A reconnecting participant in a live lobby is not a frozen backdrop. Keep participant and player totals in their respective list headings.
 - **UX-NET-04-002** The ordinary body must retain approximately two-thirds membership/roster and one-third host settings. The retained body uses the sidebar allocation below. Keep at least 8 logical pixels of clearance between body columns.
 - **UX-NET-04-003** Participant and roster sections must use fixed headings above inset list bodies. Right-align the current admitted participant and player totals as bare, non-interactive numbers in the `PARTICIPANTS` and `PLAYERS AND CONTROLS` title strips, respectively. Use the session totals, including reconnecting reservations, not visible rows, local ownership counts, or historical result totals. NET-04-R uses a compact `PLAYERS AND CONTROLS` title strip above its roster and owned controls.
 - **UX-NET-04-004** Role, Connection, Readiness, and Owned must remain separate participant columns.
@@ -57,14 +57,22 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 
 | Region | X | Width | Bottom | Top |
 |---|---:|---:|---:|---:|
-| Ordinary Participants, player-hosted Host | 40 | 526 | 380 | 482 |
-| Ordinary Participants, dedicated Host | 40 | 526 | 380 | 488 |
-| Ordinary Participants, player-hosted Guest | 40 | 526 | 392 | 482 |
-| Ordinary Participants, dedicated Guest | 40 | 526 | 392 | 476 |
-| Ordinary Players and Controls, Host | 40 | 526 | 160 | 372 |
-| Ordinary Players and Controls, Guest | 40 | 526 | 196 | 384 |
-| Ordinary Host Match Settings, Host | 578 | 238 | 160 | 482 |
-| Ordinary Host Match Settings, Guest | 578 | 238 | 196 | 482 |
+| Live ordinary title strip (endpoint right edge 820) | 26 | 798 | 548 | 566 |
+| Live ordinary publication retry, player-hosted Host | 40 | 650 | 524 | 544 |
+| Live ordinary Participants, player-hosted Host | 40 | 526 | 380 | 520 |
+| Live ordinary Participants, dedicated Host | 40 | 526 | 380 | 540 |
+| Live ordinary Participants, both Guest variants | 40 | 526 | 392 | 512 |
+| Ordinary Players and Controls, Host (live or frozen) | 40 | 526 | 160 | 372 |
+| Ordinary Players and Controls, Guest (live or frozen) | 40 | 526 | 196 | 384 |
+| Live ordinary Host Match Settings, player-hosted Host | 578 | 238 | 160 | 520 |
+| Live ordinary Host Match Settings, dedicated Host | 578 | 238 | 160 | 540 |
+| Live ordinary Host Match Settings, both Guest variants | 578 | 238 | 196 | 512 |
+| Frozen ordinary Participants, player-hosted Host | 40 | 526 | 380 | 482 |
+| Frozen ordinary Participants, dedicated Host | 40 | 526 | 380 | 488 |
+| Frozen ordinary Participants, player-hosted Guest | 40 | 526 | 392 | 482 |
+| Frozen ordinary Participants, dedicated Guest | 40 | 526 | 392 | 476 |
+| Frozen ordinary Host Match Settings, Host | 578 | 238 | 160 | 482 |
+| Frozen ordinary Host Match Settings, Guest | 578 | 238 | 196 | 482 |
 | Readiness toggle, Host, both layouts | 40 | 88 | 54 | 78 |
 | Readiness toggle, Guest, both layouts | 40 | 220 | 54 | 78 |
 | RetainedParticipants playerhostHost | 40 | 358 | 410 | 476 |
@@ -74,38 +82,38 @@ These values use the existing 850 by 700 logical canvas and bottom-left origin. 
 | Retained result, both roles | 32 | 534 | 135 | 350 |
 
 - **UX-NET-04-032** Ordinary Participants must match the 526-logical-pixel Players And Controls width for both roles and hosting variants.
-- **UX-NET-04-033** Ordinary player-hosted Participants must align its top with Host Match Settings at 482 for both Host and Guest.
-- **UX-NET-04-034** Ordinary dedicated Host Participants must use the space beneath the endpoint without reserving a guidance line. Ordinary dedicated Guest Participants must retain top 476 to clear the existing endpoint and guidance.
-- **UX-NET-04-035** Ordinary Host Match Settings must align its bottom with Players and Controls for each role. The settings stack must fit inside that panel without adding targets.
-- **UX-NET-04-036** Use reclaimed vertical space in both ordinary Host list bodies to fit three complete participant rows and seven complete roster rows at the existing row heights. Keep the headings fixed and all supported rows accessible through scrolling.
-- **UX-NET-04-037** Ordinary list scrolling must use the visible capacity of each role: three participant and seven roster rows for Host, and two participant and six roster rows for Guest.
-- **UX-NET-04-038** Participant headings, inset body, clipping, and interaction regions must use the same current owning bounds without narrowing the displayed columns.
+- **UX-NET-04-033** Extend both Participants and Host Match Settings upward into space reclaimed from the live ordinary endpoint detail. Align their tops below any player-hosted directory feedback or Guest detail and guidance.
+- **UX-NET-04-034** The live dedicated Host has no guidance or publication row; the two taller panels use the available space immediately below the title strip. Live dedicated Guest guidance stays above both panels.
+- **UX-NET-04-035** Keep the Players and Controls panel in its original bounds. The settings panel's lower edge stays aligned with the roster's, and the settings rows and their targets do not move. Preserve feedback and footer anchors.
+- **UX-NET-04-036** Use the taller Participants body for more complete rows at the existing row height. Keep column headings and totals fixed as each list scrolls, and keep the final supported row accessible.
+- **UX-NET-04-037** Live ordinary list scrolling uses the displayed capacity: five participant rows for player-hosted Host, six for dedicated Host, and four for either Guest. The roster still fits seven rows for Host and six for Guest.
+- **UX-NET-04-038** Heading and inset bounds, row clipping and scrolling, and roster pointer targets must agree with the live layout. Keep the existing widths and columns. Frozen and retained layouts keep their original bounds and row capacities.
 - **UX-NET-04-039** Keep the retained lobby's existing role-dependent participant and roster allocation, result top and bottom, and fixed feedback and footer bounds. Narrow only the result panel to make room for the settings sidebar, leaving a 12-logical-pixel gap. Keep the table, its focus outline, and existing navigation controls and feedback inside the result panel. If both axes overflow, the existing feedback may wrap within the panel without adding a focus stop or covering the fixed title, state or column headings. Result navigation follows UX-NET-04-011.
 - **UX-NET-04-040** Dedicated retained Guest must use the dedicated header clearance and one visible participant row, not the ordinary player-hosted Guest's taller header allocation.
 - **UX-NET-04-041** Layout row counts and header variants must not grant Host controls or publication rights to a Guest.
 - **UX-NET-04-042** Fixed feedback, the readiness toggle, Start, Leave or End, and result-navigation targets must remain unobscured at both minimum viewports.
 
-Ordinary participant rows retain their 18-logical-pixel pitch. Guest baselines remain 416 and 398. Retained baselines remain 416 for Host and dedicated Guest, and 440/422 for player-hosted Guest. Keep retained-result scrolling independent from current membership. Preserve full access to fifteen participants/players, owned-slot focus, reserved/reconnecting labels, readiness reasons, and all existing current-versus-historical identity rules. A layout flag must not substitute for the service-confirmed permission role.
+Ordinary participant rows retain their 18-logical-pixel pitch. The first live baseline is 56 logical pixels below its panel top. Frozen ordinary baselines start at 422 for Host and 416 for Guest. Retained baselines remain 416 for Host and dedicated Guest, and 440/422 for player-hosted Guest. Keep retained-result scrolling independent from current membership. Preserve full access to fifteen participants/players, owned-slot focus, reserved/reconnecting labels, readiness reasons, and all existing current-versus-historical identity rules. A layout flag must not substitute for the service-confirmed permission role.
 
 In the retained sidebar, use the ordinary settings row bounds and spacing: 226 × 19 logical px, inset 6 px from the panel's left edge, with the first row bottom at 427 and 28 px between row starts. All nine Team rows and the row-level focus outline fit inside the panel. Keep a 492-logical-pixel table viewport within the narrowed result panel at the existing text size and row pitch. Preserve a fitting short table without a navigation row and keep all complete names, departure markers, and score values reachable when the table overflows.
 
 ## Player-hosted listing feedback
 
 - Player-hosted status must distinguish the session from its directory listing.
-- The Host detail is `Network session • <endpoint>`; the Guest detail is `Guest • Network session • <endpoint>`.
+- Live ordinary NET-04 shows the endpoint in the title strip and a standalone `Guest` role detail for the Guest. NET-04-R and frozen player-hosted views keep `Network session • <endpoint>` for Host and `Guest • Network session • <endpoint>` for Guest.
 - It must use confirmed `Directory: Registering…`, `Directory: Listed`, or `Directory: Unavailable` state.
 - Publication failure must keep the endpoint and lobby actions available without the static `Session is still running. Share the endpoint for direct connection.` line.
-- Eligible Retry publication must remain beside directory feedback and separate from Start match.
+- Eligible Retry publication must remain with directory feedback and separate from Start match. In live NET-04 it uses the relocated header button and only that visible button's pointer bounds. NET-04-R keeps its existing bounds. F5 remains available under the existing rules.
 - Pending publication retry must retain persistent progress and prevent duplicate activation.
 - Retry publication must retain its position after existing lobby actions in traversal.
 - Status overflow may take one body row without moving fixed results or actions.
 - Listing feedback must not open a modal or promise endpoint reachability.
-- NET-04-R must retain the same feedback treatment.
+- NET-04-R and frozen backdrops retain their legacy listing presentation. Frozen backdrops do not expose an active retry target.
 
 ## Dedicated role presentation
 
-- Do not show `Dedicated session` in the lobby header. The Guest keeps `Guest` in the existing detail row; the Host has no separate detail label.
-- Keep `Endpoint: <endpoint>` in its existing separate bounded line.
+- Do not show `Dedicated session` in the lobby header. The Guest keeps `Guest` as a detail; the Host has no separate detail label.
+- Live NET-04 puts the bare endpoint in the title strip and places the Guest guidance alongside the role detail. NET-04-R and frozen backdrops keep `Endpoint: <endpoint>` on the existing separate bounded line and the original guidance placement.
 - Do not show static Host consequence guidance in either lobby layout. The end confirmation communicates the consequence.
 - Guest guidance must say `The host controls this session. It ends when the host leaves.`
 - Guest guidance must wrap within at most two reserved header lines.
@@ -132,4 +140,4 @@ NET-SOLO and the hosting-specific functional contract own Start eligibility. UI 
 
 Connection, validity, content, and readiness reasons remain when applicable. The representative must focus Start match in the actual eligible one-player state. Solo eligibility does not change the NET-04 or NET-04-R layout. Retained Team settings/results and guest read-only coverage remain in their existing rows.
 
-Imported develop solo references UX-NET-04-032/033 map to UX-NET-04-043/044. Existing UX-NET-04-032–042 retain their aligned-panel geometry meanings.
+Imported develop solo references UX-NET-04-032/033 map to UX-NET-04-043/044. UX-NET-04-032–042 define lobby geometry, not solo eligibility.

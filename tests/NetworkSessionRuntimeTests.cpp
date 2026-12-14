@@ -3584,7 +3584,7 @@ D6R_TEST_CASE("UX-NET-04 ordinary panels align and retained settings sit beside 
                 f.menu.runtime.current.canonical->settings.mode = mode;
                 const auto before = lobbyConfigurationFingerprint(f.menu.runtime.snapshot());
                 f.draw();
-                const int top = retained ? (host || dedicated ? 476 : 500) : (dedicated ? (host ? 488 : 476) : 482);
+                const int top = retained ? (host || dedicated ? 476 : 500) : (host ? (dedicated ? 540 : 520) : 512);
                 const int bottom = retained ? 410 : (host ? 380 : 392);
                 const int width = retained ? 358 : 526;
                 D6R_REQUIRE(fill(40, bottom, width, top - bottom, Color(192)));
@@ -3594,7 +3594,9 @@ D6R_TEST_CASE("UX-NET-04 ordinary panels align and retained settings sit beside 
                     const int rosterBottom = host ? 160 : 196;
                     const int rosterTop = bottom - 8;
                     D6R_REQUIRE(fill(40, rosterBottom, width, rosterTop - rosterBottom, Color(192)));
-                    D6R_REQUIRE(fill(578, rosterBottom, 238, 482 - rosterBottom, Color(192)));
+                    const auto &settingsHeading = reviewTextQuad(f, "HOST MATCH SETTINGS");
+                    D6R_REQUIRE_EQ(float(top - 18), settingsHeading.vertices[0].y);
+                    D6R_REQUIRE(top > 482 && fill(578, rosterBottom, 238, top - rosterBottom, Color(192)));
                     D6R_REQUIRE(fill(42, rosterBottom + 2, 522, host ? 170 : 146, Color::WHITE));
                     D6R_REQUIRE(!fill(40, host ? 84 : 164, 220, 24, Color(192)));
                 } else {
@@ -3615,7 +3617,26 @@ D6R_TEST_CASE("UX-NET-04 ordinary panels align and retained settings sit beside 
                 if (!host) {
                     D6R_REQUIRE(f.text("Host settings and authoritative roster order are read-only."));
                     D6R_REQUIRE(f.text("Leave session") && !f.text("End for All") && !f.text("End session"));
-                    D6R_REQUIRE(!f.text("↻") && !f.text("Start match (disabled)"));
+                    D6R_REQUIRE(!f.text("↻") && !f.text("Start match") && !f.text("Start match (disabled)"));
+                    const float scale = std::min(1.35f, std::min(size.first / 850.0f, size.second / 700.0f));
+                    const int x = (size.first - int(850 * scale)) / 2 + int(750 * scale);
+                    const int y = (size.second - int(700 * scale)) / 2 + int(66 * scale);
+                    f.click(x, y); f.click(x, y, false);
+                    f.draw();
+                    D6R_REQUIRE(f.menu.confirmation == NetworkMenu::Confirmation::Leave && f.text("Leave session?"));
+                    D6R_REQUIRE(f.menu.runtime.pendingGuestCommands.empty());
+                    f.menu.confirmation = NetworkMenu::Confirmation::None;
+                }
+                if (!retained) {
+                    for (auto journey: {Client::NetworkJourney::Reconnecting, Client::NetworkJourney::HostEnded}) {
+                        f.menu.runtime.current.journey = journey;
+                        f.draw();
+                        const int rosterBottom = host ? 160 : 196;
+                        D6R_REQUIRE(fill(578, rosterBottom, 238, 482 - rosterBottom, Color(192)));
+                        D6R_REQUIRE(!fill(578, rosterBottom, 238, top - rosterBottom, Color(192)));
+                        D6R_REQUIRE_EQ(464.0f, reviewTextQuad(f, "HOST MATCH SETTINGS").vertices[0].y);
+                        D6R_REQUIRE(fill(40, rosterBottom, 526, bottom - 8 - rosterBottom, Color(192)));
+                    }
                 }
             }
     }
@@ -3646,24 +3667,26 @@ D6R_TEST_CASE("UX-NET-04 confirmed role titles and details stay in the live or f
             snap.publicSession = dedicated;
             snap.endpoint = {"127.0.0.1", 26660};
             snap.directoryAvailable = true;
-            std::vector<std::string> expectedDetails;
+            std::vector<std::string> legacyDetails;
             if (dedicated) {
-                if (!host) expectedDetails.push_back("Guest");
-                expectedDetails.push_back("Endpoint: " + endpoint);
+                if (!host) legacyDetails.push_back("Guest");
+                legacyDetails.push_back("Endpoint: " + endpoint);
             } else {
-                expectedDetails.push_back(std::string(host ? "" : "Guest • ") + "Network session • " + endpoint);
+                legacyDetails.push_back(std::string(host ? "" : "Guest • ") + "Network session • " + endpoint);
             }
             for (const auto journey : {Journey::Lobby, Journey::Reconnecting, Journey::HostEnded}) {
                 snap.journey = journey;
+                const bool live = journey == Journey::Lobby && !retained;
                 f.draw();
                 const std::string expectedTitle = std::string(host ? "Network Lobby (Host)" : "NETWORK LOBBY")
                     + (journey == Journey::Lobby ? "" : " • LAST CONFIRMED");
-                unsigned titles = 0;
+                unsigned titles = 0, endpoints = 0;
                 std::vector<std::string> details;
                 for (const auto &quad : f.recorder.quads) for (const auto &entry : f.font.fontCache.entryList) {
                     if (entry.texture != quad.material.getTexture()) continue;
                     const auto &text = entry.text;
                     const auto &position = quad.vertices[0];
+                    if (text.find(endpoint) != std::string::npos) ++endpoints;
                     if (text.find("Network Lobby") == 0 || text.find("NETWORK LOBBY") == 0) {
                         ++titles;
                         D6R_REQUIRE_EQ(expectedTitle, text);
@@ -3675,28 +3698,40 @@ D6R_TEST_CASE("UX-NET-04 confirmed role titles and details stay in the live or f
                         D6R_REQUIRE(text != "Host" && text.find("Host • ") != 0);
                         D6R_REQUIRE(text.find("Dedicated session") == std::string::npos);
                     }
-                    if (position.x == 42 && position.y >= 508 && position.y <= 528) {
+                    if (position.x == 42 && position.y >= 508 && position.y <= 528 && text != listed) {
                         details.push_back(text);
                         D6R_REQUIRE(quad.vertices[2].x <= 816);
                     }
                 }
                 D6R_REQUIRE_EQ(1u, titles);
-                D6R_REQUIRE_EQ(expectedDetails, details);
-                if (dedicated) {
+                if (live) {
+                    D6R_REQUIRE_EQ(1u, endpoints);
+                    D6R_REQUIRE(details.empty());
+                    const auto &title = reviewTextQuad(f, expectedTitle);
+                    const auto &address = reviewTextQuad(f, endpoint);
+                    D6R_REQUIRE_EQ(title.vertices[0].y, address.vertices[0].y);
+                    D6R_REQUIRE(address.vertices[0].x >= title.vertices[2].x + 12);
+                    D6R_REQUIRE_EQ(820.0f, address.vertices[2].x);
+                    D6R_REQUIRE_EQ(Color::WHITE, address.material.getColor());
+                    D6R_REQUIRE_EQ(!host, textAt("Guest", 42, 532));
+                } else if (dedicated) {
+                    D6R_REQUIRE_EQ(legacyDetails, details);
                     D6R_REQUIRE(textAt("Endpoint: " + endpoint, 42, 508));
                     D6R_REQUIRE_EQ(!host, textAt("Guest", 42, 528));
                 } else {
-                    D6R_REQUIRE(textAt(expectedDetails.front(), 42, host ? 528 : 516));
+                    D6R_REQUIRE_EQ(legacyDetails, details);
+                    D6R_REQUIRE(textAt(legacyDetails.front(), 42, host ? 528 : 516));
                 }
-                D6R_REQUIRE_EQ(dedicated && !host, textAt(guidance, 42, 488));
-                D6R_REQUIRE_EQ(host && !dedicated, textAt(listed, 42, 504));
+                D6R_REQUIRE_EQ(dedicated && !host, textAt(guidance, live ? 104 : 42, live ? 532 : 488));
+                D6R_REQUIRE_EQ(host && !dedicated, textAt(listed, 42, live ? 528 : 504));
                 D6R_REQUIRE(!f.text(registering) && !f.text(unavailable));
                 if (journey == Journey::Reconnecting)
                     D6R_REQUIRE(f.text(dedicated && host ? "HOST • RECONNECTING" : "RECONNECTING"));
                 if (journey == Journey::HostEnded)
                     D6R_REQUIRE(f.text("HOST ENDED SESSION") && f.text("Return to main menu"));
 
-                const int firstRoleY = retained && !host && !dedicated ? 440 : !retained && host ? 422 : 416;
+                const int firstRoleY = live ? (host ? (dedicated ? 484 : 464) : 456)
+                        : retained && !host && !dedicated ? 440 : !retained && host ? 422 : 416;
                 D6R_REQUIRE(textAt("Host", 42, firstRoleY));
                 D6R_REQUIRE(textAt("Connected", 142, firstRoleY) && textAt("Ready", 254, firstRoleY));
                 if (!retained || (!host && !dedicated))
@@ -3712,7 +3747,7 @@ D6R_TEST_CASE("UX-NET-04 confirmed role titles and details stay in the live or f
                 snap.directoryAvailable = false;
                 snap.directoryRegistering = true;
                 f.draw();
-                D6R_REQUIRE(textAt(registering, 42, 504) && !f.text(listed) && !f.text(unavailable));
+                D6R_REQUIRE(textAt(registering, 42, retained ? 504 : 528) && !f.text(listed) && !f.text(unavailable));
                 snap.directoryRegistering = false;
                 f.draw();
                 D6R_REQUIRE(f.text(unavailable) && !f.text(listed) && !f.text(registering));
@@ -3766,12 +3801,16 @@ D6R_TEST_CASE("UX-NET-04 current totals and first readiness blocker stay in thei
                         ++count;
             D6R_REQUIRE_EQ(1, count);
         };
-        requireText("2", retained ? 384 : 552, retained ? 458 : 464);
+        requireText("2", retained ? 384 : 552, retained ? 458 : 502);
         requireText("3", retained ? 384 : 552, retained ? 394 : 354);
         requireText("Waiting for Guest 2 to reconnect.", 42, 116);
         if (!retained) requireText("Lobby updated.", 42, 144);
         requireText("Not Ready", 48, 58);
-        requireText("Network session • 127.0.0.1:26660", 42, 528);
+        if (retained) requireText("Network session • 127.0.0.1:26660", 42, 528);
+        else {
+            D6R_REQUIRE_EQ(550.0f, reviewTextQuad(f, "127.0.0.1:26660").vertices[0].y);
+            D6R_REQUIRE(f.text("Reconnecting") && !f.text("Network Lobby (Host) • LAST CONFIRMED"));
+        }
         D6R_REQUIRE(f.text("Directory: Unavailable • Retry publication (F5)"));
         D6R_REQUIRE(!f.text("Session is still running. Share the endpoint for direct connection."));
         D6R_REQUIRE(!f.text("Optional scripts are disabled for network play."));
@@ -4028,8 +4067,8 @@ D6R_TEST_CASE("UX-NET-04 aligned participant body contains maximum membership at
         for (unsigned scroll: {0, 7, 14}) {
             f.menu.setupScroll = scroll;
             f.recorder.quads.clear(); f.recorder.draws.clear();
-            f.menu.drawPlayers(state, host, dedicated);
-            const unsigned visible = retained ? (host || dedicated ? 1 : 2) : (host ? 3 : 2);
+            f.menu.drawPlayers(f.menu.runtime.snapshot());
+            const unsigned visible = retained ? (host || dedicated ? 1 : 2) : (host ? (dedicated ? 6 : 5) : 4);
             std::size_t columns = 0;
             for (const auto &quad: f.recorder.quads) {
                 if (quad.material.getTexture() == Texture{}) continue;
@@ -4037,7 +4076,7 @@ D6R_TEST_CASE("UX-NET-04 aligned participant body contains maximum membership at
                 // All four textual columns fit the white body, not its fixed heading.
                 D6R_REQUIRE(quad.vertices[0].y >= (retained ? 412 : (host ? 382 : 394)));
                 D6R_REQUIRE(quad.vertices[2].y <= (retained ? (host || dedicated ? 434 : 458)
-                                                           : (dedicated ? (host ? 446 : 434) : 440)));
+                                                           : (host ? (dedicated ? 500 : 480) : 472)));
             }
             D6R_REQUIRE_EQ(std::size_t(visible * 4), columns);
             if (scroll == 14) D6R_REQUIRE(f.text("Guest 15"));
@@ -4068,7 +4107,7 @@ D6R_TEST_CASE("UX-NET-04 wheel handler reaches every participant in three and fi
         };
         const auto drawParticipants = [&] {
             f.recorder.quads.clear(); f.recorder.draws.clear();
-            f.menu.drawPlayers(state, host, dedicated); // Do not mistake a roster owner label for a participant row.
+            f.menu.drawPlayers(f.menu.runtime.snapshot()); // Do not mistake a roster owner label for a participant row.
         };
         wheel(100); // Reset through input, not setupScroll injection.
         D6R_REQUIRE_EQ(0, f.menu.setupScroll);
@@ -4080,10 +4119,15 @@ D6R_TEST_CASE("UX-NET-04 wheel handler reaches every participant in three and fi
             wheel(-1);
         }
         D6R_REQUIRE_EQ(std::size_t(count), seen.size());
-        const int maximum = static_cast<int>(count) - (retained ? 1 : (host ? 3 : 2));
+        const int maximum = std::max(0, static_cast<int>(count) - (retained ? 1 : (host ? (dedicated ? 6 : 5) : 4)));
         D6R_REQUIRE_EQ(maximum, f.menu.setupScroll);
         wheel(-100); D6R_REQUIRE_EQ(maximum, f.menu.setupScroll);
         drawParticipants(); D6R_REQUIRE(f.text("Guest " + std::to_string(count)));
+        if (!retained) {
+            f.draw();
+            D6R_REQUIRE(f.text("Person " + std::to_string(count)));
+            D6R_REQUIRE(f.text("PARTICIPANTS") && f.text("PLAYERS AND CONTROLS"));
+        }
         wheel(100); D6R_REQUIRE_EQ(0, f.menu.setupScroll);
         drawParticipants(); D6R_REQUIRE(f.text("Host"));
         D6R_REQUIRE(f.menu.runtime.pendingHostCommands.empty());
@@ -4615,11 +4659,55 @@ D6R_TEST_CASE("Player-hosted match omits unavailable directory status and pointe
     requireNoStaticMatchNotices(f);
     runtime.current.directoryAvailable = false;
     runtime.current.presentation.degraded = runtime.current.presentation.resynchronizing = false;
-    f.lobby();
-    runtime.publisher = std::make_unique<Client::DirectoryPublisher>();
-    f.draw(); D6R_REQUIRE(f.text(unavailable));
-    f.click(100, 512); f.click(100, 512, false);
-    D6R_REQUIRE(runtime.publisher->busy());
+    for (const auto &size: {std::pair{850, 700}, std::pair{1280, 720}}) {
+        f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
+        const float scale = std::min(float(size.first) / 850, float(size.second) / 700);
+        const auto click = [&](int x, int y) {
+            const int px = (size.first - int(850 * scale)) / 2 + int(x * scale);
+            const int py = (size.second - int(700 * scale)) / 2 + int(y * scale);
+            f.click(px, py); f.click(px, py, false);
+        };
+        for (bool retained: {false, true}) {
+            f.lobby(true, retained);
+            runtime.publisher = std::make_unique<Client::DirectoryPublisher>();
+            f.draw(); D6R_REQUIRE(f.text(unavailable));
+            const int retryY = retained ? 512 : 534;
+            const auto &retry = reviewTextQuad(f, unavailable);
+            D6R_REQUIRE(retry.vertices[0].y >= retryY - 10 && retry.vertices[2].y < 548);
+            click(100, retained ? 534 : 512);
+            D6R_REQUIRE(!runtime.publisher->busy());
+            click(100, retryY);
+            D6R_REQUIRE(runtime.publisher->busy());
+
+            runtime.publisher = std::make_unique<Client::DirectoryPublisher>();
+            runtime.current.directoryRegistering = true;
+            f.draw(); D6R_REQUIRE(f.text(registering) && !f.text(unavailable));
+            click(100, retryY);
+            D6R_REQUIRE(!runtime.publisher->busy());
+            runtime.current.directoryAvailable = true;
+            runtime.current.directoryRegistering = false;
+            f.draw(); D6R_REQUIRE(f.text(listed) && !f.text(unavailable));
+            click(100, retryY);
+            runtime.current.directoryAvailable = false;
+            click(100, retryY); // Unavailable, but the retry button has not been painted yet.
+            D6R_REQUIRE(!runtime.publisher->busy());
+            f.key(SDLK_F5);
+            D6R_REQUIRE(runtime.publisher->busy());
+
+            runtime.publisher = std::make_unique<Client::DirectoryPublisher>();
+            f.draw(); D6R_REQUIRE(f.text(unavailable));
+            runtime.current.canonical->result.available = !retained; // Still eligible, but the layout moved.
+            const int newRetryY = retained ? 534 : 512;
+            click(100, retryY);
+            click(100, newRetryY);
+            D6R_REQUIRE(!runtime.publisher->busy());
+            f.draw(); D6R_REQUIRE(f.text(unavailable));
+            click(100, retryY);
+            D6R_REQUIRE(!runtime.publisher->busy());
+            click(100, newRetryY);
+            D6R_REQUIRE(runtime.publisher->busy());
+        }
+    }
 }
 
 D6R_TEST_CASE("Non-final renderer paints full-client countdown curtain before readable score and status overlays only") {
@@ -6209,18 +6297,40 @@ D6R_TEST_CASE("public reviewed headers failure recovery and full setup slots sta
             + "." + std::string(63, 'c') + "." + std::string(61, 'd');
     for (const auto &size : {std::pair{850, 700}, std::pair{1280, 720}}) {
         f.video.screen = ScreenParameters(size.first, size.second, 24, 24, 0, false);
-        for (bool host : {false, true}) {
+        for (bool host : {false, true}) for (bool dedicated : {false, true}) {
             f.lobby(host);
-            menu.runtime.current.publicSession = true;
+            menu.runtime.current.publicSession = dedicated;
             menu.runtime.current.endpoint = {longestEndpoint, 65535};
             f.draw();
-            const auto endpoints = textQuads("Endpoint:");
+            D6R_REQUIRE(textQuads("Endpoint:").empty());
+            const auto endpoints = textQuads(std::string(63, 'a') + ".");
             D6R_REQUIRE_EQ(1u, endpoints.size());
-            D6R_REQUIRE_EQ(508.0f, endpoints.front().vertices[0].y);
-            D6R_REQUIRE(endpoints.front().vertices[2].x <= 816);
+            const std::string title = host ? "Network Lobby (Host)" : "NETWORK LOBBY";
+            const auto &titleQuad = reviewTextQuad(f, title);
+            D6R_REQUIRE_EQ(titleQuad.vertices[0].y, endpoints.front().vertices[0].y);
+            D6R_REQUIRE(endpoints.front().vertices[0].x >= titleQuad.vertices[2].x + 12);
+            D6R_REQUIRE_EQ(820.0f, endpoints.front().vertices[2].x);
+            D6R_REQUIRE(!f.text(longestEndpoint + ":65535"));
             D6R_REQUIRE(!f.text("You control this session. Leaving ends it for everyone."));
-            D6R_REQUIRE_EQ(!host, f.text("The host controls this session. It ends when the host leaves."));
-            D6R_REQUIRE(!f.text("Directory: Listed") && !f.text("Directory: Unavailable • Retry publication (F5)"));
+            D6R_REQUIRE_EQ(dedicated && !host, f.text("The host controls this session. It ends when the host leaves."));
+            D6R_REQUIRE(!f.text("Directory: Listed"));
+            D6R_REQUIRE_EQ(host && !dedicated, f.text("Directory: Unavailable • Retry publication (F5)"));
+
+            // Admitted DNS names are ASCII; feed the renderer multibyte text directly
+            // to verify its clipping still preserves each whole character.
+            std::string multibyte;
+            for (int i = 0; i < 100; ++i) multibyte += u8"é";
+            menu.runtime.current.endpoint.host = multibyte;
+            f.draw();
+            const auto clipped = textQuads(u8"é");
+            D6R_REQUIRE_EQ(1u, clipped.size());
+            const auto entry = std::find_if(f.font.fontCache.entryList.begin(), f.font.fontCache.entryList.end(),
+                    [&](const auto &item) { return item.texture == clipped.front().material.getTexture(); });
+            D6R_REQUIRE(entry != f.font.fontCache.entryList.end());
+            const auto marker = entry->text.find(u8"…:65535");
+            D6R_REQUIRE(marker != std::string::npos && marker > 0 && marker % 2 == 0);
+            D6R_REQUIRE_EQ(multibyte.substr(0, marker) + u8"…:65535", entry->text);
+            D6R_REQUIRE_EQ(820.0f, clipped.front().vertices[2].x);
         }
 
         menu.runtime.current = {};
@@ -9248,6 +9358,118 @@ D6R_TEST_CASE("issue-227 dedicated initial and following lobby admission preserv
 
 D6R_TEST_CASE("issue-227 dedicated admission preserves mixed lobby readiness") {
     verifyLobbyAdmissionReadiness(true, LobbyReadinessCase::Mixed);
+}
+
+D6R_TEST_CASE("issue-239 direct dedicated Guest sees endpoint in live lobby title strip") {
+    using namespace std::chrono_literals;
+    using Journey = Client::NetworkJourney;
+    namespace fs = std::filesystem;
+    const Network::Endpoint endpoint{"127.0.0.1", unusedLoopbackPort()};
+    const auto root = fs::temp_directory_path() / ("d6r-239-" + std::to_string(endpoint.port));
+    D6R_REQUIRE(fs::create_directory(root));
+    struct RemoveRoot {
+        fs::path path;
+        ~RemoveRoot() { std::error_code ignored; fs::remove_all(path, ignored); }
+    } removeRoot{root};
+    fs::permissions(root, fs::perms::owner_all);
+
+    ReviewMenuFixture f; // 850x700 logical and client dimensions.
+    auto &menu = f.menu;
+    Client::NetworkSessionRuntime controller;
+    Server::ServerConfig config;
+    config.dedicated = config.transportEnabled = true;
+    config.localPlayers = 0;
+    config.listenEndpoint = endpoint;
+    config.resourcePath = D6R_TEST_RESOURCE_DIR;
+    config.readinessSocket = (root / "ready.sock").string();
+    std::atomic<bool> stop{false};
+    Server::AdmissionRuntimeDependencies dependencies;
+    dependencies.cancelled = [&] { return stop.load(); };
+    std::ostringstream serverOutput;
+    auto service = std::async(std::launch::async, [&] {
+        return Server::HeadlessServer(config, dependencies).run(serverOutput);
+    });
+    struct StopService {
+        std::atomic<bool> &stop;
+        std::future<int> &service;
+        ~StopService() { stop = true; service.wait(); }
+    } stopService{stop, service};
+    const auto waitFor = [&](auto predicate) {
+        const auto deadline = std::chrono::steady_clock::now() + 10s;
+        while (!predicate() && std::chrono::steady_clock::now() < deadline) {
+            controller.update();
+            menu.update(.005f);
+            std::this_thread::sleep_for(5ms);
+        }
+        return predicate();
+    };
+    D6R_REQUIRE(waitFor([&] { return Server::DedicatedReadiness::check(config.readinessSocket); }));
+    D6R_REQUIRE(controller.join(endpoint, config.resourcePath, {player("Controller")}));
+    D6R_REQUIRE(waitFor([&] { return controller.snapshot().journey == Journey::Lobby; }));
+    const auto incumbent = controller.snapshot();
+    D6R_REQUIRE(incumbent.host && incumbent.publicSession && incumbent.canonical);
+    D6R_REQUIRE_EQ(std::size_t(1), incumbent.canonical->participants.size());
+
+    menu.enterDirectSetup();
+    menu.address = endpoint.host;
+    menu.port = std::to_string(endpoint.port);
+    f.draw();
+    D6R_REQUIRE(f.text("Connect"));
+    f.click(425, 98);
+    f.click(425, 98, false);
+    D6R_REQUIRE(waitFor([&] { return menu.runtime.snapshot().journey == Journey::Lobby; }));
+    const auto guest = menu.runtime.snapshot();
+    D6R_REQUIRE(!guest.host && guest.publicSession && guest.localParticipantId && guest.canonical);
+    D6R_REQUIRE_EQ(incumbent.localParticipantId, guest.canonical->hostParticipantId);
+    D6R_REQUIRE(guest.localParticipantId != guest.canonical->hostParticipantId && !guest.canonical->result.available);
+    D6R_REQUIRE_EQ(std::size_t(2), guest.canonical->participants.size());
+    D6R_REQUIRE_EQ(endpoint.host, guest.endpoint.host);
+    D6R_REQUIRE_EQ(endpoint.port, guest.endpoint.port);
+
+    f.draw();
+    const auto &title = reviewTextQuad(f, "NETWORK LOBBY");
+    const std::string confirmedEndpoint = guest.endpoint.host + ':' + std::to_string(guest.endpoint.port);
+    const Test::RecordingRenderer::Quad *endpointQuad = nullptr;
+    for (const auto &quad: f.recorder.quads)
+        for (const auto &entry: f.font.fontCache.entryList)
+            if (entry.texture == quad.material.getTexture() && entry.text.find(confirmedEndpoint) != std::string::npos) {
+                D6R_REQUIRE(endpointQuad == nullptr);
+                endpointQuad = &quad;
+            }
+    D6R_REQUIRE(endpointQuad != nullptr);
+    D6R_REQUIRE_EQ(title.vertices[0].y, endpointQuad->vertices[0].y);
+    D6R_REQUIRE(title.vertices[2].x < endpointQuad->vertices[0].x);
+    D6R_REQUIRE(endpointQuad->vertices[2].x >= 810 && endpointQuad->vertices[2].x <= 824);
+
+    const auto lobbyPanel = [&](const std::string &heading, int left, int right) -> const Test::RecordingRenderer::Quad & {
+        const auto &text = reviewTextQuad(f, heading);
+        const auto panel = std::find_if(f.recorder.quads.begin(), f.recorder.quads.end(), [&](const auto &quad) {
+            return quad.material.getTexture() == Texture{} && quad.material.getColor() == Color(192)
+                && quad.vertices[0].x == left && quad.vertices[2].x == right
+                && quad.vertices[0].y < text.vertices[0].y && quad.vertices[2].y == text.vertices[0].y + 18;
+        });
+        D6R_REQUIRE(panel != f.recorder.quads.end());
+        return *panel;
+    };
+    const auto &participants = lobbyPanel("PARTICIPANTS", 40, 566);
+    const auto &settings = lobbyPanel("HOST MATCH SETTINGS", 578, 816);
+    const auto &roster = lobbyPanel("PLAYERS AND CONTROLS", 40, 566);
+    D6R_REQUIRE(participants.vertices[2].y - participants.vertices[0].y > 84);
+    D6R_REQUIRE(settings.vertices[2].y - settings.vertices[0].y > 286);
+    D6R_REQUIRE_EQ(participants.vertices[2].y, settings.vertices[2].y);
+    D6R_REQUIRE_EQ(196.0f, roster.vertices[0].y);
+    D6R_REQUIRE_EQ(384.0f, roster.vertices[2].y);
+    D6R_REQUIRE_EQ(roster.vertices[0].y, settings.vertices[0].y);
+    D6R_REQUIRE(roster.vertices[2].y < participants.vertices[0].y);
+
+    const auto &guidance = reviewTextQuad(f, "The host controls this session. It ends when the host leaves.");
+    const auto &readOnly = reviewTextQuad(f, "Host settings and authoritative roster order are read-only.");
+    const auto &leave = reviewTextQuad(f, "Leave session");
+    D6R_REQUIRE(guidance.vertices[0].y >= participants.vertices[2].y && guidance.vertices[0].y >= settings.vertices[2].y
+                && guidance.vertices[2].y <= title.vertices[0].y && guidance.vertices[2].x <= 824);
+    D6R_REQUIRE(readOnly.vertices[2].y <= roster.vertices[0].y && readOnly.vertices[0].y > leave.vertices[2].y);
+    D6R_REQUIRE(leave.vertices[0].x >= 645 && leave.vertices[0].y >= 54
+                && leave.vertices[2].x <= 820 && leave.vertices[2].y <= 78);
 }
 #endif
 
