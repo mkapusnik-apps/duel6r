@@ -92,9 +92,65 @@ jobs:
       retention_days: 1
       directory_default_url: https://staging.duel.netusite.cz
 
+  windows-smoke:
+    name: Windows x64 Wine compatibility smoke
+    needs: [source, build]
+    runs-on: self-hosted
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    outputs:
+      zip_sha256: ${{ steps.smoke.outputs.zip_sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.source.outputs.sanity_sha }}
+          persist-credentials: false
+
+      - name: Download combined nightly ZIP
+        uses: actions/download-artifact@v8
+        with:
+          name: nightly-release-asset
+          path: nightly-input
+
+      - name: Build Linux Wine smoke environment
+        run: |
+          docker build --platform linux/amd64 --file docker/nightly-windows-smoke.Dockerfile \
+            --tag "duel6r-wine:ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" .
+
+      - name: Launch packaged Windows client and start Local Play
+        id: smoke
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.sanity_sha }}
+        run: |
+          bash docker/run-nightly-windows-smoke.sh \
+            "duel6r-wine:ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            nightly-input/duel6r-nightly.zip "$SOURCE_SHA" nightly-windows-smoke
+          zip_sha256="$(cat nightly-windows-smoke/passed-zip-sha256.txt)"
+          [[ "$zip_sha256" =~ ^[0-9a-f]{64}$ ]]
+          echo "zip_sha256=${zip_sha256}" >> "$GITHUB_OUTPUT"
+
+      - name: Retain Windows compatibility smoke evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-windows-compatibility-smoke-attempt-${{ github.run_attempt }}
+          path: nightly-windows-smoke/
+          retention-days: 7
+
+      - name: Remove this attempt's local Wine image
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          image="duel6r-wine:ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if ! timeout -k 5s 15s docker image rm --no-prune "$image"; then
+            echo "::warning::Could not remove local Wine image ${image}."
+          fi
+
   release:
     name: Publish nightly release
-    needs: [source, build, macos]
+    needs: [source, build, macos, windows-smoke]
     runs-on: self-hosted
     permissions:
       contents: write
@@ -118,11 +174,16 @@ jobs:
           merge-multiple: true
           path: release-assets/macos
 
-      - name: Validate nightly artifact
+      - name: Verify the release ZIP is the tested nightly artifact
         shell: bash
+        env:
+          TESTED_ZIP_SHA256: ${{ needs.windows-smoke.outputs.zip_sha256 }}
         run: |
-          test -s release-assets/duel6r-nightly.zip
-          unzip -t release-assets/duel6r-nightly.zip
+          if [[ ! "$TESTED_ZIP_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Missing successful Windows compatibility smoke ZIP digest."
+            exit 1
+          fi
+          printf '%s  %s\n' "$TESTED_ZIP_SHA256" release-assets/duel6r-nightly.zip | sha256sum -c
 
       - name: Move nightly tag
         uses: mkapusnik-apps/commons/tag@v1

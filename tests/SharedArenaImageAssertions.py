@@ -566,6 +566,15 @@ def assert_score_overlay_closed(data, with_score, label, players, teams):
     return similarity
 
 
+def assert_start_prompt(data, label):
+    center = region_pixels(data, WIDTH // 2 - 130, HEIGHT // 2 - 8,
+                           WIDTH // 2 + 130, HEIGHT // 2 + 8)
+    if fraction(center, lambda rgb: rgb == (255, 204, 204)) < .25:
+        fail(f"{label}: statistics confirmation panel not rendered")
+    if fraction(center, lambda rgb: rgb[0] > 200 and rgb[1] < 80 and rgb[2] < 80) < .01:
+        fail(f"{label}: confirmation text not rendered")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("image")
@@ -590,12 +599,7 @@ def main():
     data = load_rgb(args.image, args.client_height)
     horizontal, vertical, edge_count, edge_total = assert_shared_viewport(data, args.label, args.client_height)
     if args.start_prompt:
-        center = region_pixels(data, WIDTH // 2 - 130, HEIGHT // 2 - 8,
-                               WIDTH // 2 + 130, HEIGHT // 2 + 8)
-        if fraction(center, lambda rgb: rgb == (255, 204, 204)) < .25:
-            fail(f"{args.label}: statistics confirmation panel not rendered")
-        if fraction(center, lambda rgb: rgb[0] > 200 and rgb[1] < 80 and rgb[2] < 80) < .01:
-            fail(f"{args.label}: confirmation text not rendered")
+        assert_start_prompt(data, args.label)
     elif args.live_ready:
         left, width, rows = ranking_geometry(args.players, args.teams)
         values = region_pixels(data, left + 1, 7, left + width - 1, 17)
