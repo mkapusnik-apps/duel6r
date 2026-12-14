@@ -4,7 +4,7 @@ The float32 transform is Menu.cpp::initializePresentation, not a new game layout
 Multi-anchor checks follow MenuTransferFrame / SharedArenaImageAssertions. They
 recognize a route boundary, never certify content, animation or visual acceptance.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import struct
 
@@ -77,7 +77,7 @@ def recognize(rgb, canvas, anchors):
     require(isinstance(anchors, list) and 1 <= len(anchors) <= 20, "invalid anchor set")
     observations = []
     for anchor in anchors:
-        space = Canvas(canvas.width, canvas.height, anchor.get("network", False))
+        space = replace(canvas, network=anchor.get("network", False))
         left, top, right, bottom = space.box(anchor["box"])
         color, tolerance = anchor["rgb"], anchor.get("tolerance", 12)
         require(len(color) == 3 and all(isinstance(c, int) and 0 <= c <= 255 for c in color)

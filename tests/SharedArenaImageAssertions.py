@@ -69,11 +69,11 @@ def fail(message):
     raise AssertionError(message)
 
 
-def load_rgb(path, client_height=HEIGHT):
+def load_rgb(path, client_height=HEIGHT, client_width=WIDTH):
     width, height = map(int, subprocess.check_output(
         ["identify", "-format", "%w %h", path], text=True, timeout=10).split())
-    if (width, height) != (WIDTH, client_height):
-        fail(f"{path}: expected {WIDTH}x{client_height}, got {width}x{height}")
+    if (width, height) != (client_width, client_height):
+        fail(f"{path}: expected {client_width}x{client_height}, got {width}x{height}")
     pixels = subprocess.check_output(
         ["convert", path, "-alpha", "off", "-depth", "8", "rgb:-"], timeout=10)
     expected = width * height * 3
@@ -82,8 +82,8 @@ def load_rgb(path, client_height=HEIGHT):
     return pixels
 
 
-def pixel(data, x, y):
-    offset = (y * WIDTH + x) * 3
+def pixel(data, x, y, client_width=WIDTH):
+    offset = (y * client_width + x) * 3
     return data[offset], data[offset + 1], data[offset + 2]
 
 
@@ -105,8 +105,8 @@ def blue_strength(rgb):
     return blue - max(red, green)
 
 
-def region_pixels(data, left, top, right, bottom):
-    return [pixel(data, x, y)
+def region_pixels(data, left, top, right, bottom, client_width=WIDTH):
+    return [pixel(data, x, y, client_width)
             for y in range(top, bottom)
             for x in range(left, right)]
 
@@ -152,13 +152,13 @@ def max_red_run(values):
     return longest
 
 
-def assert_shared_viewport(data, label, client_height=HEIGHT):
+def assert_shared_viewport(data, label, client_height=HEIGHT, client_width=WIDTH):
     # Historical split views drew pure-red borders through these center bands.
-    horizontal = max(max_red_run([pixel(data, x, y) for x in range(WIDTH)])
+    horizontal = max(max_red_run([pixel(data, x, y, client_width) for x in range(client_width)])
                      for y in range(client_height // 2 - 6, client_height // 2 + 6))
-    vertical = max(max_red_run([pixel(data, x, y) for y in range(client_height)])
-                   for x in range(634, 646))
-    if horizontal >= WIDTH // 3:
+    vertical = max(max_red_run([pixel(data, x, y, client_width) for y in range(client_height)])
+                   for x in range(client_width // 2 - 6, client_width // 2 + 6))
+    if horizontal >= client_width // 3:
         fail(f"{label}: split-like horizontal red divider run: {horizontal}px")
     if vertical >= client_height // 3:
         fail(f"{label}: split-like vertical red divider run: {vertical}px")
@@ -166,20 +166,20 @@ def assert_shared_viewport(data, label, client_height=HEIGHT):
     # Record edge coverage for diagnostics. Some shipped maps intentionally
     # leave black border areas, so this is not itself a pass/fail criterion.
     edge_samples = []
-    for x in range(0, WIDTH, 8):
-        edge_samples.extend((pixel(data, x, 0), pixel(data, x, client_height - 1)))
+    for x in range(0, client_width, 8):
+        edge_samples.extend((pixel(data, x, 0, client_width), pixel(data, x, client_height - 1, client_width)))
     for y in range(0, client_height, 8):
-        edge_samples.extend((pixel(data, 0, y), pixel(data, WIDTH - 1, y)))
+        edge_samples.extend((pixel(data, 0, y, client_width), pixel(data, client_width - 1, y, client_width)))
     non_black = sum(max(rgb) > 8 for rgb in edge_samples)
     return horizontal, vertical, non_black, len(edge_samples)
 
 
-def ranking_geometry(players, teams):
+def ranking_geometry(players, teams, client_width=WIDTH):
     longest = 3
     if teams:
         longest = max(longest, *(len(name) for name in TEAM_NAMES[:teams]))
     width = (longest + 6) * 8
-    return WIDTH - width - 3, width, players + teams
+    return client_width - width - 3, width, players + teams
 
 
 def assert_live_ranking(data, without_ranking, label, players, teams):
@@ -566,9 +566,9 @@ def assert_score_overlay_closed(data, with_score, label, players, teams):
     return similarity
 
 
-def assert_start_prompt(data, label):
-    center = region_pixels(data, WIDTH // 2 - 130, HEIGHT // 2 - 8,
-                           WIDTH // 2 + 130, HEIGHT // 2 + 8)
+def assert_start_prompt(data, label, client_height=HEIGHT, client_width=WIDTH):
+    center = region_pixels(data, client_width // 2 - 130, client_height // 2 - 8,
+                           client_width // 2 + 130, client_height // 2 + 8, client_width)
     if fraction(center, lambda rgb: rgb == (255, 204, 204)) < .25:
         fail(f"{label}: statistics confirmation panel not rendered")
     if fraction(center, lambda rgb: rgb[0] > 200 and rgb[1] < 80 and rgb[2] < 80) < .01:

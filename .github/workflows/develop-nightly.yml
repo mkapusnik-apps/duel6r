@@ -2,54 +2,98 @@ name: Develop - Nightly
 
 on:
   workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Verify a pinned branch commit without release or deployment
+        type: boolean
+        default: false
+      candidate_sha:
+        description: Full reviewed branch commit SHA (required only for verify_only)
+        type: string
+        default: ''
 
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ inputs.verify_only && format('{0} - Verify', github.workflow) || github.workflow }}
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   source:
-    name: Capture sanity source
+    name: Capture nightly source
     runs-on: ubuntu-latest
     outputs:
-      sanity_sha: ${{ steps.capture.outputs.sanity_sha }}
+      source_sha: ${{ steps.capture.outputs.source_sha }}
     steps:
-      - name: Require the sanity tag invocation
+      - name: Require sanity for publication or a pinned branch for verification
         id: capture
         shell: bash
+        env:
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
         run: |
-          if [[ "${GITHUB_REF}" != "refs/tags/sanity" ]]; then
-            echo "::error::Develop - Nightly must be dispatched from refs/tags/sanity; received ${GITHUB_REF}."
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/* || ! "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ \
+                  || "$CANDIDATE_SHA" != "$GITHUB_SHA" || "$CANDIDATE_SHA" != "$GITHUB_WORKFLOW_SHA" ]]; then
+              echo "::error::Verification requires a branch dispatch whose workflow and source both equal the full candidate_sha."
+              exit 1
+            fi
+          elif [[ "$GITHUB_REF" != refs/tags/sanity || -n "$CANDIDATE_SHA" ]]; then
+            echo "::error::Publication requires refs/tags/sanity and an empty candidate_sha; received ${GITHUB_REF}."
             exit 1
           fi
-          echo "sanity_sha=${GITHUB_SHA}" >> "${GITHUB_OUTPUT}"
+          printf 'Selected nightly source %s (verify_only=%s)\n' "$GITHUB_SHA" "$VERIFY_ONLY"
+          echo "source_sha=${GITHUB_SHA}" >> "${GITHUB_OUTPUT}"
 
   build:
     name: Nightly Build
     needs: [source]
-    runs-on: self-hosted
+    runs-on: ${{ inputs.verify_only && 'ubuntu-24.04' || 'self-hosted' }}
+    outputs:
+      archive_id: ${{ steps.upload.outputs.artifact-id }}
     permissions:
       contents: read
       packages: read
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.source.outputs.sanity_sha }}
+          ref: ${{ needs.source.outputs.source_sha }}
+          persist-credentials: false
 
       - name: Log in to GHCR
+        if: ${{ !inputs.verify_only }}
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Resolve Linux tool version from the captured sanity source
+      - name: Select Linux tools from the captured source
         id: linux-tools
-        run: bash docker/resolve-tool-image.sh ghcr.io/${{ github.repository }}/build Dockerfile >> "$GITHUB_OUTPUT"
+        env:
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            image="duel6r-verify-linux:${GITHUB_SHA}"
+            docker build --platform linux/amd64 --tag "$image" .
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          else
+            bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build" Dockerfile >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Resolve Windows cross tool version from the captured sanity source
+      - name: Select Windows cross tools from the captured source
         id: windows-tools
-        run: bash docker/resolve-tool-image.sh ghcr.io/${{ github.repository }}/build-w64 Dockerfile.windows-cross >> "$GITHUB_OUTPUT"
+        env:
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            image="duel6r-verify-w64:${GITHUB_SHA}"
+            docker build --platform linux/amd64 --file Dockerfile.windows-cross --tag "$image" .
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          else
+            bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build-w64" Dockerfile.windows-cross >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build Linux nightly files inside shared bundle
         run: |
@@ -73,11 +117,13 @@ jobs:
         working-directory: build
         run: zip -r ../duel6r-nightly.zip .
 
-      - name: Upload nightly artifact
+      - name: Transfer the combined ZIP to the Wine smoke
+        id: upload
         uses: actions/upload-artifact@v7
         with:
-          name: nightly-release-asset
+          name: nightly-windows-smoke-input-attempt-${{ github.run_attempt }}
           path: duel6r-nightly.zip
+          compression-level: 0
           if-no-files-found: error
           retention-days: 1
 
@@ -88,14 +134,94 @@ jobs:
       contents: read
     uses: ./.github/workflows/macos-build.yml
     with:
-      source_sha: ${{ needs.source.outputs.sanity_sha }}
+      source_sha: ${{ needs.source.outputs.source_sha }}
       retention_days: 1
       directory_default_url: https://staging.duel.netusite.cz
+      nightly_smoke: true
+
+  arm64-candidate:
+    name: Linux ARM64 nightly Local Play candidate
+    needs: [source]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 165
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SOURCE_SHA: ${{ needs.source.outputs.source_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.source.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        if: ${{ !inputs.verify_only }}
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Select native ARM64 tools from the captured source
+        id: tools
+        timeout-minutes: 125
+        env:
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          if [[ "$VERIFY_ONLY" == true ]]; then
+            image="duel6r-verify-arm64:${GITHUB_SHA}"
+            docker build --platform linux/arm64 --tag "$image" .
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          else
+            bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build-arm64" Dockerfile 7200 >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and archive the separate native ARM64 package
+        env:
+          TOOL_IMAGE: ${{ steps.tools.outputs.image }}
+        run: |
+          test "$(uname -m)" = aarch64
+          bash docker/run-with-daemon-workspace.sh \
+            -e D6R_DIRECTORY_DEFAULT_URL=https://staging.duel.netusite.cz \
+            -e BUILD_TESTING=OFF -e RUN_TESTS=OFF -e CLEAN_OUTPUT_DIR=ON "$TOOL_IMAGE"
+          tar -czf duel6r-linux-aarch64.tar.gz -C build .
+          sha256sum duel6r-linux-aarch64.tar.gz > duel6r-linux-aarch64.tar.gz.sha256
+
+      - name: Launch the extracted ARM64 package in an offline native container
+        timeout-minutes: 6
+        env:
+          TOOL_IMAGE: ${{ steps.tools.outputs.image }}
+        run: |
+          bash docker/run-nightly-arm64-smoke.sh "$TOOL_IMAGE" \
+            duel6r-linux-aarch64.tar.gz "$SOURCE_SHA" nightly-arm64-smoke
+          python3 docker/nightly-native-smoke.py verify linux-aarch64 \
+            duel6r-linux-aarch64.tar.gz "$SOURCE_SHA" nightly-arm64-smoke/observations/passed.json
+          sha256sum -c duel6r-linux-aarch64.tar.gz.sha256
+
+      - name: Upload the tested ARM64 candidate (not Pi hardware acceptance)
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-arm64-candidate-${{ needs.source.outputs.source_sha }}-attempt-${{ github.run_attempt }}
+          path: |
+            duel6r-linux-aarch64.tar.gz
+            duel6r-linux-aarch64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Retain ARM64 nightly smoke evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-arm64-local-play-smoke-attempt-${{ github.run_attempt }}
+          path: nightly-arm64-smoke/
+          if-no-files-found: ignore
+          retention-days: 7
 
   windows-smoke:
     name: Windows x64 Wine compatibility smoke
     needs: [source, build]
-    runs-on: self-hosted
+    runs-on: ${{ inputs.verify_only && 'ubuntu-24.04' || 'self-hosted' }}
     timeout-minutes: 12
     permissions:
       contents: read
@@ -104,13 +230,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.source.outputs.sanity_sha }}
+          ref: ${{ needs.source.outputs.source_sha }}
           persist-credentials: false
+
+      - name: Require the combined ZIP artifact ID
+        shell: bash
+        env:
+          ARCHIVE_ID: ${{ needs.build.outputs.archive_id }}
+        run: '[[ "$ARCHIVE_ID" =~ ^[0-9]+$ ]]'
 
       - name: Download combined nightly ZIP
         uses: actions/download-artifact@v8
         with:
-          name: nightly-release-asset
+          artifact-ids: ${{ needs.build.outputs.archive_id }}
           path: nightly-input
 
       - name: Build Linux Wine smoke environment
@@ -122,7 +254,7 @@ jobs:
         id: smoke
         shell: bash
         env:
-          SOURCE_SHA: ${{ needs.source.outputs.sanity_sha }}
+          SOURCE_SHA: ${{ needs.source.outputs.source_sha }}
         run: |
           bash docker/run-nightly-windows-smoke.sh \
             "duel6r-wine:ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
@@ -148,31 +280,43 @@ jobs:
             echo "::warning::Could not remove local Wine image ${image}."
           fi
 
-  release:
-    name: Publish nightly release
+  verify-assets:
+    name: Verify the shared nightly archives and smoke receipts
     needs: [source, build, macos, windows-smoke]
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
-      packages: write
+      contents: read
+    outputs:
+      archive_id: ${{ steps.verified.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.source.outputs.sanity_sha }}
+          ref: ${{ needs.source.outputs.source_sha }}
           persist-credentials: false
 
-      - name: Download nightly artifact
+      - name: Require the combined ZIP artifact ID
+        shell: bash
+        env:
+          ARCHIVE_ID: ${{ needs.build.outputs.archive_id }}
+        run: '[[ "$ARCHIVE_ID" =~ ^[0-9]+$ ]]'
+
+      - name: Download the exact combined ZIP supplied to Wine
         uses: actions/download-artifact@v8
         with:
-          name: nightly-release-asset
+          artifact-ids: ${{ needs.build.outputs.archive_id }}
           path: release-assets
 
-      - name: Download macOS artifacts
+      - name: Download tested Apple Silicon ZIP and its receipt together
         uses: actions/download-artifact@v8
         with:
-          pattern: macos-release-asset-*
-          merge-multiple: true
-          path: release-assets/macos
+          name: macos-nightly-tested-arm64
+          path: macos-input/arm64
+
+      - name: Download tested Intel ZIP and its receipt together
+        uses: actions/download-artifact@v8
+        with:
+          name: macos-nightly-tested-x86_64
+          path: macos-input/x86_64
 
       - name: Verify the release ZIP is the tested nightly artifact
         shell: bash
@@ -185,11 +329,68 @@ jobs:
           fi
           printf '%s  %s\n' "$TESTED_ZIP_SHA256" release-assets/duel6r-nightly.zip | sha256sum -c
 
+      - name: Set up Python for the macOS receipt gate
+        id: receipt-python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Verify both macOS release ZIPs are the tested nightly artifacts
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.source_sha }}
+          D6R_PYTHON: ${{ steps.receipt-python.outputs.python-path }}
+        run: |
+          mkdir release-assets/macos
+          for arch in arm64 x86_64; do
+            zip="macos-input/$arch/duel6r-macos-$arch.zip"
+            "$D6R_PYTHON" docker/nightly-native-smoke.py verify "macos-$arch" \
+              "$zip" "$SOURCE_SHA" "macos-input/$arch/passed.json"
+            mv "$zip" release-assets/macos/
+          done
+
+      - name: Upload the verified bytes for immutable handoff
+        id: verified
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-verified-assets-attempt-${{ github.run_attempt }}
+          path: release-assets/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Publish nightly release
+    needs: [source, verify-assets]
+    if: ${{ !inputs.verify_only && github.ref == 'refs/tags/sanity' }}
+    runs-on: self-hosted
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.source.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Require the verified artifact ID
+        shell: bash
+        env:
+          ARCHIVE_ID: ${{ needs.verify-assets.outputs.archive_id }}
+        run: '[[ "$ARCHIVE_ID" =~ ^[0-9]+$ ]]'
+
+      - name: Download only the immutable verified release assets
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.verify-assets.outputs.archive_id }}
+          digest-mismatch: error
+          path: release-assets
+
       - name: Move nightly tag
         uses: mkapusnik-apps/commons/tag@v1
         with:
           tag: nightly
-          commit_sha: ${{ needs.source.outputs.sanity_sha }}
+          commit_sha: ${{ needs.source.outputs.source_sha }}
           token: ${{ secrets.PAT_ACTIONS }}
 
       - name: Delete existing nightly release without deleting the tag
@@ -227,7 +428,7 @@ jobs:
       - name: Package and publish the Linux amd64 dedicated server
         env:
           IMAGE: ghcr.io/${{ github.repository }}/dedicated-server
-          SOURCE_SHA: ${{ needs.source.outputs.sanity_sha }}
+          SOURCE_SHA: ${{ needs.source.outputs.source_sha }}
         run: |
           unzip -q release-assets/duel6r-nightly.zip -d dedicated-runtime
           docker build --pull --platform linux/amd64 --file docker/dedicated/Dockerfile \
@@ -240,6 +441,7 @@ jobs:
   directory:
     name: Deploy staging directory
     needs: [source, release]
+    if: ${{ !inputs.verify_only && github.ref == 'refs/tags/sanity' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -257,7 +459,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.source.outputs.sanity_sha }}
+          ref: ${{ needs.source.outputs.source_sha }}
           persist-credentials: false
 
       - uses: google-github-actions/auth@v3
@@ -285,7 +487,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ env.IMAGE }}:nightly-${{ github.run_id }}-${{ github.run_attempt }}
-          labels: org.opencontainers.image.revision=${{ needs.source.outputs.sanity_sha }}
+          labels: org.opencontainers.image.revision=${{ needs.source.outputs.source_sha }}
 
       - name: Deploy candidate without replacing serving traffic
         uses: google-github-actions/deploy-cloudrun@v3
@@ -312,7 +514,7 @@ jobs:
         env:
           REVISION: staging-directory-gh-${{ github.run_id }}-${{ github.run_attempt }}
           DIGEST: ${{ steps.image.outputs.digest }}
-          SOURCE_SHA: ${{ needs.source.outputs.sanity_sha }}
+          SOURCE_SHA: ${{ needs.source.outputs.source_sha }}
         run: |
           candidate_url="$(gcloud run services describe staging-directory \
             --project=duel-6-reloaded --region=europe-west1 --format=json \

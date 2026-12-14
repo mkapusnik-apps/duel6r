@@ -12,7 +12,7 @@ GitHub Actions separates pull-request validation, validation of `develop`, night
 | [Develop - Build Container Image](workflows/develop-build-image.yml) | Tool-input changes on `develop`, or manual dispatch from `develop` | Independently publishes Linux amd64, Linux ARM64, Windows cross, and native Windows transport tool images. Existing immutable versions are reused. Each package has a `latest` convenience alias. |
 | [Develop - Sanity](workflows/develop.yml) | Push to `develop` | Uses prebuilt tool images and runs independent Unit/basic, Common/local-game, and Network/server-client Linux jobs. Unit/basic includes the full-runtime main-menu smoke. A Debug compilation supplies the lint-equivalent check. Platform jobs retain native Windows transport CTests, the experimental macOS build/tests/package, and the ARM64 candidate workflow. All checks and matching tool-image availability must pass to advance `sanity` and enable the nightly scheduler. |
 | [Develop - Nightly Scheduler](workflows/develop-nightly-scheduler.yml) | Every four hours while enabled, or manual dispatch | Requests a nightly build from `sanity` and disables itself until a later successful develop validation enables it again. |
-| [Develop - Nightly](workflows/develop-nightly.yml) | Dispatch from the `sanity` tag | Packages Linux and Windows runtime files from the captured validated commit using its matching build images. Gates publication of the combined ZIP on a Windows x64 Wine compatibility smoke of that ZIP. Builds the macOS packages at the same SHA. Publishes the combined ZIP, separate macOS assets, and the Linux amd64 dedicated game server image. Then builds and deploys the separate directory image from that SHA to staging. |
+| [Develop - Nightly](workflows/develop-nightly.yml) | Publication dispatch from `sanity`; verification-only dispatch from a pinned branch | Builds all packages from one captured commit. A read-only job verifies the shared ZIPs against the Windows and macOS smoke receipts before any release. The separate Linux ARM64 candidate is uploaded only after its own native smoke and does not gate shared publication or staging deployment. |
 | [Directory - Production promotion](workflows/directory-production.yml) | Push to `master` | Deploys the last successfully verified staging directory image by digest, without rebuilding it. Does not change game packaging. |
 | [Release Artifact](workflows/master-release.yml) | Push to `master` or manual dispatch | Builds and packages a combined Linux and Windows runtime artifact using the release source's immutable tool versions. GitHub release assets and the Linux amd64 dedicated game server image publish only on a tag-based invocation. |
 | [Storage Cleanup](workflows/storage-cleanup.yml) | Weekly schedule or manual dispatch | Retains current GHCR build images and removes eligible old versions. Manual runs can also remove exact-name legacy Actions artifacts. |
@@ -20,11 +20,11 @@ GitHub Actions separates pull-request validation, validation of `develop`, night
 ## Pipeline concept
 
 - Pull-request checks validate proposed changes with Linux/Docker only. Automatic Windows, macOS, and ARM64 verification runs after integration into `develop`, not as a pre-review or pre-merge gate.
-- Develop validation establishes the `sanity` checkpoint. Nightly packaging uses that exact source revision and its build images, rather than whichever commit is newest when packaging runs.
+- Develop validation establishes the `sanity` checkpoint. Publishing nightly uses that exact source revision and its build images, rather than whichever commit is newest when packaging runs. A nonpublishing verification can instead use an explicitly pinned branch commit.
 - The scheduler separates successful validation from publication. The `nightly` tag and release represent the latest published nightly bundle, not a history of nightly releases. Replacement is non-transactional, so publication can temporarily leave the release unavailable.
 - The `master` release-artifact path is separate from nightly publication. It produces a downloadable workflow artifact; a branch push does not itself publish a GitHub release.
 - Directory deployment is separate from game hosting. Nightly staging and master promotion use one deployment queue and separate database/runtime identities. See [directory deployment operations](../docs/directory-cloud-run.md).
-- Distribution builds select the directory through `D6R_DIRECTORY_DEFAULT_URL`. Nightly uses `https://staging.duel.netusite.cz` on Linux, Windows, and macOS. The existing Linux/Windows release workflow uses `https://duel.netusite.cz`, including manual release runs. There is no macOS caller in that release workflow. Channel selection is independent of build optimization. Other builds have no compiled default. Candidate directory checks use `run.app`; serving checks use the corresponding custom domain before staging eligibility or production success.
+- Distribution builds select the directory through `D6R_DIRECTORY_DEFAULT_URL`. Nightly uses `https://staging.duel.netusite.cz` on Linux (including the separate ARM64 candidate), Windows, and macOS. The existing Linux/Windows release workflow uses `https://duel.netusite.cz`, including manual release runs. There is no macOS caller in that release workflow. Channel selection is independent of build optimization. Other builds have no compiled default. Candidate directory checks use `run.app`; serving checks use the corresponding custom domain before staging eligibility or production success.
 
 ## Basic elements and workspace context
 
@@ -103,12 +103,113 @@ bash docker/run-with-daemon-workspace.sh \
 
 The build logs UTC phase starts and ends, elapsed seconds since script start, exit status, selected build jobs, and visible CPUs. Compilation and CTest starts include bounded load and memory snapshots, plus readable cgroup v2 CPU, CPU-set, and memory values. These values describe the visible namespace; they do not establish physical-host identity, exclusive capacity, or all ancestor limits. No environment dump or continuous monitor is collected. Failed phases retain the command's exit status and existing CTest diagnostics.
 
-## Nightly Windows x64 Wine compatibility smoke
+## Nightly packaged Local Play smoke
 
-- The smoke downloads the existing combined nightly ZIP built at the captured `sanity` SHA. It validates and extracts the archive into a fresh installation and runs only the root Windows `duel6r.exe` (x86-64 PE32+) from that installation. It does not rebuild or substitute the application. The source SHA comes from the workflow's build input; the harness records it alongside the ZIP and executable SHA-256 digests.
+The automated journey checks the rendered main menu with no players selected,
+selects two fixture people through the real roster controls, enters Local Play,
+sees and declines the statistics confirmation, and observes the first live
+arena and two ranking entries. The native smokes stop there. A missing package,
+unsupported runtime or desktop, failed checkpoint, early exit, or missing or
+mismatched receipt is not a pass. These checks do not replace Develop - Sanity
+or any required or deferred native acceptance.
+
+- **macOS:** Each native matrix job extracts its own `duel6r-macos-<arch>.zip`
+  with `ditto`, checks bundled source/architecture and integrity, and launches
+  the extracted client directly. ScreenCaptureKit captures only the focused
+  fullscreen window owned by that PID; Quartz input goes to that same PID.
+  The helper requires an active logged-in desktop, supported geometry, and
+  already-authorized Screen Recording and Accessibility/event posting. It does
+  not request or grant permissions. The same Foundation Application Support
+  lookup used by the package must resolve inside a disposable home before the
+  harness seeds the fixture or starts the client.
+- **Linux ARM64:** The native ARM job builds a distinct
+  `duel6r-linux-aarch64.tar.gz` at the captured SHA. The smoke validates and
+  extracts that tarball in a fresh offline native ARM64 container with private
+  Xvfb, software OpenGL, and a disposable runtime and home. It verifies the
+  candidate receipt before uploading the tarball and its `.sha256` as workflow
+  artifacts only. The tarball is not added to the shared release; this result
+  does not establish Pi 5 hardware behavior.
+- **Evidence and gates:** Each target retains its runner log, available app
+  logs and checkpoint frames, package identity, and (only after success) a
+  receipt with the target, captured source, archive and executable digests.
+  In both modes, the read-only **Verify the shared nightly archives and smoke
+  receipts** job downloads the exact combined ZIP supplied to Wine by artifact
+  ID and checks its digest. It separately downloads each tested macOS ZIP and
+  its receipt together and verifies the target, source, and ZIP digest. Only
+  after all checks pass does it upload the three verified ZIPs for handoff by
+  immutable artifact ID. The release job downloads only that ID, with artifact
+  digest mismatches treated as errors, before any mutation. ARM64 failure
+  blocks only its candidate upload, not the shared release or staging
+  deployment.
+- **Retries:** The combined ZIP transport and verified handoff are named by
+  attempt and selected by ID from their producer jobs, so a failed-jobs retry
+  can reuse still-retained outputs from a successful job. Each Mac architecture
+  uploads one stable, replaceable ZIP/receipt pair only after its smoke passes;
+  the gate never merges or independently selects a ZIP and receipt across
+  attempts. If required transport artifacts have expired, rerun the producers
+  (or start a new dispatch). The non-nightly macOS package artifact names and
+  contents are unchanged.
+
+### Native verification without release
+
+An authorized operator can dispatch the reviewed candidate branch without moving
+`sanity` or `nightly`. First make the reviewed commit available at the named
+branch tip in the repository. Use its **full commit SHA**, not the base commit
+of an uncommitted worktree. The existing dispatchable workflow must be
+registered on the default branch. For example:
+
+```sh
+CANDIDATE_SHA='<full reviewed and published candidate branch commit SHA>'
+printf '{"verify_only":true,"candidate_sha":"%s"}\n' "$CANDIDATE_SHA" |
+  gh workflow run develop-nightly.yml --repo mkapusnik-apps/duel6r \
+    --ref feature/issue-243-linux-only-ci --json
+```
+
+Verification requires both the dispatched workflow SHA and source SHA to match
+the pin. If the branch moves before dispatch resolves, the source job fails
+before checkout/build. Normal publication is still `sanity`-only and does not
+accept a candidate SHA. Verification runs on disposable hosted runners and
+builds the matching Linux amd64, Linux ARM64, and Windows cross tool images
+locally from the pinned checkout's Dockerfiles. It requires runner capacity,
+working Docker, space and time for a cold Windows cross tool build, and access
+to the recipes' upstream dependencies; it does not require the candidate's
+tool images to exist in GHCR. Nothing is pushed to GHCR. The verification job
+performs the same real downloads and receipt checks as publication mode.
+Release and directory deployment jobs are skipped entirely, so the dry run
+uses no contents/package write token, publication PAT, or cloud identity.
+
+Collect the run URL, pinned SHA, outcomes and evidence artifacts for both
+native Mac jobs and the native Linux ARM64 job, and confirm the read-only
+receipt gate passed while release and deployment were skipped. Do not use the
+normal nightly dispatch to probe hosted macOS GUI access. Treat an unsupported
+desktop or denied Screen Recording or Accessibility access as a blocker;
+use approved GUI-capable native runners or resolve the runner arrangement.
+Do not disable or bypass macOS privacy or security controls.
+
+For isolated verification without a workflow dispatch, use candidate archives
+and the matching source checkout:
+
+```sh
+# On each matching native macOS 15 runner with an approved desktop/session.
+# Use Python 3.13 and ImageMagick, as on CI; this is not a minimum-OS test.
+xcrun swiftc -parse-as-library macos/nightly-gui.swift -o /path/to/scratch/nightly-gui
+python3 docker/nightly-native-smoke.py smoke "macos-$ARCH" \
+  "/path/to/duel6r-macos-$ARCH.zip" "$SOURCE_SHA" /path/to/new-mac-evidence \
+  --mac-helper /path/to/scratch/nightly-gui
+python3 docker/nightly-native-smoke.py verify "macos-$ARCH" \
+  "/path/to/duel6r-macos-$ARCH.zip" "$SOURCE_SHA" /path/to/new-mac-evidence/passed.json
+
+# On native AArch64 Linux with a local native Docker daemon and matching build image.
+bash docker/run-nightly-arm64-smoke.sh "$TOOL_IMAGE" \
+  /path/to/duel6r-linux-aarch64.tar.gz "$SOURCE_SHA" /path/to/new-arm-evidence
+```
+
+### Windows x64 Wine compatibility smoke
+
+- The smoke downloads the existing combined nightly ZIP built at the captured SHA. It validates and extracts the archive into a fresh installation and runs only the root Windows `duel6r.exe` (x86-64 PE32+) from that installation. It does not rebuild or substitute the application. The source SHA comes from the workflow's build input; the harness records it alongside the ZIP and executable SHA-256 digests.
 - The Linux amd64 smoke image is built locally from `docker/nightly-windows-smoke.Dockerfile`, separately from the source-selected cross tool image. Docker copies the ZIP and evidence through its API. The runtime has no network or host mounts, and uses a private Xvfb display, software OpenGL, a fresh `HOME` and Wine prefix, and only the extracted package plus a disposable two-person fixture with no preselected players.
 - The bounded journey observes the main menu, selects two people through the Local Play UI, observes the statistics prompt and first playable arena, then presses F4 to hide and restore both live ranking entries before stopping without finishing the round. The job retains phase output, Wine/application/display logs, identity, and full frames (including the last available frame on a failed rendered-state check) for seven days in an artifact named for the run attempt. Bounded cleanup of the attempt's local Wine image is best effort and does not change the job outcome.
-- Publication depends on smoke success. Before any nightly tag, release, or package mutation, the release job hashes its downloaded `duel6r-nightly.zip` and requires it to match the successful smoke's digest. Failure, a missing receipt, or a mismatch blocks publication and its dependent staging deployment.
+- Publication depends on smoke success. The read-only gate hashes its downloaded `duel6r-nightly.zip` and requires it to match the successful smoke's digest. Failure, a missing receipt, or a mismatch blocks publication and its dependent staging deployment.
 - This is **compatibility smoke only**, not native Windows acceptance. It does not replace native Windows transport, graphical, audio, controller, or live cross-OS acceptance.
 
 The same ZIP-in/evidence-out contract is available without publishing anything:

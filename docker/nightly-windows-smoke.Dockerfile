@@ -11,7 +11,7 @@ WORKDIR /smoke
 RUN mkdir -p tools/native_visual tests
 COPY --chmod=0644 tools/native_visual/__init__.py tools/native_visual/common.py tools/native_visual/recognition.py tools/native_visual/
 COPY --chmod=0644 tests/SharedArenaImageAssertions.py tests/
-COPY --chmod=0644 docker/nightly-windows-smoke.py .
+COPY --chmod=0644 docker/nightly-windows-smoke.py docker/nightly_local_play.py ./
 
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1

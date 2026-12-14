@@ -54,6 +54,13 @@ remaining acceptance gaps. Support remains under validation; the PR is draft.
 
 ## Build and runtime baseline
 
+Nightly independently checks a separate ARM64 candidate tarball from the captured
+sanity revision. The [automated Local Play smoke](../.github/workflows.md#nightly-packaged-local-play-smoke)
+extracts that tarball in an offline native ARM64 container and stops at the first
+playable round. Only the tested candidate is uploaded as a workflow artifact;
+it is not part of the shared nightly release. This is separate from Develop -
+Sanity and does not verify physical Pi 5 hardware.
+
 The build uses Ubuntu 24.04 userspace. Use a native ARM64 Docker daemon on Pi 5
 (or another AES-capable AArch64 host). No `-march=native` or global crypto ISA
 flags are needed. The build chooses `gl1` automatically on Linux AArch64.
