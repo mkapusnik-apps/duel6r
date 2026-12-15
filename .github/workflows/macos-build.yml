@@ -13,10 +13,6 @@ on:
         description: Compiled directory origin; empty for unchannelled builds
         default: ''
         type: string
-      use_macos_26_arm64:
-        description: Use the macOS 26 Apple Silicon verification host
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -29,17 +25,18 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-15
+            runner: macos-26
             metadata: build-info.json
           - arch: x86_64
             runner: macos-15-intel
             metadata: build-info-x86_64.json
-    runs-on: ${{ matrix.arch == 'arm64' && inputs.use_macos_26_arm64 && 'macos-26' || matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.source_sha }}
+          persist-credentials: false
 
       - name: Install native build tools
         run: brew install cmake ninja pkg-config

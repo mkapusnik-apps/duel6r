@@ -184,8 +184,12 @@ not satisfy the nightly-event or master-push acceptance criteria.
 
 ## Nightly staging and production promotion
 
-The nightly directory job waits for successful release publication, including both
-game package jobs. It checks out the captured `sanity_sha`, builds the production
+The nightly directory job waits for successful release publication, which requires
+the [read-only nightly gate](../.github/workflows.md#nightly-package-verification):
+native Windows transport, full native ARM64 acceptance, both native macOS builds
+and package checks, and Wine smoke of the exact combined ZIP. The separate ARM64
+Local Play candidate is not a dependency, and verification-only dispatches cannot
+deploy. The directory job checks out the captured `sanity` SHA, builds the production
 target once, and pushes a run-specific tag. It deploys the build output digest to
 the `candidate` Cloud Run traffic tag without replacing existing serving traffic.
 Deployment waits for the internal `/healthz` startup probe. It checks the public
@@ -222,7 +226,7 @@ this queue. The nightly workflow's existing outer concurrency remains unchanged.
 
 ### Failure and rollback
 
-- Failed nightly publication skips the directory job.
+- A failed, cancelled, or skipped required nightly check blocks publication and skips the directory job.
 - Failed builds, deployments, or verification do not advance `staging-success`.
 - A missing marker fails production before deployment. There is no rebuild or fallback.
 - Candidate verification failure preserves previous serving traffic. A failure

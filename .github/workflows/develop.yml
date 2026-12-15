@@ -107,92 +107,14 @@ jobs:
       - name: Verify lint-equivalent build output
         run: test -x build/duel6r
 
-  native-windows-transport:
-    name: Platform / Windows MSVC x64 transport
-    runs-on: windows-2025
-    permissions:
-      contents: read
-      packages: read
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-
-      - name: Start Docker service
-        shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Start-Service docker
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Resolve source tool version (wait for independent publication)
-        id: tools
-        shell: bash
-        timeout-minutes: 125
-        run: bash docker/resolve-tool-image.sh ghcr.io/${{ github.repository }}/build-windows-transport Dockerfile.windows-native-transport 7200 >> "$GITHUB_OUTPUT"
-
-      - name: Build and test inside native Windows container
-        shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0}
-        timeout-minutes: 45
-        run: |
-          $ErrorActionPreference = 'Stop'
-          .\docker\run-windows-native-transport.ps1 -Image '${{ steps.tools.outputs.image }}'
-          if (Test-Path -LiteralPath variable:\LASTEXITCODE) { exit $LASTEXITCODE }
-
-      - name: Upload Windows CTest diagnostics
-        if: failure()
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: ctest-diagnostics-windows-native-transport
-          path: |
-            build-windows-native-transport/Testing/Temporary/LastTest.log
-            build-windows-native-transport/Testing/Temporary/LastTestsFailed.log
-          if-no-files-found: ignore
-          retention-days: 7
-
-  macos:
-    name: Platform / macOS native builds
-    permissions:
-      contents: read
-    uses: ./.github/workflows/macos-build.yml
-    with:
-      source_sha: ${{ github.sha }}
-
-  arm64:
-    name: Platform / Linux ARM64
-    permissions:
-      contents: read
-      packages: read
-    uses: ./.github/workflows/arm64.yml
-
   tag:
     name: Tag - sanity
     permissions:
       contents: 'write'
-      packages: read
     runs-on: ubuntu-latest
-    needs: [sanity, lint, native-windows-transport, macos, arm64]
+    needs: [sanity, lint]
     steps:
       - uses: actions/checkout@v7
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Require the matching Windows cross image for nightly packaging
-        timeout-minutes: 125
-        run: bash docker/resolve-tool-image.sh ghcr.io/${{ github.repository }}/build-w64 Dockerfile.windows-cross 7200
 
       - uses: mkapusnik-apps/commons/tag@v1
         with:

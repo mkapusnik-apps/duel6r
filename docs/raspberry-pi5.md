@@ -54,12 +54,20 @@ remaining acceptance gaps. Support remains under validation; the PR is draft.
 
 ## Build and runtime baseline
 
-Nightly independently checks a separate ARM64 candidate tarball from the captured
-sanity revision. The [automated Local Play smoke](../.github/workflows.md#nightly-package-verification)
+Nightly runs full [native ARM64 acceptance](../.github/workflows.md#arm-dedicated-interoperability)
+at the captured `sanity` SHA before shared publication: native CTests (including
+hardware AES), bundle inventory and Main Menu, and offline interoperability with
+a QEMU-emulated x86 client. These checks do not gate the `sanity` tag. The
+resulting ARM archive has no compiled directory default.
+
+An independent Nightly job checks a separate, staging-configured ARM64 candidate
+tarball at the same SHA.
+The [automated Local Play smoke](../.github/workflows.md#nightly-package-verification)
 extracts that tarball in an offline native ARM64 container and stops at the first
-playable round. Only the tested candidate is uploaded as a workflow artifact;
-it is not part of the shared nightly release. This is separate from Develop -
-Sanity and does not verify physical Pi 5 hardware.
+playable round. The candidate is uploaded only after the smoke passes and does
+not gate publication. Both archives are workflow artifacts only; neither is
+published to the shared Nightly release. Neither job verifies physical Pi 5
+hardware, including V3D, input, audio, or thermals.
 
 The build uses Ubuntu 24.04 userspace. Use a native ARM64 Docker daemon on Pi 5
 (or another AES-capable AArch64 host). No `-march=native` or global crypto ISA
@@ -74,8 +82,8 @@ bash docker/run-with-daemon-workspace.sh \
 
 The resulting `build/` is a **separate** ARM64 bundle. Do not overlay x86 Linux
 binaries in that directory. Validate `linux-aarch64.sha256sums` from its root.
-The native ARM CI workflow publishes a separate candidate artifact; its software
-rendering checks are not physical Pi GPU certification.
+The native ARM CI workflow retains the archive as a separate workflow artifact;
+its software rendering checks are not physical Pi GPU certification.
 
 Run through Docker as required by the repository. For a local X11/XWayland
 desktop, pass the existing X authority cookie (do not disable access control),

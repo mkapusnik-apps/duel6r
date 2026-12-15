@@ -2,18 +2,27 @@ name: Linux ARM64 - Pi 5 candidate
 
 on:
   workflow_call:
+    inputs:
+      source_sha:
+        description: Source to test; defaults to the triggering commit
+        type: string
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full source commit SHA to test; defaults to the dispatch commit
+        type: string
 
 permissions:
   contents: read
   packages: read
 
 env:
-  D6R_SOURCE_REVISION: ${{ github.sha }}
+  D6R_SOURCE_REVISION: ${{ inputs.source_sha || github.sha }}
   D6R_WORKFLOW_REVISION: ${{ github.workflow_sha }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # github.workflow is the caller's name during a reusable invocation.
+  group: arm64-acceptance-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,10 +30,15 @@ jobs:
     name: Build x86 client for ARM interoperability
     runs-on: ubuntu-24.04
     timeout-minutes: 145
+    outputs:
+      client_artifact_id: ${{ steps.upload-client.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.D6R_SOURCE_REVISION }}
+          persist-credentials: false
+      - name: Require the exact requested source commit
+        run: test "$(git rev-parse HEAD)" = "$D6R_SOURCE_REVISION"
       - name: Log in to GHCR
         uses: docker/login-action@v4
         with:
@@ -61,9 +75,10 @@ jobs:
               sha256sum /workspace/build/x86-client-runtime.tar.gz
             '
       - name: Upload x86 client transport artifact
+        id: upload-client
         uses: actions/upload-artifact@v7
         with:
-          name: x86-client-runtime-${{ github.sha }}
+          name: x86-client-runtime-${{ env.D6R_SOURCE_REVISION }}-attempt-${{ github.run_attempt }}
           path: build/x86-client-runtime.tar.gz
           if-no-files-found: error
           retention-days: 7
@@ -76,7 +91,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.D6R_SOURCE_REVISION }}
+          persist-credentials: false
+      - name: Require the exact requested source commit
+        run: test "$(git rev-parse HEAD)" = "$D6R_SOURCE_REVISION"
+      - name: Require the x86 client transport artifact ID
+        shell: bash
+        env:
+          CLIENT_ARTIFACT_ID: ${{ needs.x86-client.outputs.client_artifact_id }}
+        run: |
+          if [[ ! "$CLIENT_ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Missing or invalid x86 client transport artifact ID."
+            exit 1
+          fi
       - name: Log in to GHCR
         uses: docker/login-action@v4
         with:
@@ -97,10 +124,12 @@ jobs:
           docker run --rm --entrypoint bash \
             -v "$PWD/build:/bundle:ro" -w /bundle ${{ steps.tools.outputs.image }} \
             -c 'test "$(uname -m)" = aarch64 && sha256sum -c linux-aarch64.sha256sums && ! test -e linux-x86_64.sha256sums'
-      - name: Download same-run x86 client
+      - name: Download the exact same-run x86 client
         uses: actions/download-artifact@v8
         with:
-          name: x86-client-runtime-${{ github.sha }}
+          # A failed-jobs retry may reuse a successful producer from an earlier attempt.
+          artifact-ids: ${{ needs.x86-client.outputs.client_artifact_id }}
+          digest-mismatch: error
           path: x86-client
       - name: Enable x86 emulation on disposable hosted ARM runner only
         uses: docker/setup-qemu-action@v4
@@ -135,7 +164,7 @@ jobs:
       - name: Upload ARM candidate (not Pi hardware acceptance)
         uses: actions/upload-artifact@v7
         with:
-          name: duel6r-linux-aarch64-${{ github.sha }}
+          name: duel6r-linux-aarch64-${{ env.D6R_SOURCE_REVISION }}-attempt-${{ github.run_attempt }}
           path: |
             duel6r-linux-aarch64.tar.gz
             duel6r-linux-aarch64.tar.gz.sha256
@@ -145,7 +174,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: arm64-software-renderer-smoke
+          name: arm64-software-renderer-smoke-attempt-${{ github.run_attempt }}
           path: smoke-arm64/
           if-no-files-found: ignore
           retention-days: 7
@@ -153,7 +182,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: arm64-ctest-diagnostics
+          name: arm64-ctest-diagnostics-attempt-${{ github.run_attempt }}
           path: build/ci-diagnostics/
           if-no-files-found: ignore
           retention-days: 7

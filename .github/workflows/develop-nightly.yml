@@ -11,10 +11,6 @@ on:
         description: Full reviewed branch commit SHA (required only for verify_only)
         type: string
         default: ''
-      use_macos_26_arm64:
-        description: Use the macOS 26 Apple Silicon host for verification only
-        type: boolean
-        default: false
 
 concurrency:
   group: ${{ inputs.verify_only && format('{0} - Verify', github.workflow) || github.workflow }}
@@ -36,13 +32,7 @@ jobs:
         env:
           VERIFY_ONLY: ${{ inputs.verify_only }}
           CANDIDATE_SHA: ${{ inputs.candidate_sha }}
-          USE_MACOS_26_ARM64: ${{ inputs.use_macos_26_arm64 }}
         run: |
-          if [[ "$USE_MACOS_26_ARM64" == true \
-                && ( "$VERIFY_ONLY" != true || "$GITHUB_REF" != refs/heads/feature/issue-243-linux-only-ci ) ]]; then
-            echo "::error::use_macos_26_arm64 requires verify_only on refs/heads/feature/issue-243-linux-only-ci."
-            exit 1
-          fi
           if [[ "$VERIFY_ONLY" == true ]]; then
             if [[ "$GITHUB_REF" != refs/heads/* || ! "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ \
                   || "$CANDIDATE_SHA" != "$GITHUB_SHA" || "$CANDIDATE_SHA" != "$GITHUB_WORKFLOW_SHA" ]]; then
@@ -60,6 +50,8 @@ jobs:
     name: Nightly Build
     needs: [source]
     runs-on: ${{ inputs.verify_only && 'ubuntu-24.04' || 'self-hosted' }}
+    # Two sequential 125-minute resolver steps, plus compilation and packaging.
+    timeout-minutes: 300
     outputs:
       archive_id: ${{ steps.upload.outputs.artifact-id }}
     permissions:
@@ -72,7 +64,6 @@ jobs:
           persist-credentials: false
 
       - name: Log in to GHCR
-        if: ${{ !inputs.verify_only }}
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -81,29 +72,13 @@ jobs:
 
       - name: Select Linux tools from the captured source
         id: linux-tools
-        env:
-          VERIFY_ONLY: ${{ inputs.verify_only }}
-        run: |
-          if [[ "$VERIFY_ONLY" == true ]]; then
-            image="duel6r-verify-linux:${GITHUB_SHA}"
-            docker build --platform linux/amd64 --tag "$image" .
-            echo "image=$image" >> "$GITHUB_OUTPUT"
-          else
-            bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build" Dockerfile >> "$GITHUB_OUTPUT"
-          fi
+        timeout-minutes: 125
+        run: bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build" Dockerfile 7200 >> "$GITHUB_OUTPUT"
 
       - name: Select Windows cross tools from the captured source
         id: windows-tools
-        env:
-          VERIFY_ONLY: ${{ inputs.verify_only }}
-        run: |
-          if [[ "$VERIFY_ONLY" == true ]]; then
-            image="duel6r-verify-w64:${GITHUB_SHA}"
-            docker build --platform linux/amd64 --file Dockerfile.windows-cross --tag "$image" .
-            echo "image=$image" >> "$GITHUB_OUTPUT"
-          else
-            bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build-w64" Dockerfile.windows-cross >> "$GITHUB_OUTPUT"
-          fi
+        timeout-minutes: 125
+        run: bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build-w64" Dockerfile.windows-cross 7200 >> "$GITHUB_OUTPUT"
 
       - name: Build Linux nightly files inside shared bundle
         run: |
@@ -137,6 +112,60 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  native-windows-transport:
+    name: Platform / Windows MSVC x64 transport
+    needs: [source]
+    runs-on: windows-2025
+    timeout-minutes: 185
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.source.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Start Docker service
+        shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Service docker
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Resolve source tool version (wait for independent publication)
+        id: tools
+        shell: bash
+        timeout-minutes: 125
+        run: bash docker/resolve-tool-image.sh ghcr.io/${{ github.repository }}/build-windows-transport Dockerfile.windows-native-transport 7200 >> "$GITHUB_OUTPUT"
+
+      - name: Build and test inside native Windows container
+        shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0}
+        timeout-minutes: 45
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .\docker\run-windows-native-transport.ps1 -Image '${{ steps.tools.outputs.image }}'
+          if (Test-Path -LiteralPath variable:\LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Upload Windows CTest diagnostics
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ctest-diagnostics-windows-native-transport
+          path: |
+            build-windows-native-transport/Testing/Temporary/LastTest.log
+            build-windows-native-transport/Testing/Temporary/LastTestsFailed.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   macos:
     name: macOS nightly package
     needs: [source]
@@ -147,7 +176,16 @@ jobs:
       source_sha: ${{ needs.source.outputs.source_sha }}
       retention_days: 1
       directory_default_url: https://staging.duel.netusite.cz
-      use_macos_26_arm64: ${{ inputs.verify_only && inputs.use_macos_26_arm64 }}
+
+  arm64:
+    name: Platform / Linux ARM64
+    needs: [source]
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/arm64.yml
+    with:
+      source_sha: ${{ needs.source.outputs.source_sha }}
 
   arm64-candidate:
     name: Linux ARM64 nightly Local Play candidate
@@ -166,7 +204,6 @@ jobs:
           persist-credentials: false
 
       - name: Log in to GHCR
-        if: ${{ !inputs.verify_only }}
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -176,16 +213,7 @@ jobs:
       - name: Select native ARM64 tools from the captured source
         id: tools
         timeout-minutes: 125
-        env:
-          VERIFY_ONLY: ${{ inputs.verify_only }}
-        run: |
-          if [[ "$VERIFY_ONLY" == true ]]; then
-            image="duel6r-verify-arm64:${GITHUB_SHA}"
-            docker build --platform linux/arm64 --tag "$image" .
-            echo "image=$image" >> "$GITHUB_OUTPUT"
-          else
-            bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build-arm64" Dockerfile 7200 >> "$GITHUB_OUTPUT"
-          fi
+        run: bash docker/resolve-tool-image.sh "ghcr.io/$GITHUB_REPOSITORY/build-arm64" Dockerfile 7200 >> "$GITHUB_OUTPUT"
 
       - name: Build and archive the separate native ARM64 package
         env:
@@ -292,7 +320,7 @@ jobs:
 
   verify-assets:
     name: Verify the shared nightly archives and producer reports
-    needs: [source, build, macos, windows-smoke]
+    needs: [source, build, macos, native-windows-transport, arm64, windows-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: read
