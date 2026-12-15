@@ -11,6 +11,10 @@ on:
         description: Full reviewed branch commit SHA (required only for verify_only)
         type: string
         default: ''
+      use_macos_26_arm64:
+        description: Use the macOS 26 Apple Silicon host for verification only
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ inputs.verify_only && format('{0} - Verify', github.workflow) || github.workflow }}
@@ -32,7 +36,13 @@ jobs:
         env:
           VERIFY_ONLY: ${{ inputs.verify_only }}
           CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          USE_MACOS_26_ARM64: ${{ inputs.use_macos_26_arm64 }}
         run: |
+          if [[ "$USE_MACOS_26_ARM64" == true \
+                && ( "$VERIFY_ONLY" != true || "$GITHUB_REF" != refs/heads/feature/issue-243-linux-only-ci ) ]]; then
+            echo "::error::use_macos_26_arm64 requires verify_only on refs/heads/feature/issue-243-linux-only-ci."
+            exit 1
+          fi
           if [[ "$VERIFY_ONLY" == true ]]; then
             if [[ "$GITHUB_REF" != refs/heads/* || ! "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ \
                   || "$CANDIDATE_SHA" != "$GITHUB_SHA" || "$CANDIDATE_SHA" != "$GITHUB_WORKFLOW_SHA" ]]; then
@@ -137,6 +147,7 @@ jobs:
       source_sha: ${{ needs.source.outputs.source_sha }}
       retention_days: 1
       directory_default_url: https://staging.duel.netusite.cz
+      use_macos_26_arm64: ${{ inputs.verify_only && inputs.use_macos_26_arm64 }}
 
   arm64-candidate:
     name: Linux ARM64 nightly Local Play candidate

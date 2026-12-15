@@ -179,6 +179,28 @@ performs the same real downloads and provenance checks as publication mode.
 Release and directory deployment jobs are skipped entirely, so the dry run
 uses no contents/package write token, publication PAT, or cloud identity.
 
+If the default Apple Silicon runner (`macos-15`) does not schedule, an operator
+can opt in to one checkpoint verification attempt on `macos-26` from
+`feature/issue-243-linux-only-ci` only. Set `CANDIDATE_SHA` to the new
+reviewed commit at the published branch tip, then run:
+
+```sh
+printf '{"verify_only":true,"candidate_sha":"%s","use_macos_26_arm64":true}\n' "$CANDIDATE_SHA" |
+  gh workflow run develop-nightly.yml --repo mkapusnik-apps/duel6r \
+    --ref feature/issue-243-linux-only-ci --json
+```
+
+The opt-in is rejected outside verification mode or on any other branch.
+Pinned verification without the opt-in still works on other branches.
+The opt-in changes only the Apple Silicon build host, not the deployment
+targets (macOS 14 for Apple Silicon and macOS 13 for Intel). Intel remains on
+`macos-15-intel`; publication and Develop - Sanity retain their existing runners.
+This option does not imply runner availability or trigger an automatic retry.
+Equivalent evidence still requires both native macOS package jobs, the Linux
+ARM64 and Wine smokes, and the read-only gate to succeed at the same pinned SHA.
+Remove this checkpoint-only option in a reviewed follow-up before final
+readiness unless retention is formally approved.
+
 Collect the run URL, pinned SHA, outcomes and evidence artifacts for both
 native Mac jobs and the native Linux ARM64 job, and confirm the read-only
 gate passed while release and deployment were skipped. For the Mac jobs,
