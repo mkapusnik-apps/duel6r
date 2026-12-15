@@ -15,6 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 CAPTURED_SHA = "${{ needs.source.outputs.source_sha }}"
+MACOS_TOOL_STEPS = {"Install native build tools", "Verify preinstalled Intel build tools"}
 
 
 def load_workflow(name):
@@ -137,7 +138,10 @@ class WorkflowCheckpointTests(unittest.TestCase):
                     self.assertNotIn("if", job)
                     self.assertNotIn("continue-on-error", job)
                     for step in job["steps"]:
-                        self.assertEqual(step.get("if"), evidence.get(step.get("name")), step)
+                        name = step.get("name")
+                        # The complementary tool-setup guards are tested against both routes below.
+                        if (workflow, job_id) != ("macos-build", "build") or name not in MACOS_TOOL_STEPS:
+                            self.assertEqual(step.get("if"), evidence.get(name), step)
                         self.assertNotIn("continue-on-error", step)
 
     def test_release_downloads_only_the_verified_handoff(self):
@@ -295,6 +299,84 @@ class WorkflowCheckpointTests(unittest.TestCase):
         self.assertEqual(job["runs-on"], "${{ matrix.runner }}")
         self.assertEqual({row["arch"]: row["runner"] for row in job["strategy"]["matrix"]["include"]},
                          {"arm64": "macos-26", "x86_64": "macos-15-intel"})
+
+    def test_intel_macos_checks_preinstalled_build_tools_without_homebrew(self):
+        steps = load_jobs("macos-build")["build"]["steps"]
+        setup = [step for step in steps if step.get("name") in MACOS_TOOL_STEPS]
+        intel_guard = "matrix.arch == 'x86_64'"
+        intel_steps = [step for step in setup if step.get("if") in (None, intel_guard)]
+        self.assertEqual(len(intel_steps), 1, "Intel must run exactly one tool setup step")
+        intel = intel_steps[0]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp)
+            (tools / "bash").symlink_to("/bin/bash")
+
+            def stub(name, body):
+                tool = tools / name
+                tool.write_text(f"#!/bin/bash\nset -eu\n{body}\n", encoding="utf-8")
+                tool.chmod(0o755)
+
+            def version(name, output):
+                stub(name, f"""[[ "$*" == "--version" ]]\nprintf '%s\\n' '{output}'""")
+
+            def verify():
+                result = subprocess.run(
+                    ["/bin/bash", "-e", "-o", "pipefail", "-c", intel["run"]],
+                    cwd=ROOT, env=dict(os.environ, PATH=tmp), capture_output=True, text=True, timeout=5,
+                )
+                return result.returncode, result.stdout + result.stderr
+
+            versions = {"cmake": "cmake version 3.24.0", "ctest": "ctest version 3.24.0",
+                        "ninja": "1.12.1", "pkg-config": "2.3.0"}
+            stub("brew", "echo 'Intel tool setup invoked Homebrew' >&2; exit 91")
+            for name, output in versions.items():
+                version(name, output)
+            status, log = verify()
+            self.assertEqual(status, 0, log)
+            for name, output in versions.items():
+                self.assertIn(str(tools / name), log)
+                self.assertIn(output.rsplit(" ", 1)[-1], log)
+
+            for name in ("cmake", "ctest"):
+                with self.subTest(outdated=name):
+                    version(name, f"{name} version 3.23.9")
+                    status, log = verify()
+                    self.assertNotEqual(status, 0, log)
+                    self.assertIn(name, log.lower())
+                    self.assertIn("3.24", log)
+                    version(name, versions[name])
+
+            version("ctest", "ctest version 3.24.1")
+            status, log = verify()
+            self.assertNotEqual(status, 0, log)
+            self.assertRegex(log.lower(), r"ctest.*match.*cmake")
+            for name in ("cmake", "ctest"):
+                version(name, f"{name} version 4.4.3\n\nCMake suite maintained by Kitware.")
+            status, log = verify()
+            self.assertEqual(status, 0, log)
+
+            stub("ninja", "exit 42")
+            status, log = verify()
+            self.assertNotEqual(status, 0, log)
+            self.assertIn("ninja --version", log)
+            version("ninja", versions["ninja"])
+
+            version("pkg-config", "")
+            status, log = verify()
+            self.assertNotEqual(status, 0, log)
+            self.assertIn("pkg-config version", log)
+
+            (tools / "pkg-config").unlink()
+            status, log = verify()
+            self.assertNotEqual(status, 0, log)
+            self.assertIn("pkg-config", log.lower())
+            self.assertRegex(log.lower(), r"missing|not found")
+
+        self.assertEqual(intel.get("if"), intel_guard)
+        arm_steps = [step for step in setup if step.get("if") in (None, "matrix.arch == 'arm64'")]
+        self.assertEqual([(step.get("if"), step["run"]) for step in arm_steps],
+                         [("matrix.arch == 'arm64'", "brew install cmake ninja pkg-config")])
 
     def test_resolver_only_waits_for_missing_exact_manifest_and_pins_the_digest(self):
         tree = f"100644 blob {'a' * 40}\tDockerfile"

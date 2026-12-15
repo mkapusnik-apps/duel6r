@@ -39,7 +39,49 @@ jobs:
           persist-credentials: false
 
       - name: Install native build tools
+        if: matrix.arch == 'arm64'
         run: brew install cmake ninja pkg-config
+
+      - name: Verify preinstalled Intel build tools
+        if: matrix.arch == 'x86_64'
+        shell: bash
+        run: |
+          for tool in cmake ctest ninja pkg-config; do
+            if ! path=$(type -P "$tool"); then
+              echo "Required Intel build tool '$tool' not found on PATH." >&2
+              exit 1
+            fi
+            if ! output=$("$path" --version); then
+              echo "Could not run '$tool --version' at $path." >&2
+              exit 1
+            fi
+            version=${output%%$'\n'*}
+            printf '%s: %s (%s)\n' "$tool" "$path" "$version"
+
+            if [[ $tool == cmake || $tool == ctest ]]; then
+              pattern="^$tool version (([0-9]+)\.([0-9]+)\.[0-9]+)$"
+              if [[ ! $version =~ $pattern ]]; then
+                echo "Could not read the $tool version; expected at least 3.24." >&2
+                exit 1
+              fi
+              version=${BASH_REMATCH[1]}
+              major=${BASH_REMATCH[2]}
+              minor=${BASH_REMATCH[3]}
+              if (( 10#$major < 3 || (10#$major == 3 && 10#$minor < 24) )); then
+                echo "$tool $version is too old; version 3.24 or newer is required." >&2
+                exit 1
+              fi
+              if [[ $tool == cmake ]]; then
+                cmake_version=$version
+              elif [[ $version != "$cmake_version" ]]; then
+                echo "ctest $version must match cmake $cmake_version." >&2
+                exit 1
+              fi
+            elif [[ ! $version =~ ^[0-9]+\.[0-9]+ ]]; then
+              echo "Could not read the $tool version." >&2
+              exit 1
+            fi
+          done
 
       - name: Set up Python
         id: python
