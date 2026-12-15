@@ -76,19 +76,18 @@ def x11_capture(screenshot):
 
 
 class Journey:
-    def __init__(self, evidence, canvas, capture, click, key):
+    def __init__(self, evidence, capture, click, key):
         self.evidence = evidence
-        self.canvas = canvas
         self.capture, self.click, self.key = capture, click, key
 
     def roster(self, frame, count):
-        matched, anchors = recognize(frame, self.canvas, MAIN)
+        matched, anchors = recognize(frame, X11_CANVAS, MAIN)
         require(matched, f"main-menu anchors not recognized: {anchors}")
         # Name cells have white backing; controller selectors are outside them.
         ink_counts = []
         for row in range(3):
-            bounds = self.canvas.box((337, 536 - row * 18, 54, 15))
-            pixels = region_pixels(frame, *bounds, self.canvas.width)
+            bounds = X11_CANVAS.box((337, 536 - row * 18, 54, 15))
+            pixels = region_pixels(frame, *bounds)
             ink = sum(max(rgb) <= 64 for rgb in pixels)
             white = sum(min(rgb) >= 240 for rgb in pixels)
             require(white > len(pixels) * .75, f"player cell {row + 1} has no white backing")
@@ -98,27 +97,25 @@ class Journey:
         return f"{count} selected player rows; dark pixels {ink_counts}"
 
     def playable_round(self, frame, show_ranking=True):
-        width, height = self.canvas.width, self.canvas.height
-        assert_shared_viewport(frame, "playable-round", height, width)
-        left, ranking_width, rows = ranking_geometry(2, 0, width)  # P01 and P02
+        assert_shared_viewport(frame, "playable-round")
+        left, ranking_width, rows = ranking_geometry(2, 0)  # P01 and P02
         for row in range(rows):
             y = 7 + 16 * row
-            pixels = region_pixels(frame, left + 1, y, left + ranking_width - 1, y + 10, width)
+            pixels = region_pixels(frame, left + 1, y, left + ranking_width - 1, y + 10)
             rendered = (blue_overlay_fraction(pixels) >= .25
                         and sum(r >= 170 and g >= 170 and b <= 85 for r, g, b in pixels) >= 10)
             require(rendered == show_ranking,
                     f"live ranking entry {row + 1}: rendered={rendered}, expected={show_ranking}")
-        colors = {frame[i:i + 3] for i in range(width * 3 * 40, len(frame), 3 * 17)}
+        colors = {frame[i:i + 3] for i in range(X11_CANVAS.width * 3 * 40, len(frame), 3 * 17)}
         require(len(colors) >= 32, "live arena did not render")
         ranking = "visible" if show_ranking else "hidden"
         return f"live arena rendered; both player ranking entries {ranking}"
 
     def statistics_prompt(self, frame):
-        width, height = self.canvas.width, self.canvas.height
-        assert_start_prompt(frame, "local-play", height, width)
+        assert_start_prompt(frame, "local-play")
         # Reject the wider content-error dialog, even if it is pink/red.
-        for x in (width // 2 - 240, width // 2 + 240):
-            flank = region_pixels(frame, x, height // 2 - 6, x + 20, height // 2 + 6, width)
+        for x in (400, 880):
+            flank = region_pixels(frame, x, 444, x + 20, 456)
             require((255, 204, 204) not in flank, "wide error dialog instead of statistics confirmation")
         return "statistics confirmation rendered"
 
@@ -130,14 +127,8 @@ class Journey:
         while time.monotonic() < deadline:
             require(app.poll() is None, f"application exited with status {app.returncode}")
             try:
-                frame = self.capture(screenshot)
-                if frame is None:  # X11 adapters write only PNG evidence.
-                    frame = load_rgb(str(screenshot), self.canvas.height, self.canvas.width)
-                else:
-                    expected = self.canvas.width * self.canvas.height * 3
-                    require(isinstance(frame, bytes), "capture did not return RGB bytes")
-                    require(len(frame) == expected, f"expected {expected} RGB bytes, got {len(frame)}")
-                observation = recognize_frame(frame)
+                self.capture(screenshot)
+                observation = recognize_frame(load_rgb(str(screenshot)))
             except (ValueError, AssertionError) as error:
                 observation = str(error)
             else:
@@ -148,8 +139,8 @@ class Journey:
         raise ValueError(f"{name} deadline: {observation}")
 
     def choose_person(self, row):
-        self.click(*self.canvas.point(75, 525 - 18 * row))
-        self.click(*self.canvas.point(300, 267))  # >> transfers the highlighted person.
+        self.click(*X11_CANVAS.point(75, 525 - 18 * row))
+        self.click(*X11_CANVAS.point(300, 267))  # >> transfers the highlighted person.
 
     def run(self, app):
         self.wait_frame(app, "main-menu", lambda frame: self.roster(frame, 0), seconds=25)

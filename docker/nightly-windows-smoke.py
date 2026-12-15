@@ -12,7 +12,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tools.native_visual.common import digest, require, sha
 from nightly_local_play import (
-    Journey, X11_CANVAS, fixture, phase, terminate, x11_capture, x11_click, x11_key, xvfb,
+    Journey, fixture, phase, terminate, x11_capture, x11_click, x11_key, xvfb,
 )
 
 
@@ -67,7 +67,7 @@ def run_wine(exe, scratch):
         try:
             with (EVIDENCE / "app.stdout").open("wb") as out, (EVIDENCE / "app.stderr").open("wb") as err:
                 app = subprocess.Popen(["wine", f"./{exe.name}"], cwd=runtime, stdout=out, stderr=err)
-            journey = Journey(EVIDENCE, X11_CANVAS, x11_capture, x11_click, x11_key)
+            journey = Journey(EVIDENCE, x11_capture, x11_click, x11_key)
             journey.run(app)
             # Keep the existing Wine-only live-input check without moving players
             # or advancing the round. The native smokes stop at round entry.

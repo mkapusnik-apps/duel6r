@@ -12,7 +12,7 @@ GitHub Actions separates pull-request validation, validation of `develop`, night
 | [Develop - Build Container Image](workflows/develop-build-image.yml) | Tool-input changes on `develop`, or manual dispatch from `develop` | Independently publishes Linux amd64, Linux ARM64, Windows cross, and native Windows transport tool images. Existing immutable versions are reused. Each package has a `latest` convenience alias. |
 | [Develop - Sanity](workflows/develop.yml) | Push to `develop` | Uses prebuilt tool images and runs independent Unit/basic, Common/local-game, and Network/server-client Linux jobs. Unit/basic includes the full-runtime main-menu smoke. A Debug compilation supplies the lint-equivalent check. Platform jobs retain native Windows transport CTests, the experimental macOS build/tests/package, and the ARM64 candidate workflow. All checks and matching tool-image availability must pass to advance `sanity` and enable the nightly scheduler. |
 | [Develop - Nightly Scheduler](workflows/develop-nightly-scheduler.yml) | Every four hours while enabled, or manual dispatch | Requests a nightly build from `sanity` and disables itself until a later successful develop validation enables it again. |
-| [Develop - Nightly](workflows/develop-nightly.yml) | Publication dispatch from `sanity`; verification-only dispatch from a pinned branch | Builds all packages from one captured commit. A read-only job verifies the shared ZIPs against the Windows and macOS smoke receipts before any release. The separate Linux ARM64 candidate is uploaded only after its own native smoke and does not gate shared publication or staging deployment. |
+| [Develop - Nightly](workflows/develop-nightly.yml) | Publication dispatch from `sanity`; verification-only dispatch from a pinned branch | Builds all packages from one captured commit. A read-only job verifies the shared ZIPs against the Wine smoke result and both native macOS non-GUI package reports before any release. The separate Linux ARM64 candidate is uploaded only after its own native smoke and does not gate shared publication or staging deployment. |
 | [Directory - Production promotion](workflows/directory-production.yml) | Push to `master` | Deploys the last successfully verified staging directory image by digest, without rebuilding it. Does not change game packaging. |
 | [Release Artifact](workflows/master-release.yml) | Push to `master` or manual dispatch | Builds and packages a combined Linux and Windows runtime artifact using the release source's immutable tool versions. GitHub release assets and the Linux amd64 dedicated game server image publish only on a tag-based invocation. |
 | [Storage Cleanup](workflows/storage-cleanup.yml) | Weekly schedule or manual dispatch | Retains current GHCR build images and removes eligible old versions. Manual runs can also remove exact-name legacy Actions artifacts. |
@@ -103,29 +103,25 @@ bash docker/run-with-daemon-workspace.sh \
 
 The build logs UTC phase starts and ends, elapsed seconds since script start, exit status, selected build jobs, and visible CPUs. Compilation and CTest starts include bounded load and memory snapshots, plus readable cgroup v2 CPU, CPU-set, and memory values. These values describe the visible namespace; they do not establish physical-host identity, exclusive capacity, or all ancestor limits. No environment dump or continuous monitor is collected. Failed phases retain the command's exit status and existing CTest diagnostics.
 
-## Nightly packaged Local Play smoke
+## Nightly package verification
 
-The automated journey checks the rendered main menu with no players selected,
-selects two fixture people through the real roster controls, enters Local Play,
-sees and declines the statistics confirmation, and observes the first live
-arena and two ranking entries. The native smokes stop there. A missing package,
-unsupported runtime or desktop, failed checkpoint, early exit, or missing or
-mismatched receipt is not a pass. These checks do not replace Develop - Sanity
-or any required or deferred native acceptance.
+The Linux ARM64 and Windows Wine journeys check the rendered main menu with no
+players selected, select two fixture people through the real roster controls,
+enter Local Play, decline the statistics confirmation, and observe the first
+live arena and two ranking entries. The ARM64 smoke stops there; Wine also
+checks the live F4 ranking toggle. A missing package, unsupported runtime,
+failed checkpoint, early exit, or missing or mismatched receipt is not a pass.
+These checks do not replace Develop - Sanity or any required or deferred native
+acceptance.
 
-- **macOS:** Each native matrix job extracts its own `duel6r-macos-<arch>.zip`
-  with `ditto`, checks bundled source/architecture and integrity, and launches
-  the extracted client directly. ScreenCaptureKit captures only the focused
-  fullscreen window owned by that PID; Quartz input goes to that same PID.
-  At each capture the helper writes PNG evidence and emits tightly packed,
-  top-down sRGB RGB8 bytes from the same exact-sized image on binary stdout.
-  Recognition uses those bytes without resizing or decoding the PNG and
-  rejects any size mismatch. The macOS smoke does not require ImageMagick.
-  The helper requires an active logged-in desktop, supported geometry, and
-  already-authorized Screen Recording and Accessibility/event posting. It does
-  not request or grant permissions. The same Foundation Application Support
-  lookup used by the package must resolve inside a disposable home before the
-  harness seeds the fixture or starts the client.
+- **macOS:** Each architecture uses the existing native build, CTest, packaging,
+  and non-GUI packaged checks. `macos/build.sh` packages the app before
+  `tests/MacPackagedTests.py` runs checks against a byte-identical relocated app
+  copy. Only after those checks pass does the test add `native_packaged_checks`
+  to the external `build-info.json` (Apple Silicon) and also to
+  `build-info-x86_64.json` (Intel), with the exact ZIP digest. The sealed ZIP is
+  not amended. `gui_executed: false` is required; this is not GUI evidence.
+  Interactive automation is separate follow-up #250.
 - **Linux ARM64:** The native ARM job builds a distinct
   `duel6r-linux-aarch64.tar.gz` at the captured SHA. The smoke validates and
   extracts that tarball in a fresh offline native ARM64 container with private
@@ -133,23 +129,24 @@ or any required or deferred native acceptance.
   candidate receipt before uploading the tarball and its `.sha256` as workflow
   artifacts only. The tarball is not added to the shared release; this result
   does not establish Pi 5 hardware behavior.
-- **Evidence and gates:** Each target retains its runner log, available app
-  logs and checkpoint frames, package identity, and (only after success) a
-  receipt with the target, captured source, archive and executable digests.
-  In both modes, the read-only **Verify the shared nightly archives and smoke
-  receipts** job downloads the exact combined ZIP supplied to Wine by artifact
-  ID and checks its digest. It separately downloads each tested macOS ZIP and
-  its receipt together and verifies the target, source, and ZIP digest. Only
-  after all checks pass does it upload the three verified ZIPs for handoff by
-  immutable artifact ID. The release job downloads only that ID, with artifact
+- **Evidence and gates:** Wine and ARM64 retain their available app logs,
+  checkpoint frames, package identity, and a receipt only after success. The
+  macOS jobs retain their existing package metadata and failure diagnostics.
+  In both modes, the read-only **Verify the shared nightly archives and producer
+  reports** job downloads the exact combined ZIP supplied to Wine by artifact
+  ID and checks its digest. It downloads each macOS ZIP and external metadata
+  together, checks source and architecture in both metadata and nested report,
+  and requires `checks: passed`, `gui_executed: false`, and the exact ZIP digest.
+  Only after all checks pass does it upload the three verified ZIPs for handoff
+  by immutable artifact ID. The release job downloads only that ID, with artifact
   digest mismatches treated as errors, before any mutation. ARM64 failure
   blocks only its candidate upload, not the shared release or staging
   deployment.
 - **Retries:** The combined ZIP transport and verified handoff are named by
   attempt and selected by ID from their producer jobs, so a failed-jobs retry
   can reuse still-retained outputs from a successful job. Each Mac architecture
-  uploads one stable, replaceable ZIP/receipt pair only after its smoke passes;
-  the gate never merges or independently selects a ZIP and receipt across
+  uploads one stable, replaceable artifact in the current run only after its
+  native build and checks pass. The gate never selects ZIP and metadata across
   attempts. If required transport artifacts have expired, rerun the producers
   (or start a new dispatch). The non-nightly macOS package artifact names and
   contents are unchanged.
@@ -178,30 +175,23 @@ locally from the pinned checkout's Dockerfiles. It requires runner capacity,
 working Docker, space and time for a cold Windows cross tool build, and access
 to the recipes' upstream dependencies; it does not require the candidate's
 tool images to exist in GHCR. Nothing is pushed to GHCR. The verification job
-performs the same real downloads and receipt checks as publication mode.
+performs the same real downloads and provenance checks as publication mode.
 Release and directory deployment jobs are skipped entirely, so the dry run
 uses no contents/package write token, publication PAT, or cloud identity.
 
 Collect the run URL, pinned SHA, outcomes and evidence artifacts for both
 native Mac jobs and the native Linux ARM64 job, and confirm the read-only
-receipt gate passed while release and deployment were skipped. Do not use the
-normal nightly dispatch to probe hosted macOS GUI access. Treat an unsupported
-desktop or denied Screen Recording or Accessibility access as a blocker;
-use approved GUI-capable native runners or resolve the runner arrangement.
-Do not disable or bypass macOS privacy or security controls.
+gate passed while release and deployment were skipped. For the Mac jobs,
+retain both ZIPs and their build-info files; report their results as non-GUI only.
 
 For isolated verification without a workflow dispatch, use candidate archives
 and the matching source checkout:
 
 ```sh
-# On each matching native macOS 15 runner with an approved desktop/session.
-# Use Python 3.13 and the native Swift toolchain, as on CI; this is not a minimum-OS test.
-xcrun swiftc -parse-as-library macos/nightly-gui.swift -o /path/to/scratch/nightly-gui
-python3 docker/nightly-native-smoke.py smoke "macos-$ARCH" \
-  "/path/to/duel6r-macos-$ARCH.zip" "$SOURCE_SHA" /path/to/new-mac-evidence \
-  --mac-helper /path/to/scratch/nightly-gui
+# Check producer outputs; this does not execute the macOS package.
+# Use BUILD_INFO=build-info.json for arm64, or build-info-x86_64.json for x86_64.
 python3 docker/nightly-native-smoke.py verify "macos-$ARCH" \
-  "/path/to/duel6r-macos-$ARCH.zip" "$SOURCE_SHA" /path/to/new-mac-evidence/passed.json
+  "/path/to/duel6r-macos-$ARCH.zip" "$SOURCE_SHA" "/path/to/$BUILD_INFO"
 
 # On native AArch64 Linux with a local native Docker daemon and matching build image.
 bash docker/run-nightly-arm64-smoke.sh "$TOOL_IMAGE" \

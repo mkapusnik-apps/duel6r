@@ -137,7 +137,6 @@ jobs:
       source_sha: ${{ needs.source.outputs.source_sha }}
       retention_days: 1
       directory_default_url: https://staging.duel.netusite.cz
-      nightly_smoke: true
 
   arm64-candidate:
     name: Linux ARM64 nightly Local Play candidate
@@ -281,7 +280,7 @@ jobs:
           fi
 
   verify-assets:
-    name: Verify the shared nightly archives and smoke receipts
+    name: Verify the shared nightly archives and producer reports
     needs: [source, build, macos, windows-smoke]
     runs-on: ubuntu-latest
     permissions:
@@ -306,16 +305,16 @@ jobs:
           artifact-ids: ${{ needs.build.outputs.archive_id }}
           path: release-assets
 
-      - name: Download tested Apple Silicon ZIP and its receipt together
+      - name: Download Apple Silicon ZIP and build information together
         uses: actions/download-artifact@v8
         with:
-          name: macos-nightly-tested-arm64
+          name: macos-release-asset-arm64
           path: macos-input/arm64
 
-      - name: Download tested Intel ZIP and its receipt together
+      - name: Download Intel ZIP and build information together
         uses: actions/download-artifact@v8
         with:
-          name: macos-nightly-tested-x86_64
+          name: macos-release-asset-x86_64
           path: macos-input/x86_64
 
       - name: Verify the release ZIP is the tested nightly artifact
@@ -329,23 +328,25 @@ jobs:
           fi
           printf '%s  %s\n' "$TESTED_ZIP_SHA256" release-assets/duel6r-nightly.zip | sha256sum -c
 
-      - name: Set up Python for the macOS receipt gate
-        id: receipt-python
+      - name: Set up Python for the macOS package gate
+        id: gate-python
         uses: actions/setup-python@v7
         with:
           python-version: '3.13'
 
-      - name: Verify both macOS release ZIPs are the tested nightly artifacts
+      - name: Verify both macOS release ZIPs against native non-GUI package reports
         shell: bash
         env:
           SOURCE_SHA: ${{ needs.source.outputs.source_sha }}
-          D6R_PYTHON: ${{ steps.receipt-python.outputs.python-path }}
+          D6R_PYTHON: ${{ steps.gate-python.outputs.python-path }}
         run: |
           mkdir release-assets/macos
           for arch in arm64 x86_64; do
             zip="macos-input/$arch/duel6r-macos-$arch.zip"
+            metadata="build-info.json"
+            if [[ "$arch" == x86_64 ]]; then metadata="build-info-x86_64.json"; fi
             "$D6R_PYTHON" docker/nightly-native-smoke.py verify "macos-$arch" \
-              "$zip" "$SOURCE_SHA" "macos-input/$arch/passed.json"
+              "$zip" "$SOURCE_SHA" "macos-input/$arch/$metadata"
             mv "$zip" release-assets/macos/
           done
 

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Fixture coverage of nightly archive validation, capture, and the release receipt gate."""
+"""Fixture coverage of nightly archive validation, runtime failure, and provenance."""
 
 import hashlib
 import importlib.util
 import io
 import json
 from pathlib import Path
-import stat
 import sys
 import tarfile
 import tempfile
@@ -20,6 +19,8 @@ sys.path.insert(0, str(DOCKER))
 SPEC = importlib.util.spec_from_file_location("nightly_native", DOCKER / "nightly-native-smoke.py")
 smoke = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(smoke)
+from nightly_local_play import X11_CANVAS
+
 SOURCE = "1" * 40
 
 
@@ -30,7 +31,7 @@ class NativeSmokeTests(unittest.TestCase):
         self.root = Path(scratch.name)
 
     def test_receipt_is_bound_to_source_target_status_and_exact_archive(self):
-        target = "macos-arm64"
+        target = "linux-aarch64"
         archive = self.root / smoke.TARGETS[target]
         archive.write_bytes(b"fixture asset")
         receipt = self.root / "passed.json"
@@ -39,7 +40,7 @@ class NativeSmokeTests(unittest.TestCase):
                   "executable_sha256": "2" * 64}
         with self.assertRaises(FileNotFoundError):
             smoke.verify(target, archive, SOURCE, receipt)
-        for field, value in (("target", "macos-x86_64"), ("source_sha", "3" * 40),
+        for field, value in (("target", "macos-arm64"), ("source_sha", "3" * 40),
                              ("status", "main-menu"), ("archive_sha256", "4" * 64),
                              ("executable_sha256", None)):
             with self.subTest(field=field):
@@ -52,23 +53,68 @@ class NativeSmokeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "mismatched"):
             smoke.verify(target, archive, SOURCE, receipt)
 
-    def test_mac_zip_allows_relocatable_links_but_not_escape_or_entries_through_links(self):
-        archive = self.root / smoke.TARGETS["macos-x86_64"]
-        member = zipfile.ZipInfo(f"{smoke.APP}/Contents/Frameworks/link.dylib")
-        member.create_system = 3
-        member.external_attr = (stat.S_IFLNK | 0o777) << 16
-        for link, child, error in (("library.dylib", False, None),
-                                   ("../../../outside", False, "external ZIP link"),
-                                   ("library.dylib", True, "descends through a link")):
-            with self.subTest(link=link, child=child), zipfile.ZipFile(archive, "w") as bundle:
-                bundle.writestr(member, link)
-                if child:
-                    bundle.writestr(f"{member.filename}/unexpected", "")
-            if error:
-                with self.assertRaisesRegex(ValueError, error):
-                    smoke.validate_mac_zip(archive)
-            else:
-                smoke.validate_mac_zip(archive)
+    def test_macos_gate_requires_matching_native_packaged_checks(self):
+        arch = "arm64"
+        target = f"macos-{arch}"
+        archive = self.root / f"duel6r-macos-{arch}.zip"
+        with zipfile.ZipFile(archive, "w") as bundle:
+            bundle.writestr("fixture.txt", "ZIP bytes only; no runnable app")
+        metadata = self.root / "build-info.json"
+        report = {"source_revision": SOURCE, "architecture": arch, "checks": "passed",
+                  "gui_executed": False, "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+                  "relocated_space_path": True, "unrelated_cwd": True, "isolated_home_instances": 2,
+                  "packaged_file_sha256": {}}
+
+        def write_metadata(checks):
+            # Only the nested report attests to the completed checks.
+            metadata.write_text(json.dumps({"source_revision": SOURCE, "architecture": arch,
+                                            "native_packaged_checks": checks}))
+
+        write_metadata(report)
+        with self.subTest(case="exact ZIP and valid producer report"):
+            smoke.verify(target, archive, SOURCE, metadata)
+
+        for field, value in (("architecture", "x86_64"), ("source_revision", "3" * 40),
+                             ("checks", "failed"), ("gui_executed", True), ("gui_executed", 0)):
+            with self.subTest(field=field, value=value):
+                write_metadata(dict(report, **{field: value}))
+                with self.assertRaises(ValueError):
+                    smoke.verify(target, archive, SOURCE, metadata)
+
+        with self.subTest(case="missing gui_executed"):
+            write_metadata({key: value for key, value in report.items() if key != "gui_executed"})
+            with self.assertRaises(ValueError):
+                smoke.verify(target, archive, SOURCE, metadata)
+
+        for field, value in (("architecture", "x86_64"), ("source_revision", "3" * 40),
+                             ("native_packaged_checks", None), ("native_packaged_checks", [])):
+            with self.subTest(outer_field=field, value=value):
+                record = {"source_revision": SOURCE, "architecture": arch, "native_packaged_checks": report}
+                metadata.write_text(json.dumps(dict(record, **{field: value})))
+                with self.assertRaises(ValueError):
+                    smoke.verify(target, archive, SOURCE, metadata)
+
+        with self.subTest(case="same ZIP name with changed bytes"):
+            write_metadata(report)
+            with zipfile.ZipFile(archive, "a") as bundle:
+                bundle.writestr("changed.txt", "added after checks passed")
+            with self.assertRaises(ValueError):
+                smoke.verify(target, archive, SOURCE, metadata)
+
+    def test_intel_gate_uses_intel_report_and_zip(self):
+        arch = "x86_64"
+        target = f"macos-{arch}"
+        archive = self.root / smoke.TARGETS[target]
+        archive.write_bytes(b"fixture ZIP bytes")
+        metadata = self.root / "build-info-x86_64.json"
+        identity = {"source_revision": SOURCE, "architecture": arch}
+        report = dict(identity, checks="passed", gui_executed=False,
+                      archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest())
+        metadata.write_text(json.dumps(dict(identity, native_packaged_checks=report)))
+        smoke.verify(target, archive, SOURCE, metadata)
+        metadata.write_text(json.dumps(dict(identity, native_packaged_checks=dict(report, architecture="arm64"))))
+        with self.assertRaisesRegex(ValueError, "architecture or source revision mismatch"):
+            smoke.verify(target, archive, SOURCE, metadata)
 
     def arm_fixture(self, exe, manifest_digest, extra=None):
         archive = self.root / smoke.TARGETS["linux-aarch64"]
@@ -100,47 +146,6 @@ class NativeSmokeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     smoke.install_arm(archive, Path(extracted))
 
-    def test_raw_capture_recognizes_roster_without_png_fallback(self):
-        # Odd width and asymmetric anchors expose padded rows, flipped rows, or BGR.
-        canvas = smoke.MacCanvas(853, 700)
-        frame = bytearray(b"\x23\x17\x3d" * (canvas.width * canvas.height))
-
-        def paint(box, rgb):
-            left, top, right, bottom = canvas.box(box)
-            for y in range(top, bottom):
-                offset = (y * canvas.width + left) * 3
-                frame[offset:offset + 3 * (right - left)] = rgb * (right - left)
-
-        for box in ((180, 560, 130, 12), (540, 560, 90, 12), (795, 560, 35, 12)):
-            paint(box, b"\x00\x00\xc8")
-        paint((285, 330, 12, 70), b"\xff\xff\xff")
-        for row in range(3):
-            paint((337, 536 - row * 18, 54, 15), b"\xff\xff\xff")
-        paint((339, 540, 10, 4), b"\x00\x00\x00")
-        valid = bytes(frame)
-
-        for label, pixels in (("valid", valid), ("truncated", valid[:-1]), ("empty", b"")):
-            with self.subTest(buffer=label):
-                def capture(path):
-                    path.write_bytes(b"fixture PNG evidence")
-                    return pixels
-
-                journey = smoke.Journey(self.root, canvas, capture, None, None)
-                app = mock.Mock()
-                app.poll.return_value = None
-                # Even a recognizable PNG must not rescue a malformed raw capture.
-                with mock.patch("nightly_local_play.load_rgb", return_value=valid) as load_png, \
-                        mock.patch("nightly_local_play.time.monotonic", side_effect=(0, 0, 2)), \
-                        mock.patch("nightly_local_play.time.sleep"):
-                    check_roster = lambda rgb: journey.roster(rgb, 1)
-                    if label == "valid":
-                        journey.wait_frame(app, "one-player", check_roster, seconds=1)
-                    else:
-                        with self.assertRaisesRegex(ValueError, "one-player deadline:"):
-                            journey.wait_frame(app, "one-player", check_roster, seconds=1)
-                    load_png.assert_not_called()
-                self.assertEqual((self.root / "one-player.png").read_bytes(), b"fixture PNG evidence")
-
     def test_failed_runtime_never_writes_a_publication_receipt(self):
         target = "linux-aarch64"
         archive = self.root / smoke.TARGETS[target]
@@ -157,8 +162,7 @@ class NativeSmokeTests(unittest.TestCase):
                     return exe
 
                 def fail_before_round(exe, output, env):
-                    canvas = smoke.X11_CANVAS
-                    journey = smoke.Journey(output, canvas, lambda _path: None, None, None)
+                    journey = smoke.Journey(output, lambda _path: None, None, None)
 
                     def check_menu(app):
                         if program.startswith("exit"):
@@ -166,7 +170,7 @@ class NativeSmokeTests(unittest.TestCase):
                         # Exercise the real frame classifier against a blank client,
                         # independently of Xvfb or a particular target architecture.
                         with mock.patch("nightly_local_play.load_rgb",
-                                        return_value=bytes(canvas.width * canvas.height * 3)):
+                                        return_value=bytes(X11_CANVAS.width * X11_CANVAS.height * 3)):
                             journey.wait_frame(app, "main-menu", lambda frame: journey.roster(frame, 0), seconds=.3)
 
                     smoke.run_app(exe, exe.parent, output, env, check_menu)
@@ -175,7 +179,7 @@ class NativeSmokeTests(unittest.TestCase):
                         mock.patch.object(smoke, "install_arm", side_effect=install_fixture), \
                         mock.patch.object(smoke, "arm_journey", side_effect=fail_before_round), \
                         self.assertRaisesRegex(ValueError, failure):
-                    smoke.smoke(target, archive, SOURCE, evidence, None)
+                    smoke.smoke(target, archive, SOURCE, evidence)
                 self.assertTrue((evidence / "identity.json").is_file())
                 self.assertFalse((evidence / "passed.json").exists())
 

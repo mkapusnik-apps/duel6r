@@ -55,7 +55,7 @@ remaining acceptance gaps. Support remains under validation; the PR is draft.
 ## Build and runtime baseline
 
 Nightly independently checks a separate ARM64 candidate tarball from the captured
-sanity revision. The [automated Local Play smoke](../.github/workflows.md#nightly-packaged-local-play-smoke)
+sanity revision. The [automated Local Play smoke](../.github/workflows.md#nightly-package-verification)
 extracts that tarball in an offline native ARM64 container and stops at the first
 playable round. Only the tested candidate is uploaded as a workflow artifact;
 it is not part of the shared nightly release. This is separate from Develop -
