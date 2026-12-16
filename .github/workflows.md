@@ -7,12 +7,11 @@ GitHub Actions separates pull-request validation, validation of `develop`, night
 | Workflow | Trigger | Purpose and main elements |
 | --- | --- | --- |
 | [Feature - Sanity check](workflows/branch.yml) | Pull requests targeting `develop` | Validates the pull-request head with a Linux Docker build and automated tests, and containerized directory backend tests against the Firestore emulator. `Feature Ready` depends only on the Linux job. |
-| [macOS - Native builds](workflows/macos-build.yml) | Reusable call from Develop - Nightly | Builds, tests, and packages separate experimental Apple Silicon and Intel x86_64 applications at the requested source SHA. |
 | [Linux ARM64 - Pi 5 candidate](workflows/arm64.yml) | Reusable call from Develop - Nightly, or manual dispatch | Full native ARM64 acceptance: Docker compilation, hardware-AES known-answer and existing CTests using the default `gl1` renderer, and offline cross-architecture verification with a companion x86 client and resolver. Checks the bundle inventory and Main Menu, then retains the unchannelled ARM archive as a workflow artifact. Software-rendered CI does not certify Pi 5 V3D, peripherals, performance or independent crypto review. |
 | [Develop - Build Container Image](workflows/develop-build-image.yml) | Tool-input changes on `develop`, or manual dispatch from `develop` | Independently publishes Linux amd64, Linux ARM64, Windows cross, and native Windows transport tool images. Existing immutable versions are reused. Each package has a `latest` convenience alias. |
 | [Develop - Sanity](workflows/develop.yml) | Push to `develop` | Uses the committed-input Linux tool image and runs independent Unit/basic, Common/local-game, and Network/server-client Linux jobs. Unit/basic includes the full-runtime main-menu smoke. A Debug compilation supplies the lint-equivalent check. Only these Linux jobs gate `sanity` and scheduler enablement. |
 | [Develop - Nightly Scheduler](workflows/develop-nightly-scheduler.yml) | Every four hours while enabled, or manual dispatch | Requests a nightly build from `sanity` and disables itself until a later successful develop validation enables it again. |
-| [Develop - Nightly](workflows/develop-nightly.yml) | Publication dispatch from `sanity`; verification-only dispatch from a pinned branch | Builds all packages from one captured commit. Native Windows transport, full native ARM64 acceptance, both native macOS builds and package checks, and Wine smoke are required by the read-only archive gate before publication. The independent ARM64 Local Play candidate does not gate shared publication or staging deployment. |
+| [Develop - Nightly](workflows/develop-nightly.yml) | Dispatch from `refs/tags/sanity` only, with no inputs | Builds all packages from one captured commit. Native Windows transport, full native ARM64 acceptance, both native macOS builds and package checks, and Wine smoke are required by the read-only archive gate before publication. The independent ARM64 Local Play candidate does not gate shared publication or staging deployment. |
 | [Directory - Production promotion](workflows/directory-production.yml) | Push to `master` | Deploys the last successfully verified staging directory image by digest, without rebuilding it. Does not change game packaging. |
 | [Release Artifact](workflows/master-release.yml) | Push to `master` or manual dispatch | Builds and packages a combined Linux and Windows runtime artifact using the release source's immutable tool versions. GitHub release assets and the Linux amd64 dedicated game server image publish only on a tag-based invocation. |
 | [Storage Cleanup](workflows/storage-cleanup.yml) | Weekly schedule or manual dispatch | Retains current GHCR build images and removes eligible old versions. Manual runs can also remove exact-name legacy Actions artifacts. |
@@ -20,7 +19,7 @@ GitHub Actions separates pull-request validation, validation of `develop`, night
 ## Pipeline concept
 
 - Pull-request checks validate proposed changes with Linux/Docker only. Automatic Windows, macOS, and ARM64 verification gates Nightly publication after integration into `develop`, not pre-review, merge, or advancement of `sanity`.
-- Linux-only Develop - Sanity establishes the `sanity` checkpoint. Publishing nightly uses that exact source revision and its build images, rather than whichever commit is newest when packaging runs. A nonpublishing verification can instead use an explicitly pinned branch commit.
+- Linux-only Develop - Sanity establishes the `sanity` checkpoint. Nightly rejects any other ref before checkout and uses the dispatch event's source SHA and its build images, even if the tag moves while the run is in progress.
 - The scheduler separates successful validation from publication. The `nightly` tag and release represent the latest published nightly bundle, not a history of nightly releases. Replacement is non-transactional, so publication can temporarily leave the release unavailable.
 - The `master` release-artifact path is separate from nightly publication. It produces a downloadable workflow artifact; a branch push does not itself publish a GitHub release.
 - Directory deployment is separate from game hosting. Nightly staging and master promotion use one deployment queue and separate database/runtime identities. See [directory deployment operations](../docs/directory-cloud-run.md).
@@ -29,7 +28,7 @@ GitHub Actions separates pull-request validation, validation of `develop`, night
 ## Basic elements and workspace context
 
 - **Containerized execution:** Linux builds and Windows cross-compilation use Docker build environments. Native Windows transport checks exercise the Windows implementation in a native Windows container.
-- **Runners and images:** Self-hosted runners handle pull-request Linux validation, develop Linux checks, and nightly Linux/Windows packaging. GitHub-hosted runners support image publication, native Windows checks, Apple Silicon and Intel macOS builds, ARM64 checks, scheduling, tagging, release-artifact builds, and storage cleanup. GHCR stores the reusable build images.
+- **Runners and images:** Self-hosted runners handle pull-request Linux validation, develop Linux checks, nightly Linux/Windows packaging, and the nightly Wine smoke. GitHub-hosted runners support image publication, native Windows checks, Apple Silicon and Intel macOS builds, ARM64 checks, scheduling, tagging, release-artifact builds, and storage cleanup. GHCR stores the reusable build images.
 - **Artifacts and diagnostics:** Validation diagnostics, smoke evidence, and master transport artifacts are retained for seven days; nightly transport remains at one day. Global CTest logs are always preserved after a test failure. Per-test logs and screenshots are collected only for mapped failed tests, and graphical harnesses explicitly record their full-frame screenshot provenance. Only those recorded PNGs are retained, so comparison crops, normalized images, row/control extracts, and other generated derivatives are excluded regardless of filename.
 - **Self-hosted Docker workspace contract:** The runner checkout and Docker daemon can occupy different filesystem namespaces, so the checkout path is not assumed to exist on the daemon host. The [workspace helper](../docker/run-with-daemon-workspace.sh) transfers source and build output through the Docker API. This relies on Docker daemon access and storage for the transferred workspace and output; a shared host path is not required.
 - **Directory backend:** The Linux pull-request job builds the [verification container](../services/directory/README.md) from a Docker build context, without a checkout bind mount. Firebase CLI runs the application tests against the local Firestore emulator with a demo project and no cloud credentials. No deployment runs in this workflow.
@@ -50,8 +49,8 @@ GitHub Actions separates pull-request validation, validation of `develop`, night
 - Changes to these inputs trigger publication. Each job builds only if its version is absent. Writers to the same package are serialized to prevent version replacement. There are no application commits, build timestamps, or moving dependency branches in the version selector. The Windows cross recipe pins vcpkg to commit `9e593bb18ea69cc5095e012465dcd675a822ed0d` (release `2026.07.29`).
 - A new version uses a fresh base pull and an uncached tool build. To refresh OS packages or a base image without another recipe change, increment the `Toolchain refresh revision` comment in the affected Dockerfile. Merge that change to `develop`. Manual dispatch does not rebuild an existing version. Do not overwrite or delete immutable tags to force a refresh.
 - Build, packaging, smoke, and MinGW toolchain scripts run from the source checkout. Changes to those scripts do not require image publication. The Docker entrypoints require the checkout at `/workspace` or `C:\workspace`. Pull-request Linux checks continue to build an unpublished local tool image, so proposed tool changes and current checkout scripts are both checked.
-- [Image resolution](../docker/resolve-tool-image.sh) reads the checked-out source's version, resolves the single-platform registry manifest to a digest, and supplies `image@sha256:...` to Docker. Sanity, both Nightly modes, and standalone ARM64 allow a 7,200-second wait per missing manifest. Other registry errors fail immediately. The Nightly bundle build budgets for two sequential waits. No consumer substitutes `latest` or rebuilds a missing tool image.
-- Nightly selects tools after checking out the captured source in both modes. Standalone master release packaging uses its own checked-out source and fails immediately if a required version is absent. Native Windows compiler and SDK versions remain supplied by the runner host and recorded by the existing helper; they are not frozen inside the tool image.
+- [Image resolution](../docker/resolve-tool-image.sh) reads the checked-out source's version, resolves the single-platform registry manifest to a digest, and supplies `image@sha256:...` to Docker. Sanity, Nightly, and standalone ARM64 allow a 7,200-second wait per missing manifest. Other registry errors fail immediately. The Nightly bundle build budgets for two sequential waits. No consumer substitutes `latest` or rebuilds a missing tool image.
+- Nightly selects tools after checking out the captured source. Standalone master release packaging uses its own checked-out source and fails immediately if a required version is absent. Native Windows compiler and SDK versions remain supplied by the runner host and recorded by the existing helper; they are not frozen inside the tool image.
 - `latest` is for interactive convenience only. CI consumers do not use it. Operate manual publication sequentially on current `develop`; do not rerun old publication jobs to move aliases backward. After a partial failure, inspect the package and workflow logs before rerunning. A rerun reuses versions already published and can complete the alias update.
 
 ### Initial bootstrap
@@ -81,7 +80,7 @@ Each registered CTest has exactly one primary label from this table. Keep existi
 
 ### Windows transport runner
 
-- Develop - Nightly runs the native transport job on GitHub-hosted `windows-2025` in both modes.
+- Develop - Nightly runs the native transport job on GitHub-hosted `windows-2025`.
 - The workflow starts the hosted runner's Docker service before using the current `windowsservercore-ltsc2025` tool image. Windows image publication already uses `windows-2025`. Windows cross-compilation and packaging stay in their existing Linux jobs.
 - The hosted runner supplies Windows PowerShell, Git for Windows Bash, `jq`, Visual Studio, and the Windows SDK. The [Windows helper](../docker/run-windows-native-transport.ps1) selects and records the installed compiler and SDK, then mounts them read-only. No exact host toolchain version is assumed.
 - The two Windows PowerShell steps use `-ExecutionPolicy Bypass` for the step process and its children only. They do not change persistent user or machine policy. Organizational Group Policy takes precedence; if it blocks script execution, stop and ask the policy owner for an approved runner configuration. Do not override it. Both steps retain terminating-error handling. The build/test step also propagates native exit codes.
@@ -133,7 +132,7 @@ acceptance.
 - **Evidence and gates:** Wine and ARM64 retain their available app logs,
   checkpoint frames, package identity, and a receipt only after success. The
   macOS jobs retain their existing package metadata and failure diagnostics.
-  In both modes, the read-only **Verify the shared nightly archives and producer
+  The read-only **Verify the shared nightly archives and producer
   reports** job requires successful native Windows transport, full native ARM64
   acceptance, both native macOS jobs, and the Wine smoke. A failed, cancelled,
   or skipped prerequisite cannot pass the gate. The job downloads the exact
@@ -156,43 +155,11 @@ acceptance.
   attempts. If required transport artifacts have expired, rerun the producers
   (or start a new dispatch).
 
-### Native verification without release
-
-An authorized operator can dispatch the reviewed candidate branch without moving
-`sanity` or `nightly`. First make the reviewed commit available at the named
-branch tip in the repository. Use its **full commit SHA**, not the base commit
-of an uncommitted worktree. The existing dispatchable workflow must be
-registered on the default branch. For example:
-
-```sh
-CANDIDATE_BRANCH='<reviewed candidate branch name>'
-CANDIDATE_SHA='<full reviewed and published candidate branch commit SHA>'
-printf '{"verify_only":true,"candidate_sha":"%s"}\n' "$CANDIDATE_SHA" |
-  gh workflow run develop-nightly.yml --repo mkapusnik-apps/duel6r \
-    --ref "$CANDIDATE_BRANCH" --json
-```
-
-Verification requires both the dispatched workflow SHA and source SHA to match
-the pin. If the branch moves before dispatch resolves, the source job fails
-before checkout/build. Normal publication is still `sanity`-only and does not
-accept a candidate SHA. Verification runs on hosted runners and uses the same
-read-only GHCR login and committed-input digest resolution as publication mode.
-All four exact tool manifests must have been published independently or become
-available within the resolver's missing-manifest wait. Verification does not
-rebuild or push tool images; the Wine smoke still builds its own disposable
-environment. Both modes perform the same archive downloads and provenance checks.
-Release (including the dedicated image) and directory deployment skip entirely
-in verification-only mode, so it uses no contents/package write token,
-publication PAT, or cloud identity.
-
-Collect the run URL, pinned SHA, resolved tool digests, native Windows transport,
-full ARM64, both macOS, and Wine outcomes and available evidence artifacts.
-Report the independent ARM64 Local Play candidate separately. Confirm the
-read-only gate passed while release and deployment were skipped. For the Mac
-jobs, retain both ZIPs and their build-info files; report their results as non-GUI only.
+### Isolated archive checks
 
 For isolated verification without a workflow dispatch, use candidate archives
-and the matching source checkout:
+and the matching source checkout. These checks do not replace the required
+Nightly jobs after integration:
 
 ```sh
 # Check producer outputs; this does not execute the macOS package.
@@ -247,14 +214,14 @@ Supply the full source SHA used to build the combined ZIP, and a new evidence di
 ## Experimental macOS build and nightly
 
 - The [macOS contract](../docs/macos.md) defines Apple Silicon macOS 14+ and Intel x86_64 macOS 13 Ventura+, Release, `gl1`, local play, and the approved Host, direct Join, and Browse IPv4 networking scope. The native execution exception includes automated network verification on each architecture. Linux and Windows keep their existing Docker paths.
-- The reusable build uses separate GitHub-hosted native jobs in both Nightly modes: ARM64 on `macos-26` and Intel x86_64 on `macos-15-intel`. A failed job does not cancel the other architecture. The application and all bundled dependencies must preserve the target minimum: macOS 14.0 for ARM64 and macOS 13.0 Ventura for Intel. A newer build host does not change that minimum. Changing only the application deployment target is not sufficient.
+- Nightly runs a native matrix: ARM64 on `macos-26` and Intel x86_64 on `macos-15-intel`. A failed job does not cancel the other architecture. Each job checks out the captured source before invoking the [local macOS build action](actions/macos-build/action.yml), then handles its own package and diagnostics uploads. The application and all bundled dependencies must preserve the target minimum: macOS 14.0 for ARM64 and macOS 13.0 Ventura for Intel. A newer build host does not change that minimum. Changing only the application deployment target is not sufficient.
 - On hosted Apple Silicon, CI installs CMake, Ninja, and pkg-config with Homebrew. On hosted Intel, CI uses the preinstalled `cmake`, `ctest`, `ninja`, and `pkg-config` from PATH, without installing or upgrading them with Homebrew. It logs each selected executable path and version and fails before dependency preparation if a tool is missing or unusable, or if CMake and CTest do not report the same version (3.24 or newer).
 - CI provisions Python 3.13 with `actions/setup-python@v7` using the host architecture. It passes the action's absolute `python-path` output as `D6R_PYTHON` to preparation and build helpers, prints the version, executable, and machine architecture, and checks the 3.13 version. Helpers use that executable for Python commands and pass it as `Python3_EXECUTABLE` to CMake. CTest lists the registered certificate-fixture and native-trust commands before test execution so the selected interpreter is visible. Direct native builds use the documented Homebrew `python@3.13` executable by default; to select another installed interpreter, export its absolute path as `D6R_PYTHON` before both helper commands. Do not rely on PATH alone to select CMake's interpreter.
 - The native runner supplies Xcode and system tools, including make, Perl, patch, and curl. CI runs `D6R_MACOS_ARCH=<architecture> bash macos/prepare-runtime-dependencies.sh`. This [dependency helper](../macos/prepare-runtime-dependencies.sh) first runs the portable `MacPackagingTests.py` checks once, before expensive dependency compilation. It then builds a private runtime prefix from the [pinned source closure](../macos/runtime-sources.json), including multimedia libraries and OpenSSL. It verifies source checksums and notices and uses the target architecture and deployment floor. It does not use Homebrew runtime bottles. OpenSSL installation includes `install_sw` and `install_ssldirs`. The helper checks that the private `ssl/openssl.cnf` exists and is not empty, then runs the shared certificate preflight with the private OpenSSL executable. The preflight uses its own configuration and checks certificate/key readability and PEM/DER equivalence; it does not prove installation completeness or native SecTrust behavior. Each native job has a 90-minute limit for dependency compilation, application verification, and packaging.
 - The [native build helper](../macos/build.sh) owns application tests, package checks, and dependency bundling. CI sets `D6R_MACOS_ARCH` to `arm64` or `x86_64` and invokes `D6R_SOURCE_REVISION="$(git rev-parse HEAD)" bash macos/build.sh` after dependency preparation. Package checks must enforce the architecture and its minimum macOS version for every bundled binary. Source-build configuration alone is not runtime compatibility evidence.
 - The helper builds static Mbed TLS 3.6.7 from the [common pinned recipe](../docker/mbedtls/CMakeLists.txt) with the private hardware-only AES profile. Directory HTTPS uses a separate private shared libcurl 8.21.0 from [the source-pinned recipe](../macos/build-curl.sh), not the Homebrew libcurl keg. The recipe verifies archive SHA-256 `ad6f2f94934b38e31e48272833c99b891d045b4565fe942a53fbd27bd3910e16`, uses the private source-built OpenSSL, and enables Apple SecTrust and threaded asynchronous DNS without a CA bundle, CA path, or OpenSSL CA fallback. Both private dependency builds use the selected native SDK, target architecture, and its deployment target (14.0 for ARM64; 13.0 for Intel). The helper selects the private curl headers and dylib explicitly and records its configuration and identity in dependency build metadata.
 - Keep certificate-chain and hostname verification enabled. Native trust checks must observe actual SecTrust evaluation; an HTTPS success with zero observed native evaluations is not proof of Apple system trust. The package must include the non-system dependency closure and licenses without a dependency on build-machine Homebrew paths.
-- The reusable workflow passes `directory_default_url` to the helper as `D6R_DIRECTORY_DEFAULT_URL`. The helper must pass it to the same CMake option. The default is empty for unchannelled builds; the nightly caller supplies staging. A release-channel invocation must supply `https://duel.netusite.cz`; it must not infer the channel from `Release` optimization.
+- The local build action passes its optional `directory_default_url` input to the helper as `D6R_DIRECTORY_DEFAULT_URL`. The helper passes it to the same CMake option. The default is empty for unchannelled builds; Nightly supplies `https://staging.duel.netusite.cz`. The build does not infer a directory channel from `Release` optimization.
 - Each job produces `build/macos/Duel 6 Reloaded.app` and `build/macos/duel6r-macos-<architecture>.zip` with its `.sha256` file. ARM64 keeps `build-info.json`; Intel supplies `build-info-x86_64.json` in the same output directory. CI transfers the archive and metadata, not the unarchived application. Nightly transport artifacts last one day.
 - Failed jobs upload `macos-failure-diagnostics-<architecture>` for seven days. It contains the last 1 MiB of each available preparation, build, interpreter-listing, CTest, and package log, plus the complete CTest `LastTest.log` and `LastTestsFailed.log` when present. Phase headings identify the active operation. CTest failure output is limited to 32 KiB per test, with middle truncation; test failures still stop packaging. Do not upload dependency trees, test homes, certificates, private keys, or environment dumps. Full command output remains in the job log.
 - Nightly builds use the same captured source SHA for every platform. The nightly workflow attaches only `duel6r-nightly.zip` (combined Linux/Windows), `duel6r-macos-arm64.zip`, and `duel6r-macos-x86_64.zip` to the release. It still generates and transfers the macOS `.sha256` and build-info JSON files through Actions artifacts, but does not attach them to the release.
@@ -267,7 +234,7 @@ Supply the full source SHA used to build the combined ZIP, and a new evidence di
 
 Intel builds use the standard GitHub-hosted `macos-15-intel` image. GitHub supplies a fresh VM with Xcode and the macOS SDK for each job. No dedicated Mac setup or persistent-workspace cleanup is required. See the [supported runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#supported-runners-and-hardware-resources).
 
-Develop - Nightly inherits this selection through the reusable workflow. Preparation rebuilds the private runtime from the checked-in source lock for Intel macOS 13.0; it does not use Homebrew runtime bottles. For manual native setup and interpreter selection, use [the native build procedure](../macos/README.md#native-developer-build).
+Preparation rebuilds the private runtime from the checked-in source lock for Intel macOS 13.0; it does not use Homebrew runtime bottles. For manual native setup and interpreter selection, use [the native build procedure](../macos/README.md#native-developer-build).
 
 ## Storage cleanup safeguards
 

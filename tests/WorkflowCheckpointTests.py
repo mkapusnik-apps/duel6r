@@ -15,12 +15,17 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 CAPTURED_SHA = "${{ needs.source.outputs.source_sha }}"
+MACOS_ACTION = "./.github/actions/macos-build"
 MACOS_TOOL_STEPS = {"Install native build tools", "Verify preinstalled Intel build tools"}
 
 
+def load_yaml(path):
+    with path.open(encoding="utf-8") as config:
+        return yaml.load(config, Loader=yaml.BaseLoader)
+
+
 def load_workflow(name):
-    with (WORKFLOWS / f"{name}.yml").open(encoding="utf-8") as workflow:
-        return yaml.load(workflow, Loader=yaml.BaseLoader)
+    return load_yaml(WORKFLOWS / f"{name}.yml")
 
 
 def load_jobs(name):
@@ -39,7 +44,16 @@ def prerequisites(jobs, job):
     return required
 
 
+def condition(item):
+    return item.get("if", "").removeprefix("${{").removesuffix("}}").strip()
+
+
 class WorkflowCheckpointTests(unittest.TestCase):
+    def load_macos_action(self):
+        manifest = ROOT / MACOS_ACTION / "action.yml"
+        self.assertTrue(manifest.is_file(), f"Missing local macOS composite manifest: {manifest.relative_to(ROOT)}")
+        return load_yaml(manifest)
+
     def test_sanity_runs_only_linux_checks_before_tagging(self):
         jobs = load_jobs("develop")
         self.assertEqual(prerequisites(jobs, "tag"), {"sanity", "lint"})
@@ -76,35 +90,15 @@ class WorkflowCheckpointTests(unittest.TestCase):
 
     def test_nightly_requires_native_acceptance_at_the_captured_source(self):
         jobs = load_jobs("develop-nightly")
-        for platform, reusable in (
-            ("Windows transport", None),
-            ("full Linux ARM64", "./.github/workflows/arm64.yml"),
-            ("macOS", "./.github/workflows/macos-build.yml"),
-        ):
-            with self.subTest(platform=platform):
-                matches = [
-                    job_id
-                    for job_id, job in jobs.items()
-                    if (
-                        job.get("uses") == reusable if reusable else
-                        any("run-windows-native-transport.ps1" in step.get("run", "")
-                            for step in job.get("steps", []))
-                    )
-                ]
-                self.assertEqual(len(matches), 1, f"Nightly must run {platform} acceptance")
-                job_id = matches[0]
-                job = jobs[job_id]
-                if reusable is None:
-                    checkouts = [
-                        step for step in job["steps"]
-                        if step.get("uses", "").startswith("actions/checkout@")
-                    ]
-                    self.assertTrue(checkouts, "Native Windows must check out the captured source")
-                    self.assertEqual(checkouts[0].get("with", {}).get("ref"), CAPTURED_SHA)
-                else:
-                    self.assertEqual(job["with"]["source_sha"], CAPTURED_SHA)
-                for downstream in ("verify-assets", "release", "directory"):
-                    self.assertIn(job_id, prerequisites(jobs, downstream))
+        windows = jobs["native-windows-transport"]["steps"]
+        checkout = next(step for step in windows if step.get("uses", "").startswith("actions/checkout@"))
+        self.assertEqual(checkout["with"]["ref"], CAPTURED_SHA)
+        self.assertTrue(any("run-windows-native-transport.ps1" in step.get("run", "") for step in windows))
+        self.assertEqual(jobs["arm64"]["uses"], "./.github/workflows/arm64.yml")
+        self.assertEqual(jobs["arm64"]["with"]["source_sha"], CAPTURED_SHA)
+        for downstream in ("verify-assets", "release", "directory"):
+            with self.subTest(job=downstream):
+                self.assertTrue({"native-windows-transport", "arm64", "macos"} <= prerequisites(jobs, downstream))
 
     def test_shared_archive_gate_does_not_depend_on_the_separate_arm_candidate(self):
         jobs = load_jobs("develop-nightly")
@@ -117,32 +111,30 @@ class WorkflowCheckpointTests(unittest.TestCase):
 
     def test_required_jobs_cannot_bypass_a_failure_cancellation_or_skip(self):
         jobs = load_jobs("develop-nightly")
+        for job_id in jobs.keys() - {"source"}:
+            with self.subTest(job=job_id):
+                self.assertIn("source", prerequisites(jobs, job_id))
         for job_id in (*prerequisites(jobs, "verify-assets"), "verify-assets"):
             with self.subTest(job=job_id):
                 self.assertNotIn("if", jobs[job_id])
                 self.assertNotIn("continue-on-error", jobs[job_id])
-        guard = "${{ !inputs.verify_only && github.ref == 'refs/tags/sanity' }}"
         for job_id in ("release", "directory"):
-            self.assertEqual(jobs[job_id]["if"], guard)
+            with self.subTest(job=job_id):
+                self.assertEqual(condition(jobs[job_id]), "github.ref == 'refs/tags/sanity'")
+                self.assertNotIn("continue-on-error", jobs[job_id])
 
-    def test_nested_native_checks_are_not_soft_skipped(self):
+    def test_reusable_arm_checks_are_not_soft_skipped(self):
         evidence = {
             "Upload ARM smoke observations": "always()",
             "Upload failed CTest diagnostics": "failure()",
-            "Collect bounded macOS phase logs": "failure()",
-            "Upload macOS failure diagnostics": "failure()",
         }
-        for workflow in ("arm64", "macos-build"):
-            for job_id, job in load_jobs(workflow).items():
-                with self.subTest(workflow=workflow, job=job_id):
-                    self.assertNotIn("if", job)
-                    self.assertNotIn("continue-on-error", job)
-                    for step in job["steps"]:
-                        name = step.get("name")
-                        # The complementary tool-setup guards are tested against both routes below.
-                        if (workflow, job_id) != ("macos-build", "build") or name not in MACOS_TOOL_STEPS:
-                            self.assertEqual(step.get("if"), evidence.get(name), step)
-                        self.assertNotIn("continue-on-error", step)
+        for job_id, job in load_jobs("arm64").items():
+            with self.subTest(job=job_id):
+                self.assertNotIn("if", job)
+                self.assertNotIn("continue-on-error", job)
+                for step in job["steps"]:
+                    self.assertEqual(step.get("if"), evidence.get(step.get("name")), step)
+                    self.assertNotIn("continue-on-error", step)
 
     def test_release_downloads_only_the_verified_handoff(self):
         release = load_jobs("develop-nightly")["release"]
@@ -159,7 +151,7 @@ class WorkflowCheckpointTests(unittest.TestCase):
         })
 
     def test_nightly_verification_jobs_only_have_read_permissions(self):
-        for workflow in ("develop-nightly", "arm64", "macos-build"):
+        for workflow in ("develop-nightly", "arm64"):
             config = load_workflow(workflow)
             for job_id, job in config["jobs"].items():
                 if workflow == "develop-nightly" and job_id in ("release", "directory"):
@@ -172,29 +164,27 @@ class WorkflowCheckpointTests(unittest.TestCase):
                     self.assertNotIn("secrets.", str(job))
                     self.assertNotIn("google-github-actions/auth@", str(job))
 
-    def test_nightly_capture_requires_the_exact_pin_or_a_normal_sanity_dispatch(self):
-        capture = next(step["run"] for step in load_jobs("develop-nightly")["source"]["steps"]
-                       if step.get("id") == "capture")
-        sha, different_sha = "a" * 40, "b" * 40
-        branch, sanity = "refs/heads/candidate", "refs/tags/sanity"
-        cases = (
-            ("verify with exact branch pin", "true", sha, branch, sha, sha, True),
-            ("no pin", "true", "", branch, sha, sha, False),
-            ("abbreviated pin", "true", sha[:7], branch, sha[:7], sha[:7], False),
-            ("source moved", "true", sha, branch, different_sha, sha, False),
-            ("workflow moved", "true", sha, branch, sha, different_sha, False),
-            ("verify on tag", "true", sha, sanity, sha, sha, False),
-            ("publish from sanity", "false", "", sanity, sha, sha, True),
-            ("publish with candidate", "false", sha, sanity, sha, sha, False),
-            ("publish from branch", "false", "", branch, sha, sha, False),
-        )
+    def test_nightly_dispatch_has_no_inputs_and_scheduler_targets_sanity(self):
+        nightly = load_workflow("develop-nightly")
+        self.assertEqual(set(nightly["on"]), {"workflow_dispatch"})
+        self.assertFalse(nightly["on"]["workflow_dispatch"], "Nightly dispatch must not accept inputs")
+        self.assertNotRegex(str(nightly), r"\b(?:verify_only|candidate_sha)\b")
+        scheduler_steps = load_jobs("develop-nightly-scheduler")["scheduler"]["steps"]
+        self.assertIn("gh workflow run develop-nightly.yml --ref sanity",
+                      [step.get("run", "").strip() for step in scheduler_steps])
+
+    def test_nightly_capture_accepts_only_sanity_and_emits_the_event_sha(self):
+        source = load_jobs("develop-nightly")["source"]
+        self.assertEqual(source["outputs"]["source_sha"], "${{ steps.capture.outputs.source_sha }}")
+        capture = next(step["run"] for step in source["steps"] if step.get("id") == "capture")
+        sha = "a" * 40
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "output"
-            for label, verify, candidate, ref, source, workflow, accepted in cases:
-                with self.subTest(case=label):
+            for ref, accepted in (("refs/tags/sanity", True), ("refs/heads/sanity", False),
+                                  ("refs/tags/sanity-other", False)):
+                with self.subTest(ref=ref):
                     output.write_text("", encoding="utf-8")
-                    env = dict(os.environ, VERIFY_ONLY=verify, CANDIDATE_SHA=candidate,
-                               GITHUB_REF=ref, GITHUB_SHA=source, GITHUB_WORKFLOW_SHA=workflow,
+                    env = dict(os.environ, GITHUB_REF=ref, GITHUB_SHA=sha, GITHUB_WORKFLOW_SHA="b" * 40,
                                GITHUB_OUTPUT=str(output))
                     result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", capture],
                                             env=env, capture_output=True, text=True, timeout=5)
@@ -202,7 +192,7 @@ class WorkflowCheckpointTests(unittest.TestCase):
                     self.assertEqual(output.read_text(encoding="utf-8"),
                                      f"source_sha={sha}\n" if accepted else "")
 
-    def test_tool_consumers_allow_exact_read_only_resolution_in_both_modes(self):
+    def test_tool_consumers_allow_exact_read_only_resolution(self):
         nightly = load_jobs("develop-nightly")
         arm = load_jobs("arm64")
         for job, tools in (
@@ -289,24 +279,80 @@ class WorkflowCheckpointTests(unittest.TestCase):
                 if not accepted:
                     self.assertIn("Missing or invalid x86 client transport artifact ID.", result.stdout)
 
-    def test_nightly_uses_fixed_native_macos_hosts(self):
-        nightly_inputs = load_workflow("develop-nightly")["on"]["workflow_dispatch"]["inputs"]
-        self.assertEqual(set(nightly_inputs), {"verify_only", "candidate_sha"})
-        config = load_workflow("macos-build")
-        self.assertEqual(set(config["on"]["workflow_call"]["inputs"]),
-                         {"source_sha", "retention_days", "directory_default_url"})
-        job = config["jobs"]["build"]
+    def test_nightly_build_and_wine_run_on_self_hosted(self):
+        jobs = load_jobs("develop-nightly")
+        for job_id in ("build", "windows-smoke"):
+            with self.subTest(job=job_id):
+                self.assertEqual(jobs[job_id]["runs-on"], "self-hosted")
+
+    def test_nightly_owns_macos_runners_and_artifact_handoff(self):
+        job = load_jobs("develop-nightly")["macos"]
+        self.assertNotIn("uses", job, "Nightly must run the macOS matrix itself")
         self.assertEqual(job["runs-on"], "${{ matrix.runner }}")
+        self.assertEqual(job["timeout-minutes"], "90")
+        self.assertEqual(job["permissions"], {"contents": "read"})
+        self.assertEqual(job["strategy"]["fail-fast"], "false")
         self.assertEqual({row["arch"]: row["runner"] for row in job["strategy"]["matrix"]["include"]},
                          {"arm64": "macos-26", "x86_64": "macos-15-intel"})
 
+        steps = job["steps"]
+        checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+        build = next(step for step in steps if step.get("uses") == MACOS_ACTION)
+        self.assertEqual(checkout["with"]["ref"], CAPTURED_SHA)
+        self.assertEqual(checkout["with"]["persist-credentials"], "false")
+        self.assertLess(steps.index(checkout), steps.index(build))
+        self.assertEqual(build["with"]["architecture"], "${{ matrix.arch }}")
+        if "directory_default_url" in build["with"]:
+            self.assertEqual(build["with"]["directory_default_url"], "https://staging.duel.netusite.cz")
+
+        uploads = {step["with"]["name"]: step for step in steps
+                   if step.get("uses", "").startswith("actions/upload-artifact@")}
+        package = uploads["macos-release-asset-${{ matrix.arch }}"]
+        diagnostics = uploads["macos-failure-diagnostics-${{ matrix.arch }}"]
+        collect = next(step for step in steps if "build/macos-diagnostics/excerpts" in step.get("run", ""))
+        self.assertLess(steps.index(build), steps.index(package))
+        self.assertLess(steps.index(collect), steps.index(diagnostics))
+        self.assertEqual(package["with"]["if-no-files-found"], "error")
+        self.assertEqual(package["with"]["retention-days"], "1")
+        self.assertEqual(package["with"]["overwrite"], "true")
+        self.assertIn("build/macos/duel6r-macos-${{ matrix.arch }}.zip", package["with"]["path"].splitlines())
+        self.assertEqual(diagnostics["with"]["retention-days"], "7")
+        for step in steps:
+            self.assertEqual(condition(step), "failure()" if step in (collect, diagnostics) else "", step)
+            self.assertNotIn("continue-on-error", step)
+
+    def test_macos_composite_owns_native_verification_without_artifact_uploads(self):
+        action = self.load_macos_action()
+        self.assertFalse((WORKFLOWS / "macos-build.yml").exists(), "Remove the old callable macOS workflow")
+        self.assertIn("architecture", action["inputs"])
+        self.assertEqual(action["runs"]["using"], "composite")
+        self.assertNotIn("secrets.", str(action))
+        self.assertNotIn("google-github-actions/auth@", str(action))
+        steps = action["runs"]["steps"]
+        python = next(step for step in steps if step.get("uses", "").startswith("actions/setup-python@"))
+        prepare = next(step for step in steps if "macos/prepare-runtime-dependencies.sh" in step.get("run", ""))
+        build = next(step for step in steps if "macos/build.sh" in step.get("run", ""))
+        self.assertEqual(python["with"]["python-version"], "3.13")
+        self.assertLess(steps.index(python), steps.index(prepare))
+        self.assertLess(steps.index(prepare), steps.index(build))
+        for phase in (prepare, build):
+            self.assertEqual(phase["env"]["D6R_MACOS_ARCH"], "${{ inputs.architecture }}")
+            self.assertEqual(phase["env"]["D6R_PYTHON"], "${{ steps." + python["id"] + ".outputs.python-path }}")
+        for step in steps:
+            self.assertFalse(step.get("uses", "").startswith(("actions/checkout@", "actions/upload-artifact@")))
+            if step.get("name") not in MACOS_TOOL_STEPS:
+                self.assertNotIn("if", step)
+            self.assertNotIn("continue-on-error", step)
+
     def test_intel_macos_checks_preinstalled_build_tools_without_homebrew(self):
-        steps = load_jobs("macos-build")["build"]["steps"]
+        steps = self.load_macos_action()["runs"]["steps"]
         setup = [step for step in steps if step.get("name") in MACOS_TOOL_STEPS]
-        intel_guard = "matrix.arch == 'x86_64'"
-        intel_steps = [step for step in setup if step.get("if") in (None, intel_guard)]
-        self.assertEqual(len(intel_steps), 1, "Intel must run exactly one tool setup step")
-        intel = intel_steps[0]
+        self.assertCountEqual([step["name"] for step in setup], MACOS_TOOL_STEPS)
+        intel = next(step for step in setup if step["name"] == "Verify preinstalled Intel build tools")
+        arm = next(step for step in setup if step["name"] == "Install native build tools")
+        self.assertEqual(condition(intel), "inputs.architecture == 'x86_64'")
+        self.assertEqual(condition(arm), "inputs.architecture == 'arm64'")
+        self.assertEqual(arm["run"].strip(), "brew install cmake ninja pkg-config")
 
         with tempfile.TemporaryDirectory() as tmp:
             tools = Path(tmp)
@@ -372,11 +418,6 @@ class WorkflowCheckpointTests(unittest.TestCase):
             self.assertNotEqual(status, 0, log)
             self.assertIn("pkg-config", log.lower())
             self.assertRegex(log.lower(), r"missing|not found")
-
-        self.assertEqual(intel.get("if"), intel_guard)
-        arm_steps = [step for step in setup if step.get("if") in (None, "matrix.arch == 'arm64'")]
-        self.assertEqual([(step.get("if"), step["run"]) for step in arm_steps],
-                         [("matrix.arch == 'arm64'", "brew install cmake ninja pkg-config")])
 
     def test_resolver_only_waits_for_missing_exact_manifest_and_pins_the_digest(self):
         tree = f"100644 blob {'a' * 40}\tDockerfile"

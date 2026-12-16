@@ -188,10 +188,11 @@ The nightly directory job waits for successful release publication, which requir
 the [read-only nightly gate](../.github/workflows.md#nightly-package-verification):
 native Windows transport, full native ARM64 acceptance, both native macOS builds
 and package checks, and Wine smoke of the exact combined ZIP. The separate ARM64
-Local Play candidate is not a dependency, and verification-only dispatches cannot
-deploy. The directory job checks out the captured `sanity` SHA, builds the production
-target once, and pushes a run-specific tag. It deploys the build output digest to
-the `candidate` Cloud Run traffic tag without replacing existing serving traffic.
+Local Play candidate is not a dependency. Nightly accepts only `refs/tags/sanity`,
+and the directory job also requires that exact ref. It checks out the captured
+`sanity` SHA, builds the production target once, and pushes a run-specific tag.
+It deploys the build output digest to the `candidate` Cloud Run traffic tag
+without replacing existing serving traffic.
 Deployment waits for the internal `/healthz` startup probe. It checks the public
 `/v1/listings` response, moves 100% traffic to that exact revision,
 and checks `https://staging.duel.netusite.cz/v1/listings` with TLS verification.
@@ -222,7 +223,7 @@ Both paths use concurrency group `directory-deployment`, do not cancel an active
 deployment, and use `queue: max`. GitHub queues up to 100 pending entries in admission
 order, not necessarily event creation order. No queued operation may reread a moving
 tag after it has captured its digest. Operators must not deploy concurrently with
-this queue. The nightly workflow's existing outer concurrency remains unchanged.
+this queue. Nightly also serializes runs in its own workflow-level concurrency group.
 
 ### Failure and rollback
 
