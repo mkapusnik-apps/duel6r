@@ -1,0 +1,22 @@
+# Bonuses
+
+- **BON-001** The game must provide Plus life, Minus life, Full life, and Bullets as immediate bonuses.
+- **BON-002** Plus life must add a random amount from 14 through 63, subject to the maximum-life limit.
+- **BON-003** Minus life must remove a random amount from 14 through 63 unless the player is invulnerable.
+- **BON-004** A death caused by Minus life must count as an environmental death and penalty.
+- **BON-005** Full life must restore the player to maximum life.
+- **BON-006** Bullets must add a random quantity from 5 through 16.
+- **BON-007** The game must provide Fast reload, Powerful shots, Invulnerability, Fast movement, Invisibility, Splitfire, Vampire shots, Infinite ammo, and Snorkel.
+- **BON-008** A spawned timed bonus must have a duration from 13 through 29 seconds.
+- **BON-009** A player must have no more than one timed bonus at a time.
+- **BON-010** A different timed bonus must replace the active timed bonus.
+- **BON-011** A repeated timed bonus must add half the pickup duration to its remaining and total duration.
+- **BON-012** Fast movement must increase movement speed and strengthen the second jump.
+- **BON-013** Invisibility must render the player body and weapon at 20 percent opacity.
+- **BON-014** Splitfire must apply CMB-004.
+- **BON-015** Vampire shots must restore life equal to direct-hit damage, subject to maximum life.
+- **BON-016** Infinite ammo must permit shooting without reducing ammo.
+- **BON-017** Snorkel must prevent underwater air loss and the underwater movement reduction.
+- **BON-018** Invulnerability must prevent shot and environmental damage.
+- **BON-019** Powerful shots must apply each weapon's implemented powerful-shot behavior.
+- **BON-020** A successful pickup must play the player's bonus-pickup sound and remove that pickup.

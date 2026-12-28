@@ -1,6 +1,6 @@
 # NET-07 — Dedicated connection loss
 
-Functional authority: [NET-07](../../screens/network-reconnect.md). Structural wireframe: existing [NET-07](../../screens/wireframes/network-reconnect.md). Use develop's [unified reconnect presentation](../../design.md#net-07--reconnect-presentation), including its title strip, framed actions, client-relative placement, and retained context. No layout change is proposed.
+Functional authority: [NET-07](../../screens/network-reconnect.md). Structural wireframe: existing [NET-07](../wireframes/network-reconnect.md). Use develop's [unified reconnect presentation](../design-system.md#net-07--reconnect-presentation), including its title strip, framed actions, client-relative placement, and retained context. No layout change is proposed.
 
 State `NET-07-PUBLIC-RECONNECT` covers Host and Guest under NET-PUB-010–012 and HSL-PUB-006–010. Develop's player-hosted reconnect contract remains unchanged. The dedicated service owns both roles' fixed 30-second reservation deadlines.
 
@@ -22,4 +22,4 @@ State `NET-07-PUBLIC-RECONNECT` covers Host and Guest under NET-PUB-010–012 an
 
 Acceptance requires a genuine Host connection-loss capture and QA evidence for guest recovery, Host restoration, expiry, and End during isolation. SS-021 remains the representative wireframe entry with a Host reservation and a positive countdown. The Host action occupies the existing guest action slot; no new layout is needed. Focus must start on the role-appropriate action. Do not substitute a simulated static overlay for an unreachable state.
 
-The [scoped matrix](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#dedicated-extension-scoped-capture-matrix) covers the changed controller recovery and isolated-End confirmation. Preserve current develop's panel appearance, baseline focus retention, and confirmation-arming semantics. Native Windows dedicated evidence under NET-PUB-AC-006 remains required and unwaived; Linux or historical PR90 evidence cannot substitute.
+Preserve current develop's panel appearance, baseline focus retention, and confirmation-arming semantics. Native Windows dedicated evidence under NET-PUB-017–021 remains required and unwaived; Linux observations do not establish native Windows conformance.

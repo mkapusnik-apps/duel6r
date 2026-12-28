@@ -2,23 +2,20 @@
 
 ## Status, purpose, and requirements
 
-Current functional target: [NET-ADM-001 through NET-ADM-016 and NET-SOLO-001 through NET-SOLO-006](../network-play-first-release.md) permit hosted solo play and ongoing admission. `NET-05-live-arrival` spawns immediately only strictly before the first-round outcome, preserving world/mode/timers. Other ongoing admissions enter `NET-05-waiting-for-next-round`: Connected, undimmed arena, textual Waiting roster markers without owned actors or living/winner treatment. Persistent feedback is `Your players join next round.` when another round remains, otherwise `Waiting for the next match.` Authoritative eligible spawn or final outcome clears waiting feedback; final outcome uses existing completion presentation. Final active waiting adds no extra round, retains lobby ownership, and promises no next-match start. Existing leave/score actions remain unchanged.
+Current functional target: [NET-ADM-001 through NET-ADM-016 and NET-SOLO-001 through NET-SOLO-006](../networking/session-play.md) permit hosted solo play and ongoing admission. `NET-05-live-arrival` spawns immediately only strictly before the first-round outcome, preserving world/mode/timers. Other ongoing admissions enter `NET-05-waiting-for-next-round`: Connected, undimmed arena, textual Waiting roster markers without owned actors or living/winner treatment. Persistent feedback is `Your players join next round.` when another round remains, otherwise `Waiting for the next match.` Authoritative eligible spawn or final outcome clears waiting feedback; final outcome uses existing completion presentation. Final active waiting adds no extra round, retains lobby ownership, and promises no next-match start. Existing leave/score actions remain unchanged.
 
 ### Public pilot functional contract
 
 `NET-05-PUBLIC` applies the existing authoritative match behavior under `NET-PUB-008`. The dedicated controller has the existing host's session-control permissions, not service-process ownership. Controller End uses the confirmation and destinations in the [NET-04 public contract](network-lobby.md). Guest Leave preserves existing guest removal. Controller or guest contact loss enters `NET-07`; confirmed maintenance or controller-expiry notices enter `NET-08`; confirmed intentional controller end enters the other participants' `NET-09`. No public-mode action changes local statistics or Elo.
 
-Functional acceptance: `NET-PUB-AC-002`, `NET-PUB-AC-003`, `NET-PUB-AC-006`, and `HSL-PUB-AC-002` cover gameplay permissions, confirmations, and these interruption outcomes. UX owns the public role and status presentation.
-
-This screen is implemented and accepted for issue #38 at checkpoint `e70a057819c97100b083c3cdaae5dc24566435cd`. It presents the authoritative network match in the existing undivided shared arena. It implements `NET-AC-004`, `NET-AC-005`, `NET-AC-007`, `NET-AC-009` through `NET-AC-014`, `NET-AC-016`, `NET-AC-017`, and `NET-AC-018` in [`docs/network-play-first-release.md`](../network-play-first-release.md) alongside unchanged local gameplay presentation requirements. Its degraded-network, visible-correction, and recovery variants implement `NRP-BUD-001` through `NRP-BUD-007`, `NRP-PRS-001` through `NRP-PRS-011`, `NRP-REC-001` through `NRP-REC-012`, `NRP-AUT-001` through `NRP-AUT-006`, and `NRP-AC-001` through `NRP-AC-014` in [`docs/network-responsiveness-and-recovery.md`](../network-responsiveness-and-recovery.md).
-It preserves `INP-011` through `INP-016` and implements `NIN-OWN-006`, `NIN-BOUND-003`, and `NIN-COMP-AC-001` through `NIN-COMP-AC-004` in [`docs/network-authoritative-player-input.md`](../network-authoritative-player-input.md).
-It implements `NET-VIS-003` through `NET-VIS-017` and `NET-VIS-AC-002` through `NET-VIS-AC-008`. It consumes updated `REP-028`, `REP-041`, `REP-AC-002`, `REP-AC-012`, `REP-PRES-001` through `REP-PRES-009`, and `REP-PRES-AC-001` through `REP-PRES-AC-004` from [`docs/network-state-replication.md`](../network-state-replication.md). It consumes `AHM-PRES-001` through `AHM-PRES-003` and `AHM-PRES-AC-001` from [`docs/network-authoritative-headless-match.md`](../network-authoritative-headless-match.md). It also consumes `CMP-VIS-001` through `CMP-VIS-004`, `CMP-VIS-AC-001`, and updated `AC-012` from [`docs/network-compatibility-and-admission.md`](../network-compatibility-and-admission.md).
+This screen presents the authoritative network match in the existing undivided shared arena. Its degraded-network, visible-correction, and recovery variants implement `NRP-BUD-001` through `NRP-BUD-007`, `NRP-PRS-001` through `NRP-PRS-011`, `NRP-REC-001` through `NRP-REC-012`, and `NRP-AUT-001` through `NRP-AUT-006` in [`responsiveness-and-recovery.md`](../networking/responsiveness-and-recovery.md).
+It preserves `INP-011` through `INP-016` and implements `NIN-OWN-006` and `NIN-BOUND-003` in [`player-input.md`](../networking/player-input.md).
 
 The host starts this screen from `NET-04` after all participants are ready and clears any prior retained result. Match completion enters `NET-06`; unexpected host contact failure enters guest `NET-07`. Only a valid End session notice accepted through the current established session enters guest `NET-09`.
 
-The [common arena presentation contract](play-fullscreen.md#common-arena-presentation-contract) owns `PRES-ARENA-001`–`PRES-ARENA-012` and `PRES-ARENA-AC-001`–`PRES-ARENA-AC-005`. It applies to live play, both round-end phases, waiting views, and retained or restored arena context. Network settings, ownership, input, timing, solo/waiting rules, and outcome authority remain unchanged. Whole final-screen presentation follows [SUMMARY-VIEW](overlay-game-over.md#common-final-screen-contract), not the active-round or non-final score overlay.
+The [common arena presentation contract](play-fullscreen.md#common-arena-presentation-contract) owns `PRES-ARENA-001`–`PRES-ARENA-012`. It applies to live play, both round-end phases, waiting views, and retained or restored arena context. Network settings, ownership, input, timing, solo/waiting rules, and outcome authority remain unchanged. Whole final-screen presentation follows [SUMMARY-VIEW](overlay-game-over.md#common-final-screen-contract), not the active-round or non-final score overlay.
 
-Non-final round-summary content follows [UI-RND-011–013 and AC-RND-001](../features.md#status-ranking-and-shared-arena-view). [NET-05-R](../design/screens/NET-05.md#non-final-round-summary-parity) uses Local Play OVER-02 as its appearance reference while retaining this screen's network status, outcome/countdown, navigation, and role-specific controls. NET-05-R does not apply to the [final-round delay](#final-round-delay) or NET-06.
+Non-final round-summary content follows [UI-RND-011–013](../match/results.md). [NET-05-R](../design/screens/NET-05.md#non-final-round-summary-parity) uses Local Play OVER-02 as its appearance reference while retaining this screen's network status, outcome/countdown, navigation, and role-specific controls. NET-05-R does not apply to the [final-round delay](#final-round-delay) or NET-06.
 
 ## Representative layout
 
@@ -42,7 +39,7 @@ Non-final round-summary content follows [UI-RND-011–013 and AC-RND-001](../fea
 - The network status region must use standard 16 px gameplay text.
 - The network status region must use a flat translucent `info-surface` behind `info-text`.
 - The network status region must keep 4 px of clear inner space around its text.
-- The [shared status rule](../design.md#existing-network-constraints) governs the left-aligned role, hosting label and connection state, plus applicable directory and network-quality feedback.
+- The [shared status rule](../design/design-system.md#existing-network-constraints) governs the left-aligned role, hosting label and connection state, plus applicable directory and network-quality feedback.
 - The degraded indication must have priority over the other status text when width is constrained.
 - The degraded indication must not truncate, clip, scroll, or use an ellipsis.
 - Other status phrases may wrap only at word boundaries.
@@ -164,31 +161,3 @@ The explicit confirmation variant [NET-05-C](../design/wireframes/NET-05/NET-05-
 - Owner-resolved colors, hair, and headband customize built-in player artwork only through accepted state; receiver profiles must not change that appearance, animation, or visual resource.
 - A client must not load a peer profile, file, or script as a visual fallback.
 - Selected-person appearance follows NET-VIS-018–024. Profile files, peer assets/scripts, and new profile-selection UI remain outside scope.
-
-## Observable acceptance and evidence
-
-- A static artifact must show one complete 1280 by 900 client without external window chrome.
-- The artifact must show six living players in one complete LAN Deathmatch arena.
-- The artifact must show accepted colors, hair, and headband through built-in artwork for all six local and remote players.
-- The artifact setup must disclose each owner's selected appearance; a receiver's missing or different profile must not replace accepted values.
-- The artifact must not show a separate profile-selection control or peer-selected artwork.
-- The artifact must show ranking, round progress, event text, and player status without status overlap.
-- The AP-N representative artifact must show `Guest`, `LAN session`, and `Connected` under the shared status rule.
-- The artifact must show the exact text `Network connection degraded.` during a sustained budget breach.
-- The artifact must use a level with no locally usable named background and must visibly show the expected built-in fallback for the recorded identity tuple and eligible background list.
-- The artifact must not show reconnect, disconnect, pause, or host-end copy.
-- The artifact must keep the degraded indication fully readable without clipping or truncation.
-- The canonical screenshot matrix must keep exactly one representative artifact for this wireframe.
-- The evidence packet must record the replicated session, match, round, and level logical identities, the stable ordered eligible background list, named-background usability, and selected local background filename without adding that data to the UI.
-- A supplementary recording should show supported remote motion, one visible local correction, degraded entry, and recovery clearance.
-- The recording must show two supported clients with equal identity inputs and equal eligible lists presenting the same fallback background.
-- The recording must show the same fallback after equivalent incremental state, reconnect, and resynchronization.
-- A separate named-background segment must show every client using the locally usable named background instead of fallback.
-- The recording should show that correction converges within 150 ms.
-- The recording should show that degraded text clears only after three continuous supported seconds.
-- The recording should show current canonical presentation without the degraded indication within five seconds of restored supported conditions.
-- Functional evidence must measure all non-static timing, authority, state-integrity, player-count, and Local Play requirements.
-- Functional evidence must vary controlled identity tuples and show that every item in the eligible background list can be selected.
-- Functional evidence must show that fallback selection uses no gameplay RNG, canonical background field, profile fallback, or peer content and does not change canonical state or results.
-
-The [legacy SS-019 degraded-state recipe](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/legacy.md#ss-019) and [archived live Host capture](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#current-net-05-host) cover distinct states. The current [NET-05-W capture](../design/screenshots/README.md#current-net-05-w) shows a Connected Guest waiting for the next round after Direct Join during undimmed active play, with no owned actor. It does not cover other waiting variants. The [AP-N Guest gap](../design/screenshots/README.md#current-ss-019) and [pre-winner score gap](../design/screenshots/README.md#current-net-05-s) remain. The separate [non-final delay capture](../design/screenshots/README.md#current-net-05-r) does not establish degraded recovery or Invisibility.

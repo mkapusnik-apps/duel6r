@@ -2,7 +2,7 @@
 
 ## Status, purpose, and requirements
 
-`NET-08-password-rejected` uses `Connection not authorized.` for either hosting mode and permits Edit setup to correct the common Password in the same context under NET-PASS-003/004/011–013. Permitted endpoint, protection, selected binding and local-player setup remain retained; the editable correction buffer is not cleared merely because initial password authorization failed. `NET-08-admission-closed` retains identifier `match-already-started` with `Match completed. Join when the host returns to the lobby.` for final-outcome closure, not a first-round cutoff or blanket join-in-progress rejection. Successful Connected-waiting admission is not failure. Browser-origin failures permit return to `NET-10` for refresh. Directory read failures remain there and do not imply game end. Functional acceptance uses NET-DIR-AC-003, NET-PASS-AC-001–005 and NET-ADM-AC-003.
+`NET-08-password-rejected` uses `Connection not authorized.` for either hosting mode and permits Edit setup to correct the common Password in the same context under NET-PASS-003/004/011–013. Permitted endpoint, protection, selected binding and local-player setup remain retained; the editable correction buffer is not cleared merely because initial password authorization failed. `NET-08-admission-closed` retains identifier `match-already-started` with `Match completed. Join when the host returns to the lobby.` for final-outcome closure, not a first-round cutoff or blanket join-in-progress rejection. Successful Connected-waiting admission is not failure. Browser-origin failures permit return to `NET-10` for refresh. Directory read failures remain there and do not imply game end.
 
 ### Public pilot functional contract
 
@@ -21,14 +21,12 @@ Missing DNS, unreachable service and timeouts retain existing initial-connection
 
 Initial browser-selected dedicated failures retain bound hosting kind, operator common-channel endpoint and expected session identity for credential correction or eligible secure Retry. They permit contextual return to NET-10 and refresh. Missing/unknown/inconsistent metadata or stale/wrong/ended/restarted identity must not allocate authority, redirect a fresh session or offer another channel profile. Existing fixed error copy and precedence remain unchanged; no new peer-derived error or speculative cause is introduced. Endpoint/selection changes require refreshed selection, or an explicit unbound Direct transition that clears binding and secrets. Directory publication failure is an operator condition and does not itself select a participant session-failure outcome or grant controller publication actions.
 
-Functional acceptance: TRU-PUB-AC-001/003, CMP-CHANNEL-AC-001, NET-JOIN-PUB-AC-001/002, NET-PASS-AC-001–005 and HSL-PUB-AC-002 cover rejection, recovery permissions, copy and truthful failure states. The stable NET-08-PUBLIC-SECURITY ID now covers the common-channel failure, not mandatory dedicated certificate checks. Retired invitation-only criteria grant no current authority. UX owns presentation and feedback.
-
-This screen is implemented and accepted for issue #38 at checkpoint `e70a057819c97100b083c3cdaae5dc24566435cd`. It gives an actionable and truthful outcome for startup/initial-connection failures and terminal reconnect outcomes. It implements `NET-AC-002`, `NET-AC-007`, `NET-AC-008`, `NET-AC-009`, `NET-AC-011`, `NET-AC-013`, `NET-AC-016`, `NET-AC-017`, and `NET-AC-019` in [`docs/network-play-first-release.md`](../network-play-first-release.md).
-Issue #30 defines the compatibility and admission outcomes for this screen in [`docs/network-compatibility-and-admission.md`](../network-compatibility-and-admission.md).
+This screen gives an actionable and truthful outcome for startup/initial-connection failures and terminal reconnect outcomes.
+Issue #30 defines the compatibility and admission outcomes for this screen in [`admission.md`](../networking/admission.md).
 Issue #30 must not implement this graphical screen.
-Issue #31 defines host startup and post-readiness service outcomes for this screen in [`docs/network-host-service-lifecycle.md`](../network-host-service-lifecycle.md).
+Issue #31 defines host startup and post-readiness service outcomes for this screen in [`host-lifecycle.md`](../networking/host-lifecycle.md).
 Issue #31 must not implement this graphical screen.
-Issue #32 defines authoritative match failures for this screen in [`docs/network-authoritative-headless-match.md`](../network-authoritative-headless-match.md).
+Issue #32 defines authoritative match failures for this screen in [`authoritative-match.md`](../networking/authoritative-match.md).
 Issue #32 must not implement this graphical screen.
 Issue #38 owns its graphical controls, focus, disabled reasons, and visual evidence.
 
@@ -160,4 +158,4 @@ These outcomes use the applicable [exit and contextual return](#exit-and-context
 - The screen must not expose a peer-supplied name, release ID, capability, path, hash, count, credential, source address, threshold, payload, or raw filesystem value.
 - A host-service lifecycle outcome must not expose an endpoint, process value, command, credential, filesystem path, payload, or operating-system error text.
 
-The [archived Direct `Host unreachable.` capture](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#current-net-08-direct) and [legacy SS-022 recipe](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/legacy.md#ss-022) document Direct attempts. The [current browser Password-rejection capture](../design/screenshots/README.md#net-08-browser-password-rejection) is a distinct route.
+The [current Direct failure capture](../design/screenshots/README.md#current-net-08-direct) and the [browser Password-rejection capture](../design/screenshots/README.md#net-08-browser-password-rejection) represent distinct routes.

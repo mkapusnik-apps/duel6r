@@ -26,7 +26,7 @@ renegotiation and test entropy are not enabled. The exported `mbedx509` target
 is retained for upstream dependency compatibility; certificate parsing is not
 enabled in this private configuration.
 
-Session transport follows the [canonical hardware AES policy](../../docs/network-directory-implementation.md#password-and-credential-protection).
+Session transport follows the [canonical hardware AES policy](../../docs/architecture/directory-and-admission.md#password-and-credential-protection).
 The shared header selects `MBEDTLS_AESNI_C` on x86_64 or `MBEDTLS_AESCE_C` on Linux
 AArch64, with `MBEDTLS_HAVE_ASM` and `MBEDTLS_AES_USE_HARDWARE_ONLY` on both.
 GCC/MinGW x64 use upstream assembly; MSVC x64 uses intrinsics. AArch64 uses

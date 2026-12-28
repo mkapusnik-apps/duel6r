@@ -1,0 +1,26 @@
+# Scoring and assists
+
+- **SCO-001** Total points must equal kills plus wins plus assists minus penalties.
+- **SCO-002** Killing another player must add one kill to the killer and one death to the killed player.
+- **SCO-003** A player-caused suicide must add one penalty and one death to the player that caused it.
+- **SCO-004** An environmental death must add one penalty and one death to the affected player.
+- **SCO-005** A same-team kill with friendly fire on must add one penalty to the killer instead of one kill.
+- **SCO-006** A same-team shot with friendly fire off must cause no damage.
+- **SCO-007** The game must track each attacker's cumulative damage to each target during the round.
+- **SCO-008** An attacker must qualify for an assist after causing more than 40 life points of damage to that target.
+- **SCO-009** The killer must not receive an assist for the same kill.
+- **SCO-010** A player that detonates or shoots down a damaging projectile may receive the resulting assist damage.
+- **SCO-011** A confirmed assist must add one assist and the qualifying assisted-damage amount.
+- **SCO-012** In Deathmatch and Predator, all qualified non-killer attackers must receive assists for a kill or assisted suicide.
+- **SCO-013** In Team deathmatch, an assisted enemy kill must credit qualified players on the killer's team.
+- **SCO-014** If Assistance is on, an assisted enemy kill must also credit qualified players on other teams.
+- **SCO-015** An enemy killed by the killer's suicide must not award assists.
+- **SCO-016** For a same-team kill, qualified attackers from teams other than the killer's team must receive assists.
+- **SCO-017** For an assisted suicide in Team deathmatch, only qualified attackers from other teams must receive assists.
+- **SCO-018** The game must track shots, hits, kills, deaths, assists, wins, penalties, games, survival time, damage, assisted damage, Elo, and Elo trend.
+- **SCO-019** The menu score table must order persons by points, then wins, then damage.
+- **SCO-020** The menu must exclude persons with zero games from the main score table.
+- **SCO-021** The Elo table must order persons with Elo games by descending Elo.
+- **SCO-022** Only a completed, limited Deathmatch must update Elo.
+- **SCO-023** Predator, Team deathmatch, and unlimited matches must not update Elo.
+- **SCO-024** Clearing statistics must preserve Elo, Elo trend, and Elo game count.

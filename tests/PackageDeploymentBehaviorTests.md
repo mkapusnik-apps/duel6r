@@ -9,9 +9,10 @@ game or register infrastructure checks. The input archive is verified against a
 digest supplied independently by the checkpoint owner. Every installation and
 local-data backup is a private disposable copy; the original archive is not edited.
 
-The tests cover NET-DEP-AC-001/002/003/004 and NET-UPG-AC-001/002/004 in
-`docs/network-deployments.md`. Passing a scenario is not complete criterion or
-release acceptance. New, unintegrated tests provide diagnostic evidence only.
+The tests exercise package installation, participant admission, Local Play
+independence, and package replacement under the [network package requirements](../docs/distribution/network-packages.md).
+Passing a scenario does not establish package or release readiness.
+New, unintegrated tests provide diagnostic evidence only.
 
 `PackageRenderedTextObserver.py` is a narrowly scoped GDB assertion helper for the
 Linux x86-64, libstdc++ C++11 ABI binary. It observes the existing `Font::print`
@@ -37,7 +38,7 @@ Follow `AGENTS.md`: **Docker-only execution**. Use
 wrapper copies its `build/` output back. Never run it against a frozen handoff's
 build directory. Override the image entrypoint so the runtime does not rebuild.
 
-Use the Linux runtime dependencies listed in `docs/network-package-operations.md`,
+Use the Linux runtime dependencies listed in `docs/operations/network-packages.md`,
 plus test tools `python3`, `unzip`, `xvfb`, `xdotool`, `xauth`, `gdb`, `procps`, and
 `iproute2`. GDB needs container-local ptrace permission; the documented debugging
 options are `--cap-add=SYS_PTRACE --security-opt seccomp=unconfined`. Do not attach

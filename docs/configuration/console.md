@@ -1,0 +1,22 @@
+# Console, configuration, and scripting
+
+- **CFG-001** The backquote key must open or close the console in the menu and during a match.
+- **CFG-002** While the console is open, text input and discrete context key events must go to the console. The match simulation must continue. Shared held keyboard and controller state may still cause player actions.
+- **CFG-003** At startup, the game must enable all implemented weapons before it reads configuration.
+- **CFG-004** The game must execute `data/config.script` after it initializes resources, profiles, and the menu.
+- **CFG-005** The game must execute command-line console commands after `data/config.script` and in argument order.
+- **CFG-006** A later valid setting must take precedence over an earlier setting for the same behavior.
+- **CFG-007** The menu's Assistance, Quick Liquid, and Rounds values must take precedence when the user starts a match.
+- **CFG-008** The console must support basic clear, echo, list, dump, file execution, alias, and archive commands.
+- **CFG-009** The console must support rendering mode, FPS, graphics information, vertical synchronization, volume, rounds, ghosts, level selection, and shot collision commands.
+- **CFG-010** The console must support music, controller scan, profile skin, map list, selected-map play, weapon enablement, and starting-ammo commands.
+- **CFG-011** The `map` command must reject a value when its parsed index is outside the map list. It must reject a parsed zero unless the supplied value is exactly `0`. A valid nonzero parsed index may have trailing non-numeric text.
+- **CFG-012** A valid `map` command must use only the supplied map indexes and must then use the normal match-start validation and prompts.
+- **CFG-013** A weapon must be eligible for starting weapons and spawned weapon pickups only when it is enabled.
+- **CFG-014** When Lua support is not present, the game must continue without profile scripts.
+- **CFG-015** When a profile has no `script.lua`, the game must continue without a script for that profile.
+- **CFG-016** When a profile script fails to load, the game must report the script error in the console and continue without that script.
+- **CFG-017** A loaded profile script must receive `roundStart`, `roundUpdate`, and `roundEnd` callbacks.
+- **CFG-018** A loaded profile script must be able to inspect its person, player, other players, level, shots, weapon, bonus, life, air, ammo, movement, and round kills.
+- **CFG-019** Lua must expose `pressLeft`, `pressRight`, `pressUp`, `pressDown`, `pressShoot`, `pressPick`, and `pressStatus`. A script must repeat `pressUp` to request a double-jump.
+- **CFG-020** Script-requested actions must use normal player action rules and must not directly edit world state.

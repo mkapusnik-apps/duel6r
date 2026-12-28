@@ -4,7 +4,7 @@
 
 Hosted Start accepts 1–15 connected participants and roster players under existing validity/readiness checks, without solo confirmation. NET-ADM-001–016 and NET-SOLO-001–006 own ongoing admission, eligible spawn and solo play in both hosting variants after dedicated controller commitment. Gameplay admission enters current NET-05, immediately participating or waiting for the next eligible round. Final outcome closes admission; lobby Return reopens it. Never-spawned waiting players retain admitted ownership into this lobby without match-participation result rows. Dedicated controller End/Leave/expiry retains its session-ending precedence and participants never acquire service-process ownership.
 
-Admission closes and reopens under [NET-ADM-001 through NET-ADM-005](../network-play-first-release.md), not at host Start. New admission while gameplay runs enters `NET-05` directly. The player-host must be able to read publication availability and retry failed publication under NET-DIR-015 without ending the session. Functional acceptance uses NET-AC-006, NET-AC-007, and NET-DIR-AC-004.
+Admission closes and reopens under [NET-ADM-001 through NET-ADM-005](../networking/session-play.md), not at host Start. New admission while gameplay runs enters `NET-05` directly. The player-host must be able to read publication availability and retry failed publication under NET-DIR-015 without ending the session.
 
 ### Public pilot functional contract
 
@@ -14,14 +14,10 @@ Direct and browser-selected dedicated admission use the same confirmed roles and
 
 The controller uses the existing `End session for everyone?` confirmation and the host destination below. The controller has no leave action that preserves the session for guests. Controller and guest contact loss both enter `NET-07`. Confirmed service terminal outcomes use `NET-08` or `NET-09` as specified by HSL-PUB-005 through HSL-PUB-010.
 
-Functional acceptance: `NET-PUB-AC-001`–`NET-PUB-AC-004` and `HSL-PUB-AC-002` cover role assignment, permission denial, readiness, end confirmation, recovery, and terminal destinations. UX owns role labels and presentation without implying process ownership.
-
 Presentation authority: [NET-04 UX contract](../design/screens/NET-04.md). `Host` is an approved user-facing name for the controller role. Admission, not a client-side choice, assigns that role.
 
-This screen is implemented and accepted for issue #38 at checkpoint `e70a057819c97100b083c3cdaae5dc24566435cd`. It exposes participant ownership, local-player configuration, host-owned match settings, authoritative roster order, readiness, and retained session results. Issue #32 defines its authoritative setup and result states in [`docs/network-authoritative-headless-match.md`](../network-authoritative-headless-match.md).
-Local-player configuration preserves `INP-001` through `INP-010` and implements `NIN-OWN-006` and `NIN-BOUND-003` in [`docs/network-authoritative-player-input.md`](../network-authoritative-player-input.md).
-It implements `NET-VIS-001`, `NET-VIS-002`, `NET-VIS-009` through `NET-VIS-011`, `NET-VIS-AC-001`, `NET-VIS-AC-004`, and `NET-VIS-AC-005`. It consumes `CMP-VIS-001` through `CMP-VIS-004`, `CMP-VIS-AC-001`, and updated `AC-012` from [`docs/network-compatibility-and-admission.md`](../network-compatibility-and-admission.md).
-It implements `NET-OWN-002` through `NET-OWN-009` and `NET-OWN-AC-002` through `NET-OWN-AC-005`. It consumes `ADM-OWN-001` through `ADM-OWN-006`, `ADM-OWN-AC-001`, `REP-OWN-001` through `REP-OWN-003`, `REP-OWN-AC-001`, `NIN-OWN-008`, `NIN-OWN-009`, `NIN-OWN-AC-001`, `NIN-OWN-AC-002`, and `TRU-OWN-001` through `TRU-OWN-007`.
+This screen exposes participant ownership, local-player configuration, host-owned match settings, authoritative roster order, readiness, and retained session results. Issue #32 defines its authoritative setup and result states in [`authoritative-match.md`](../networking/authoritative-match.md).
+Local-player configuration preserves `INP-001` through `INP-010` and implements `NIN-OWN-006` and `NIN-BOUND-003` in [`player-input.md`](../networking/player-input.md).
 
 Host admission enters from `NET-02`. A guest enters from `NET-03` only after complete validated production admission. Host Start match enters `NET-05`; final-summary Return to lobby enters here with readiness cleared. Any unexpected host contact failure enters guest `NET-07`; only a valid End session notice accepted through the current established session enters guest `NET-09`.
 
@@ -29,7 +25,7 @@ A complete validated production admission must contain an exact final confirmati
 
 ## Representative layout
 
-PR #83 review corrections supersede the earlier visual acceptance for this screen; replacement evidence is pending. Preserve both Team preferences under `NET-SET-001`–`NET-SET-003`, but expose no Team-control interaction targets in non-Team modes.
+Preserve both Team preferences under `NET-SET-001`–`NET-SET-003`, but expose no Team-control interaction targets in non-Team modes.
 
 - Use the scaled retro canvas with session endpoint, `Host` or `Guest`, and exact participant/player totals as specified by the presentation authority.
 - Show participant Role, Connection, Readiness, and owned-player count in separate columns, such as `Guest | Reconnecting | Ready | 2`; do not combine these states into one ambiguous label.
@@ -66,7 +62,7 @@ In [NET-04-R](../design/wireframes/NET-04/NET-04-R.svg), show `Session only`, th
 
 Keep each scored player row distinct, even if names match. Mark a departed player's scored row `Departed`. Keep complete names and values accessible at both ends of each overflowing axis, including 64 UTF-8-byte names without splitting characters. Use existing result navigation on overflowing axes; keep headings, state, and lobby actions visible. Do not show result navigation or position feedback for a fitting axis.
 
-Do not display match or last completed-round outcome, winner identities as outcomes, a round breakdown, historical match settings or seed, or supplemental player or team details. Do not add a winner cue or a detail view. This limits the lobby display only; [authoritative result data and its lifetime](../network-play-first-release.md#session-only-result-lifecycle) are unchanged. See `NET-RES-001`–`NET-RES-002`, `NET-RES-AC-001`, `NET-AC-018`, and screenshot entry `SS-025`.
+Do not display match or last completed-round outcome, winner identities as outcomes, a round breakdown, historical match settings or seed, or supplemental player or team details. Do not add a winner cue or a detail view. This limits the lobby display only; [authoritative result data and its lifetime](../networking/session-play.md#session-only-result-lifecycle) are unchanged. See `NET-RES-001`–`NET-RES-002` and screenshot entry `SS-025`.
 
 ## Navigation and significant variants
 
@@ -77,7 +73,7 @@ Do not display match or last completed-round outcome, winner identities as outco
 - A person edit, control edit, or host roster-order change must clear every participant's readiness.
 - `NET-04` must not permit an admitted participant to add, remove, or transfer one player slot.
 - A host-alone lobby is valid and may Start with `1 <= connected participants <= players <= 15` when each participant owns at least one valid player and all participants are connected and ready. One player alone is not a disabled reason and needs no extra confirmation.
-- On successful admission, show the authoritative readiness states under [NET-AC-006](../network-play-first-release.md#acceptance-criteria), not a readiness reset. On the Host view, use the existing named Start match reason when an unready participant blocks Start.
+- On successful admission, show the authoritative readiness states under [the lobby contract](../networking/session-play.md#lobby-readiness-and-admission), not a readiness reset. On the Host view, use the existing named Start match reason when an unready participant blocks Start.
 - Any configuration, roster, expiry, or intentional-leave mutation clears every participant's readiness and displays the reason.
 - A disconnected admitted guest row changes Connection to `Reconnecting`, retains its prior readiness text, and blocks Start with `Waiting for <participant> to reconnect`.
 - Reconnect restores prior readiness unless another clearing mutation occurred. Expiry or intentional Leave removes that participant and players and clears every remaining readiness value.

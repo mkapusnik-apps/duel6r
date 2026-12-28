@@ -2,17 +2,16 @@
 
 ## Status, purpose, and requirements
 
-`NET-02-password` is the optional password setup state under [NET-PASS-001](../network-host-directory.md#optional-password). Listening mode and selection follow [NET-HOST-IF-001 through NET-HOST-IF-024](../network-play-first-release.md#host-listening-address). The default is IPv4 wildcard `0.0.0.0` through `Listen on all`; explicit mode permits multiple individual choices. [HSL-IF-001 through HSL-IF-005](../network-host-service-lifecycle.md) own startup and all-or-nothing binding. [NET-DIR-017 through NET-DIR-020](../network-host-directory.md) own concrete endpoint publication. Functional acceptance uses NET-HOST-IF-AC-001 through NET-HOST-IF-AC-007, HSL-AC-019, and NET-DIR-AC-006 in addition to existing unaffected criteria. Current unified host settings and presentation remain owned by [NET-02](../design/screens/NET-02.md). This is player-hosted setup, not dedicated-service administration.
+`NET-02-password` is the optional password setup state under [NET-PASS-001](../networking/host-directory.md#optional-password). Listening mode and selection follow [NET-HOST-IF-001 through NET-HOST-IF-024](../networking/session-play.md#host-listening-address). The default is IPv4 wildcard `0.0.0.0` through `Listen on all`; explicit mode permits multiple individual choices. [HSL-IF-001 through HSL-IF-005](../networking/host-lifecycle.md) own startup and all-or-nothing binding. [NET-DIR-017 through NET-DIR-020](../networking/host-directory.md) own concrete endpoint publication. Current unified host settings and presentation remain owned by [NET-02](../design/screens/NET-02.md). This is player-hosted setup, not dedicated-service administration.
 
-This screen is implemented and accepted for issue #38 at checkpoint `e70a057819c97100b083c3cdaae5dc24566435cd`. It collects the listening interface, direct listening port, and host local players before creating a player-hosted session. It implements `NET-AC-001`, updated `NET-AC-002`, `NET-AC-003`, `NET-AC-004`, `NET-AC-005`, `NET-AC-009`, `NET-AC-015`, `NET-AC-016`, `NET-AC-017`, `NET-AC-019`, `NET-HOST-IF-001` through `NET-HOST-IF-012`, and `NET-HOST-IF-AC-001` through `NET-HOST-IF-AC-006` in [`docs/network-play-first-release.md`](../network-play-first-release.md).
-It preserves `INP-001` through `INP-010` and implements `NIN-OWN-006` and `NIN-BOUND-003` in [`docs/network-authoritative-player-input.md`](../network-authoritative-player-input.md).
-It implements `NET-VIS-001`, `NET-VIS-002`, `NET-VIS-009` through `NET-VIS-011`, `NET-VIS-AC-001`, `NET-VIS-AC-004`, and `NET-VIS-AC-005`. It also consumes `CMP-VIS-001` through `CMP-VIS-004`, `CMP-VIS-AC-001`, and updated `AC-012` from [`docs/network-compatibility-and-admission.md`](../network-compatibility-and-admission.md).
-It implements `NET-OWN-001` and `NET-OWN-AC-001`. Successful startup consumes `ADM-OWN-001` and `ADM-OWN-AC-001` from the compatibility and admission specification.
-It consumes `TRU-BIND-001` through `TRU-BIND-007` from [`docs/network-trust-and-abuse-limits.md`](../network-trust-and-abuse-limits.md).
-It consumes `HSL-IF-001` through `HSL-IF-003` and `HSL-AC-019` from [`docs/network-host-service-lifecycle.md`](../network-host-service-lifecycle.md).
-Issue #30 defines the host compatibility result for this flow in [`docs/network-compatibility-and-admission.md`](../network-compatibility-and-admission.md).
+This screen collects the listening interface, direct listening port, and host local players before creating a player-hosted session.
+It preserves `INP-001` through `INP-010` and implements `NIN-OWN-006` and `NIN-BOUND-003` in [`player-input.md`](../networking/player-input.md).
+It implements `NET-OWN-001`. Successful startup consumes `ADM-OWN-001` from the compatibility and admission specification.
+It consumes `TRU-BIND-001` through `TRU-BIND-007` from [`trust-and-abuse-limits.md`](../networking/trust-and-abuse-limits.md).
+It consumes `HSL-IF-001` through `HSL-IF-003` from [`host-lifecycle.md`](../networking/host-lifecycle.md).
+Issue #30 defines the host compatibility result for this flow in [`admission.md`](../networking/admission.md).
 Issue #30 must not implement this graphical screen.
-Issue #31 defines the hosted-service lifecycle for this flow in [`docs/network-host-service-lifecycle.md`](../network-host-service-lifecycle.md).
+Issue #31 defines the hosted-service lifecycle for this flow in [`host-lifecycle.md`](../networking/host-lifecycle.md).
 Issue #31 must not implement this graphical screen.
 Issue #38 owns its graphical controls, focus, disabled reasons, and visual evidence.
 
@@ -21,9 +20,9 @@ Entry is `NET-01` → Host. Successful confirmed startup enters `NET-04`; startu
 ## Session name
 
 - Editable Host setup must offer an optional, initially empty session name for Browse. Start session must remain available for an otherwise valid setup with an empty name or a valid value containing only Unicode whitespace; that session has no custom name.
-- The field must accept at most 64 bytes of well-formed UTF-8 and follow the control, newline, NUL, and bidirectional-control exclusions in the [bounded name policy](../network-trust-and-abuse-limits.md#bounded-validation). Preserve valid nonblank names verbatim, including case and spaces. Reject an invalid or overlong typing or paste insertion as a whole, keep the previous value, and show feedback without repeating the rejected text. A rejected insertion must not block an otherwise valid Start.
+- The field must accept at most 64 bytes of well-formed UTF-8 and follow the control, newline, NUL, and bidirectional-control exclusions in the [bounded name policy](../networking/trust-and-abuse-limits.md#bounded-validation). Preserve valid nonblank names verbatim, including case and spaces. Reject an invalid or overlong typing or paste insertion as a whole, keep the previous value, and show feedback without repeating the rejected text. A rejected insertion must not block an otherwise valid Start.
 - Start session must finalize the name for that attempt. Starting and Cancelling must not allow edits. Completed Cancel and Edit setup must retain the draft; eligible Retry must use the retained name. Back discards the draft, and a fresh Host setup must not inherit it from an earlier session. Do not save it as a local preference or offer in-session renaming.
-- [NET-DIR-039](../network-host-directory.md#public-session-name) owns publication, validation, and fallback. The name is public listing text, not a player name, credential, or session identity.
+- [NET-DIR-039](../networking/host-directory.md#public-session-name) owns publication, validation, and fallback. The name is public listing text, not a player name, credential, or session identity.
 
 ## Port input
 
@@ -35,7 +34,7 @@ Entry is `NET-01` → Host. Successful confirmed startup enters `NET-04`; startu
 
 - Fresh Host setup must offer `Configure` with no active or focusable Password editor or password `Remove` action. `Configure` must replace itself with the existing Password editor and a separate `Remove` action.
 - Password `Remove` must erase the entered password, clear any password-entry feedback, and restore `Configure` without changing other host settings. Configuring again must open an empty editor.
-- Start session must use no password when the editor is closed or empty. An empty editor must not block otherwise valid startup, even after deleting all text. A non-empty value must retain its exact meaning under [NET-PASS-001–002 and NET-PASS-011–013](../network-host-directory.md#optional-password), including passwords containing only spaces.
+- Start session must use no password when the editor is closed or empty. An empty editor must not block otherwise valid startup, even after deleting all text. A non-empty value must retain its exact meaning under [NET-PASS-001–002 and NET-PASS-011–013](../networking/host-directory.md#optional-password), including passwords containing only spaces.
 - Completed startup Cancel and `Edit setup` must preserve any same-context password for continued editing under NET-PASS-013. Existing context-erasure rules still apply.
 
 ## Listening functional states

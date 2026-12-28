@@ -1,0 +1,34 @@
+# NET-04 wireframe — Host waiting in lobby
+
+Representative desktop context: 1920 by 1080 px with the scaled 850 by 700 retro canvas. The existing representative scenario below uses 3 participants, 6 players and one unready guest; the canonical SVG uses schematic example rows, not a replacement capture fixture.
+
+[![NET-04 — Current lobby structure](NET-04/NET-04.svg)](../../design/wireframes/NET-04/NET-04.svg)
+
+The [functional owner](../../screens/network-lobby.md) and [NET-04 presentation owner](../screens/NET-04.md) govern the canonical SVG, including aligned membership/settings regions, owned versus read-only controls, hosting-specific context, publication feedback and eligible solo Start.
+
+- Role, Connection, Readiness, and owned-player count occupy separate textual columns.
+- Every roster slot shows its authoritative position, owner, person, and control.
+- Guests see host settings and another participant's slots as read-only.
+- The visible Start match reason follows the current authoritative state under the [lobby readiness contract](../../screens/network-lobby.md#navigation-and-significant-variants).
+- A Reconnecting row retains readiness but blocks Start by participant name. Ambiguous isolation stays in reconnect for the full deadline.
+- Lobby removal batches clear all readiness, perform no winner evaluation, retain completed or interrupted results, and label departed rows. Host-alone, Leave/End confirmations, and other variants remain in the specification.
+- A completed result appears in `NET-06` and then remains available in this following lobby.
+- An active-round or non-final-summary interruption returns here directly without `NET-06`.
+- The retained result uses the short state `Completed` or `Interrupted` and the `Session only` label. Do not infer a winner from cumulative ranking.
+- The settings area offers only the supported mode matrix, level plan, round limit 1–99, Assistance, Quick Liquid, and Burnable Trees.
+- Invalid settings remain here with exact corrective copy and cleared readiness.
+- Unavailable content blocks another Start match and leaves host-only End session available.
+- The body gives approximately two thirds of its width to participants and roster content and one third to settings, with an 8-logical-pixel gap.
+- Participant, roster, and retained-result rows scroll under fixed headings while the session header, disabled reason, and footer actions remain visible.
+- Participant-owned rows expose person and control assignment without profile selection or profile values.
+- Profile and cosmetic differences do not change readiness or Start eligibility.
+- Each participant row contains its fixed admitted slots with person and control values.
+- The current participant may edit person and control values only for its existing owned slots.
+- The host may reorder the authoritative roster without changing player identity or ownership.
+- The lobby has no Add, Remove, or Transfer player-slot action or interaction target.
+- Person, control, and host roster-order edits clear every participant's readiness.
+- Leave or authoritative expiry removes all slots owned by that participant.
+
+Current representative: [SS-018 — dedicated controller lobby](../screenshots/README.md#current-ss-018).
+
+The representative lobby exercises retained four-team/Friendly Fire preferences through Deathmatch and Predator with readiness cleared. Non-Team controls have no targets. [NET-04-R](NET-04/NET-04-R.svg) reserves the existing bounded region below current membership and settings for one cumulative table (`SS-025`). The result state, column headings, and lobby actions remain visible when the table scrolls. See the [retained result contract](../../screens/network-lobby.md#retained-result).

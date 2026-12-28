@@ -3,10 +3,10 @@
 ## Purpose and traceability
 
 This state requests confirmation, requests controller input, or reports why a match cannot start.
-The implemented background includes the four equal-width `MENU-01` footer actions with distinct `Network (F2)`. Issue #38 implements and accepts that background at checkpoint `e70a057819c97100b083c3cdaae5dc24566435cd`.
+The implemented background includes the four equal-width `MENU-01` footer actions with distinct `Network (F2)`.
 Entry occurs from Clear, person removal, Play, resume handling, statistics clearing, or a controller-detection button. Network enters `NET-01`, including on network-capable macOS, rather than this message state.
 Exit occurs after an accepted key or event, as defined by the active variant.
-The state implements `SET-003`, `SET-006`–`SET-007`, `SET-022`, `LIF-023`–`LIF-029`, and `INP-008`–`INP-009` from [`docs/features.md`](../features.md).
+The state implements `SET-003`, `SET-006`–`SET-007`, `SET-022`, `LIF-023`–`LIF-029`, and `INP-008`–`INP-009` from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary source is `source/Menu.cpp:368-486`.
 
 ## Layout and hierarchy
@@ -15,14 +15,14 @@ Primary source is `source/Menu.cpp:368-486`.
 - The unchanged main menu must include the session-selected blurred and scrimmed gameplay still, the scaled approved three-panel canvas, and its keyline.
 - The background Game Settings panel must include the Burnable Trees checkbox from `MENU-01`.
 - The target background footer must show `Play (F1)`, `Network (F2)`, `Clear (F3)`, and `Quit (ESC)` with the equal widths, gaps, and outer margins from `MENU-01`.
-- The strip must use the centered layout in [`menu-message.md`](wireframes/menu-message.md).
+- The strip must use the centered layout in [`menu-message.md`](../design/wireframes/menu-message.md).
 - The message must be the top visual layer.
-- The strip must use the error surface, error text, and black frame from `docs/design.md`.
+- The strip must use the error surface, error text, and black frame from `docs/design/design-system.md`.
 - The strip and text must use the same menu scale as the canvas.
 
 ## Variants and recovery
 
-The former `MENU-02-MAC-LOCAL` variant and its restriction/dismissal requirements are retired historical-only under [the macOS network contract](../macos.md#network-entry). Network-capable macOS uses `NET-01`. The existing `MENU-02` wireframe and all other message variants below remain unchanged.
+The former `MENU-02-MAC-LOCAL` variant and its restriction/dismissal requirements are retired historical-only under [the macOS network contract](../platforms/macos.md#network-entry). Network-capable macOS uses `NET-01`. The existing `MENU-02` wireframe and all other message variants below remain unchanged.
 
 - Clear and person deletion must show `Really delete? (Y/N)`.
 - An unlimited-round start must show `Clear statistics? (Y/N)`.
@@ -68,4 +68,4 @@ The former `MENU-02-MAC-LOCAL` variant and its restriction/dismissal requirement
 
 ## Screenshot link
 
-Current representative: [SS-002 — delete confirmation over the four-action footer](../design/screenshots/README.md#current-ss-002). The [original issue #38 recipe](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/legacy.md#ss-002) is historical.
+Current representative: [SS-002 — delete confirmation over the four-action footer](../design/screenshots/README.md#current-ss-002).

@@ -2,11 +2,11 @@
 
 Functional authority: [NET-04](../../screens/network-lobby.md), `NET-OWN-002`–`NET-OWN-009`, `NET-DIR-001`–`NET-DIR-007/015`, and `NET-PUB-001`–`NET-PUB-015`. Pilot states: `NET-04-PUBLIC-CONTROLLER` and `NET-04-PUBLIC-GUEST`. Structural sources: [NET-04](../wireframes/NET-04/NET-04.svg) and [NET-04-R](../wireframes/NET-04/NET-04-R.svg).
 
-Both lobbies use the aligned-panel geometry below. Host Match Settings follows the Local Play [Game Settings layout](../../screens/wireframes/menu-main.md). The settings use a common presentation where practical, not common input behavior or settings ownership.
+Both lobbies use the aligned-panel geometry below. Host Match Settings follows the Local Play [Game Settings layout](../wireframes/menu-main.md). The settings use a common presentation where practical, not common input behavior or settings ownership.
 
 ## Presentation and allocation
 
-The [unified visual baseline](../../design.md#unified-network-presentation) applies to both wireframes.
+The [unified visual baseline](../design-system.md#unified-network-presentation) applies to both wireframes.
 
 - **UX-NET-04-001** In both hosting variants, keep `Network Lobby (Host)` or `NETWORK LOBBY` at the left of the title strip for the confirmed Host or Guest, respectively. In live ordinary NET-04, show the confirmed `host:port` once, right-aligned in the same strip, without an `Endpoint:` label or duplicate detail. Bound it by rendered width, preserving space beside the title; if needed, ellipsize the hostname at a UTF-8 character boundary and keep the port visible. The Guest keeps a `Guest` detail and the Host has no separate role detail. NET-04-R and frozen lobby backdrops keep their legacy endpoint details and list allocations. A frozen lobby behind reconnect or host-ended feedback appends ` • LAST CONFIRMED` to the role title. A reconnecting participant in a live lobby is not a frozen backdrop. Keep participant and player totals in their respective list headings.
 - **UX-NET-04-002** The ordinary body must retain approximately two-thirds membership/roster and one-third host settings. The retained body uses the sidebar allocation below. Keep at least 8 logical pixels of clearance between body columns.
@@ -127,7 +127,7 @@ In the retained sidebar, use the ordinary settings row bounds and spacing: 226 �
 
 Dedicated publication is service-owned. This screen requires no new passive publication-status region. Directory origin may be identified as origin context, but it must not become a continuing Listed claim inferred from selection. Ready idle directory sessions have no participant/controller lobby in the client; NET-04 appears only after actual admission. Both wireframes retain existing Host/Guest authority, settings, and consequences.
 
-## Acceptance
+## Viewport layout
 
 Preserve complete headings, owned-slot editing, guest read-only settings, readiness reasons, result access, and footer at both minimum sizes. Long endpoints must stay inside the header. Maximum membership must scroll under fixed headings. Capture current Team settings with mixed toggle states and full cycle values on the controller, then constrained guest read-only context. The retained scoreboard must keep complete names, score values, and departure labels accessible on overflow; an ordinary completion does not cover the interrupted state. Multiwinner and departed-winner identity preservation remains an authoritative requirement, not a lobby display requirement. Preserve player-hosted publication recovery separately. Dedicated role and setting capture dependencies are in the [scoped matrix](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#dedicated-extension-scoped-capture-matrix).
 

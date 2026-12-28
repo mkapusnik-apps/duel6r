@@ -5,7 +5,7 @@ integration, not completed Mac acceptance. The graphical Mac target now connects
 the existing network journeys while retaining native startup, saves, pointer and
 drawable handling. Complete native verification and independent QA remain gates.
 The owning
-requirements are in `docs/macos.md` and the HSL-FAULT supervision boundary.
+requirements are in `docs/platforms/macos.md` and the HSL-FAULT supervision boundary.
 
 ## Native execution
 

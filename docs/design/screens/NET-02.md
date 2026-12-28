@@ -1,12 +1,12 @@
 # NET-02 — Host setup
 
-Functional contract: [network-host-setup](../../screens/network-host-setup.md), including NET-HOST-IF-001–024 and NET-OWN-001. State `NET-02-password` consumes [NET-PASS-001 and NET-DIR-001/015](../../network-host-directory.md). Listening startup consumes [HSL-IF-001–005](../../network-host-service-lifecycle.md); publication consumes [NET-DIR-017–020](../../network-host-directory.md). Wireframes: [NET-02 editable](../wireframes/NET-02/NET-02.svg), [NET-02-LA wildcard popup](../wireframes/NET-02/NET-02-LA.svg), [NET-02-LE explicit popup](../wireframes/NET-02/NET-02-LE.svg), and [NET-02-P pending startup](../wireframes/NET-02/NET-02-P.svg). These variants do not add functional screen identities. NET-02-P remains unchanged.
+Functional contract: [network-host-setup](../../screens/network-host-setup.md), including NET-HOST-IF-001–024 and NET-OWN-001. State `NET-02-password` consumes [NET-PASS-001 and NET-DIR-001/015](../../networking/host-directory.md). Listening startup consumes [HSL-IF-001–005](../../networking/host-lifecycle.md); publication consumes [NET-DIR-017–020](../../networking/host-directory.md). Wireframes: [NET-02 editable](../wireframes/NET-02/NET-02.svg), [NET-02-LA wildcard popup](../wireframes/NET-02/NET-02-LA.svg), [NET-02-LE explicit popup](../wireframes/NET-02/NET-02-LE.svg), and [NET-02-P pending startup](../wireframes/NET-02/NET-02-P.svg). These variants do not add functional screen identities. NET-02-P remains unchanged.
 
-Visual impact covers the Session name field, Listening interface field and popup, validation feedback, editable host footer, and the setup lists and roster-header count. The footer omits static listing/direct-play help and idle readiness text and uses one bottom action row. This section supersedes the legacy single-address selector presentation in `docs/design.md`; unrelated styling and input rules remain authoritative. Product owns mode initialization, retention, eligibility, startup, and publication outcomes. No design-system token changes are required.
+Visual impact covers the Session name field, Listening interface field and popup, validation feedback, editable host footer, and the setup lists and roster-header count. The footer omits static listing/direct-play help and idle readiness text and uses one bottom action row. This section supersedes the legacy single-address selector presentation in `docs/design/design-system.md`; unrelated styling and input rules remain authoritative. Product owns mode initialization, retention, eligibility, startup, and publication outcomes. No design-system token changes are required.
 
 ## Presentation and allocation
 
-The [shared visual baseline](../../design.md#unified-network-presentation) applies.
+The [shared visual baseline](../design-system.md#unified-network-presentation) applies.
 
 - **UX-NET-02-001** The host task must keep a fixed title and endpoint region above two equal-height setup panels.
 - **UX-NET-02-002** The first setup row must show `Name:` with its framed text field, then `Port:` with a separate framed text field on the same baseline. The Name field must align with the Listening interface and Password value areas; their labels remain in the left column.
@@ -60,7 +60,7 @@ Keep the first row at y=364 and the existing 18 px Persons / 22 px local-player 
 - Starting and Cancelling must retain their existing locked setup and Cancel behavior.
 - Startup copy must not imply successful directory registration.
 
-## Acceptance
+## Viewport layout
 
 At 850 × 700, the Password label, visible Password controls, validation, and footer must remain separate and readable. With the popup closed, the complete roster heading and count must remain readable and visibly separated, including at `Local players: 15`. Expanded interface options must remain inside the canvas. Focus must remain visible without color. Directory registration failure must not be presented as hosted-session startup failure when the host service is running. NET-04 owns registration feedback.
 
@@ -114,22 +114,13 @@ The mode row is separate from the individual-address list. A checked wildcard ro
 - **UX-NET-02-044** The popup must omit address-range text without replacement in wildcard and explicit modes, both initially and while scrolling. Overflowing addresses must remain accessible through existing scrolling.
 - **UX-NET-02-045** The popup must keep its fixed controls and live feedback inside the existing 850 × 700 logical canvas at every supported desktop scale.
 
+The collapsed summary, popup heading, mode row, complete addresses, Close and validation must remain readable without overlap at 850 × 700, 1280 × 720, and 1280 × 900. Keep checked, disabled, focused and enabled checkbox treatments distinguishable without relying on color.
+
 The popup ends above the validation region. It can cover Password and the roster panels, including the local-player count in the underlying header. Closing it restores their visibility without changing their allocation. The diagrams show approximate space allocation, not production typography or appearance. No mobile presentation is introduced.
-
-## Listening UX acceptance
-
-- **UX-NET-02-AC-001** At 850 × 700, 1280 × 720, and 1280 × 900, the collapsed summaries, popup heading, mode row, full IPv4 literals, Close action, and persistent validation must remain readable without overlap.
-- **UX-NET-02-AC-002** Wildcard and explicit checkboxes must be distinguishable by their checked, disabled, focused, and enabled treatments without relying on color.
-- **UX-NET-02-AC-003** Keyboard, controller, and pointer input must permit an independent explicit subset and popup closure without starting a service or leaving NET-02.
-- **UX-NET-02-AC-004** Empty, stale, and unknown-eligibility explicit states must show a disabled Start reason and a discoverable recovery path through Listening interface.
-- **UX-NET-02-AC-005** Enumeration failure in wildcard mode must preserve the wildcard summary and enabled listening-mode control without adding a listening-validation blocker.
-- **UX-NET-02-AC-006** With six addresses, five complete rows must be visible initially and the sixth must be fully visible after scrolling. Neither mode may show address-range text initially or after scrolling. Overflow and maximum-length descriptions must preserve full addresses, focus bounds, Close, and the underlying status/footer. Clicking the moved Close button must return focus to `Interface:`.
-
-Focused QA must also cover first explicit initialization, later mode restoration, a newly eligible unchecked address, stale-selection clearing, return focus, popup opening-input protection, maximum local slots, long names/control labels, invalid Port, and Cancel/Edit setup retention. Product criteria NET-HOST-IF-AC-001–007 and HSL-AC-019 own bind success, atomic cleanup, and reset behavior; screenshots alone cannot prove them. NET-04 owns publication-unavailable feedback and keeps its existing wireframes.
 
 ## Local-player count and common Password
 
-Product-owned [NET-SOLO](../../network-play-first-release.md#hosted-solo-round-rules) and NET-PASS continue to govern hosted eligibility and password behavior. Presentation does not change capacity, listening, startup, or Local Play rules.
+Product-owned [NET-SOLO](../../networking/session-play.md#hosted-solo-round-rules) and NET-PASS continue to govern hosted eligibility and password behavior. Presentation does not change capacity, listening, startup, or Local Play rules.
 
 - **UX-NET-02-046** Show the live `Local players: N` count on the existing `LOCAL PLAYERS AND CONTROLS` header strip. Keep the title in place and right-align the count at the same baseline, with the same white 16-logical-pixel header text and a 6-logical-pixel right inset from the panel edge to mirror the title's left inset. The count is read-only text with no focus stop or pointer target. Do not duplicate the count below the panels or above the popup. Omit `Lobby 1–15` and `Match 1–15` without replacement in editable Host setup, including both popup states.
 - **UX-NET-02-047** The canonical NET-02, NET-02-LA, and NET-02-LE representatives must use one valid local player/control and real eligible listening addresses without changing popup behavior or input targets.

@@ -1,6 +1,6 @@
 # Current game screenshots
 
-The [screen inventory](../../screens/README.md) owns screen identities; the [design system](../../design.md) and linked wireframes own visual requirements. This catalog records **32 of 35** current representatives. Three rows have no current image. The catalog records visible states only; it does not close behavioral, temporal, constrained-viewport, or native-platform acceptance.
+The [screen inventory](../../screens/README.md) owns screen identities; the [design system](../design-system.md) and linked wireframes own visual requirements. This catalog records **32 of 35** current representatives. Three rows have no current image. The catalog records visible states only; it does not close behavioral, temporal, constrained-viewport, or native-platform acceptance.
 
 ## Capture standard
 
@@ -73,7 +73,7 @@ Unless otherwise stated, times are UTC on **2026-11-26** at PNG write completion
 
 **NET-10 provenance.** Clean producer [`7fc769ff9434e1eabb642c661d5220626eefdaa5`](https://github.com/mkapusnik-apps/duel6r/commit/7fc769ff9434e1eabb642c661d5220626eefdaa5); runtime manifest SHA-256 `ac02f756161a6efb315e219ca4704357844f99f5eb2ecf193dd3dff8fe87069c`. The display, native client, and original PNG dimensions all measured 1280 × 900. Linux x86-64 Docker Release GL4/Lua ON used shipped assets, private 24-bit Xvfb, software OpenGL, dummy audio, and native input. The UTC interval runs from acquisition start through PNG write completion, not GPU presentation.
 
-**NET-10-E and NET-10-U provenance.** The retained empty and unavailable originals were accepted for the visible Mode and Access change at their original producer, `d0c41dc515cfddf6eb6d3df50be8cc2f2afeb797` on `feature/browse-session-mode-access`. Both cover the full 1280 × 900 native client on Ubuntu 24.04.5 Linux x86-64 Docker Release GL4/Lua ON with shipped font and assets, private Xvfb, Mesa llvmpipe/OpenGL 4.5 Core, and native keyboard/pointer input. Application SHA-256: `7b2dced7c08b77fc8881227dbb1c16a4800a88aa5da70477ab7a5440746beb06`; 475-file runtime identity SHA-256: `176a0fa4c7eef6e3eed141f54968f2ac27274d28df5bdd6a15db73c264eac392`. UTC intervals run from acquisition start through PNG write completion, not GPU presentation.
+**NET-10-E and NET-10-U provenance.** The empty and unavailable originals were captured at `d0c41dc515cfddf6eb6d3df50be8cc2f2afeb797` on `feature/browse-session-mode-access`. Both cover the full 1280 × 900 native client on Ubuntu 24.04.5 Linux x86-64 Docker Release GL4/Lua ON with shipped font and assets, private Xvfb, Mesa llvmpipe/OpenGL 4.5 Core, and native keyboard/pointer input. Application SHA-256: `7b2dced7c08b77fc8881227dbb1c16a4800a88aa5da70477ab7a5440746beb06`; 475-file runtime identity SHA-256: `176a0fa4c7eef6e3eed141f54968f2ac27274d28df5bdd6a15db73c264eac392`. UTC intervals run from acquisition start through PNG write completion, not GPU presentation.
 
 The Browse images omit `LAN-first.` as in the prior results capture. They do not establish conformance with that retained copy expectation or verify that a client clears names after they were shown.
 
@@ -90,26 +90,8 @@ These stills cover the Guest lobby confirmation and the Direct failure exit only
 
 ## Rows without a current image
 
-| Representative | Disposition |
+| Representative | Required state |
 |---|---|
-| <a id="current-ss-019"></a>NET-05 · AP-N / SS-019 | Six-player degraded-but-Connected Guest play was observed on mirrored Duel 16, unlike the unmirrored Local Play reference. No qualifying original shows authoritative Invisibility on both body and held weapon with the opaque comparison. |
-| <a id="current-ss-026"></a>NET-05-C · SS-026 | Withheld: part of the underlying reconnect `End session` button remains visible and clipped below the active confirmation. |
-| <a id="current-net-05-s"></a>NET-05-S | Withheld: the pre-winner score panel clips `Network connection degraded.` in the three-row Listed Host view. The two-row Direct Guest view does not cover that overlap. |
-
-## Archived evidence
-
-- [Pre-roster NET-10 original][pre-roster] and [populated NET-10 original before the count moved below the listbox][pre-count-footer].
-- [Pre-catalog evidence tree][prior-tree], [assessment and focused coverage][prior-manifest], and [legacy SS-* records][legacy]. Earlier findings and provenance apply only to the original bytes and stated scope. For artifacts overwritten before that tree, follow the matching earlier pins in those records.
-- [AP-N role, temporal coverage and open comparisons][arena-matrix] and [FS-G and other final-result evidence limits][final-matrix]. A representative still does not replace these observations or the separate public, role, recovery, and extreme-result requirements.
-- [Accepted public-pilot snapshot and checksums][public-pilot]. Use the pinned checkout with its original checksum paths, not the current catalog.
-- [Original Pi 5 V3D observations][pi5-originals] and the [physical verification record](../../verification/raspberry-pi5-physical.md). Physical V3D coverage remains incomplete. Windows and macOS verification retain their existing timing and scope.
-
-[prior-tree]: https://github.com/mkapusnik-apps/duel6r/tree/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots
-[pre-roster]: https://github.com/mkapusnik-apps/duel6r/blob/e5eb6c87f126a9f0acd1c7422aba68c9f7d49095/docs/design/screenshots/README.md#current-net-10
-[pre-count-footer]: https://github.com/mkapusnik-apps/duel6r/blob/07a5536a9495872a79eb063e0f7ee588179eb1ef/docs/design/screenshots/README.md#current-net-10
-[prior-manifest]: https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md
-[legacy]: https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/legacy.md
-[arena-matrix]: https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#shared-arena-verification-follow-up
-[final-matrix]: https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#arena-parity-and-shared-final-presentation
-[public-pilot]: https://github.com/mkapusnik-apps/duel6r/blob/a55ae3f3624de56d73b48f91b417f28c5a6d4a07/docs/design/screenshots/evidence/public-pilot/README.md
-[pi5-originals]: https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/pi5/README.md
+| <a id="current-ss-019"></a>NET-05 · AP-N / SS-019 | Degraded-but-Connected Guest play matched to the Local Play arena, with authoritative Invisibility on body and held weapon and an opaque comparison player. |
+| <a id="current-ss-026"></a>NET-05-C · SS-026 | Reconnect confirmation with the underlying `End session` action fully covered. |
+| <a id="current-net-05-s"></a>NET-05-S | Pre-winner score panel with fully visible `Network connection degraded.` in the three-row Listed Host view. |

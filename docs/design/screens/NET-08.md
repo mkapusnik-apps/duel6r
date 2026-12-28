@@ -67,4 +67,4 @@ Retain the current complete, wrapped failure layout and action order. Ineligible
 
 - **UX-NET-08-017** Started phase alone or successful Connected-waiting admission must not show failure; actual final-closure rejection must retain the existing failure layout and recovery with product-confirmed fixed copy.
 
-Imported develop ongoing reference UX-NET-08-008 maps to UX-NET-08-017. Existing UX-NET-08-008 retains its selected-origin meaning. The [NET-08 wireframe](../../screens/wireframes/network-failure.md) illustrates the Direct failure; the common Password rejection representative retains the established no-Retry treatment, focused Edit setup, and contextual browser return.
+Imported develop ongoing reference UX-NET-08-008 maps to UX-NET-08-017. Existing UX-NET-08-008 retains its selected-origin meaning. The [NET-08 wireframe](../wireframes/network-failure.md) illustrates the Direct failure; the common Password rejection representative retains the established no-Retry treatment, focused Edit setup, and contextual browser return.
