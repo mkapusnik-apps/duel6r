@@ -1,6 +1,6 @@
 # Project Overview
 
-Duel 6 Reloaded is a cross-platform, local-only 2D arena combat game in which 2 to 15 players compete in fast last-man-standing matches across resource-driven maps with persistent player stats, multiple rulesets, diverse weapons, timed bonuses, and profile-based customization. The repository combines a native desktop game client, a custom menu and HUD flow, file-based content packs for levels and assets, and optional Lua scripting hooks, so a feature-parity reimplementation must preserve the same session setup flow, round-based combat loop, scoreboard behavior, and data-driven customization model even if the underlying technology changes.
+Duel 6 Reloaded is a cross-platform 2D arena combat game with Local Play and experimental IPv4 network play in which 2 to 15 players compete in fast last-man-standing matches across resource-driven maps with persistent player stats, multiple rulesets, diverse weapons, timed bonuses, and profile-based customization. The repository combines a native desktop game client, a custom menu and HUD flow, file-based content packs for levels and assets, and optional Lua scripting hooks, so a feature-parity reimplementation must preserve the same session setup flow, round-based combat loop, scoreboard behavior, and data-driven customization model even if the underlying technology changes.
 
 ## Repository Structure
 
@@ -43,7 +43,7 @@ Duel 6 Reloaded is a cross-platform, local-only 2D arena combat game in which 2 
 
 Docker-based commands are required to build, test, lint, type-check, package, and run this project, except for the approved macOS targets. Native macOS commands may build, test, package, and run the experimental Apple Silicon macOS 14+ and Intel x86_64 macOS 13 Ventura+ applications, including Host, direct Join, and Browse IPv4 networking, where Docker cannot provide the required environment. This includes native automated transport, security, and process verification on each architecture. This exception does not change the Docker-only policy for other platforms or infrastructure validation.
 
-The [macOS contract](docs/macos.md) defines the target and acceptance limits. See [workflow documentation](.github/workflows.md#experimental-macos-build-and-nightly) for native build and publication details. Native automated transport, security, process, build, and package verification runs after integration in `Develop - Nightly` at the captured source SHA and must pass before publication. It is not a pre-review, pre-merge, or `sanity` tag gate. Actual Mac GUI and live cross-OS verification remain user-owned after merge and the subsequent nightly publication; they are deferred, not passed. Automated evidence does not prove these deferred behaviors.
+The [macOS contract](docs/platforms/macos.md) defines the target and acceptance limits. See [workflow documentation](.github/workflows.md#experimental-macos-build-and-nightly) for native build and publication details. Native automated transport, security, process, build, and package verification runs after integration in `Develop - Nightly` at the captured source SHA and must pass before publication. It is not a pre-review, pre-merge, or `sanity` tag gate. Actual Mac GUI and live cross-OS verification remain user-owned after merge and the subsequent nightly publication; they are deferred, not passed. Automated evidence does not prove these deferred behaviors.
 
 Build (or refresh) the local build container image:
 
@@ -191,8 +191,8 @@ The architecture is organized around a small set of shared application services 
 
 ## Features
 
-Detailed description of functional requirements is in [docs/features.md](docs/features.md). They are non-negotiable.
-Do not change them unless explicitly asked.
+The [documentation overview](docs/OVERVIEW.md) links to the binding product specifications.
+Do not change approved requirements unless explicitly asked.
 If your task contradicts any of the requirements, explicitly ask what to do and offer options for resolution.
 
 ## Branching strategy

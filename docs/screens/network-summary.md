@@ -6,18 +6,16 @@
 
 `NET-06-PUBLIC` retains the existing completed, session-only summary under `NET-PUB-008`. The controller has the existing host Return to lobby and End session permissions. Controller End uses the confirmation and destinations in the [NET-04 public contract](network-lobby.md). Guests retain Leave. All dedicated participants use `NET-07` on ambiguous contact loss. Confirmed terminal notices use the outcomes in HSL-PUB-005 through HSL-PUB-010; maintenance does not offer saved results or session restoration.
 
-Functional acceptance: `NET-PUB-AC-002`–`NET-PUB-AC-004`, `NET-PUB-AC-006`, and `HSL-PUB-AC-002` cover permissions, return to lobby, result lifetime, and interruption. UX owns public role and status presentation.
-
-This screen presents a completed authoritative match result without implying local persistence. It implements `NET-AC-010`, `NET-AC-011`, `NET-AC-014`, `NET-AC-016`, `NET-AC-017`, and `NET-AC-018` in [network play](../network-play-first-release.md), and `SUMMARY-VIEW-001`–`SUMMARY-VIEW-007` in the [common final-screen contract](overlay-game-over.md#common-final-screen-contract). `NET-06-completed-host` and `NET-06-completed-guest` share the whole-screen presentation with local `OVER-03`; their functional permissions remain different.
+This screen presents a completed authoritative match result without implying local persistence. `NET-06-completed-host` and `NET-06-completed-guest` share the whole-screen presentation with local `OVER-03`; their functional permissions remain different.
 
 Normal match completion enters from `NET-05`. An interrupted match enters `NET-04` directly and never enters this screen. Host Return to lobby sends all connected participants to `NET-04` with readiness cleared. Unexpected host contact failure enters guest `NET-07`. Only a valid End session notice accepted through the current established session enters guest `NET-09`.
 
 ## Required result content
 
-UX owns the common whole-screen appearance in [design.md](../design.md) and [NET-06](../design/screens/NET-06.md). The same score-only presentation applies when the completed screen is retained beneath a confirmation, reconnect, or terminal overlay.
+UX owns the common whole-screen appearance in [design-system.md](../design/design-system.md) and [NET-06](../design/screens/NET-06.md). The same score-only presentation applies when the completed screen is retained beneath a confirmation, reconnect, or terminal overlay.
 
 - Use the common final-screen presentation under `SUMMARY-VIEW-001`–`SUMMARY-VIEW-007`.
-- Show one cumulative scoreboard under the single `---SCORE---` strip. Keep the completed-round count and `End of Game` in the [shared final round-status strip](../design.md#shared-final-presentation). Do not show a separate `SCORE` title, `Cumulative ranking` caption, winner or outcome detail, match settings, per-round results, or supplemental cumulative player or team detail.
+- Show one cumulative scoreboard under the single `---SCORE---` strip. Keep the completed-round count and `End of Game` in the [shared final round-status strip](../design/design-system.md#shared-final-presentation). Do not show a separate `SCORE` title, `Cumulative ranking` caption, winner or outcome detail, match settings, per-round results, or supplemental cumulative player or team detail.
 - Show host-only `Return to lobby` and `End session`; guests see a waiting status and `Leave`.
 - Keep the guest waiting line, fixed round-status strip, and role actions visible while the score table scrolls.
 - Allow existing navigation only on axes where the score table actually overflows. Do not show navigation controls, position feedback, a scrollbar, or an empty navigation row when the table fits. Keep complete scores and supported 64 UTF-8-byte display names accessible without splitting characters.
@@ -56,10 +54,4 @@ The [retained `NET-04-R` scoreboard](network-lobby.md#retained-result) has its o
 - Focus order is Return to lobby → End session for host, or Leave for guest. Confirmation dialogs have Confirm then Cancel and retain visible focus.
 - Keyboard arrows/Tab and controller directions traverse; Enter/Space/controller Confirm activates; Escape/controller Back opens the applicable Leave/End confirmation.
 
-## Acceptance
-
-`SUMMARY-VIEW-AC-001`–`SUMMARY-VIEW-AC-005` cover common appearance, result meaning, complete score access, permissions, and persistence. `NET-RES-AC-001` covers preservation of authoritative winners and access to departed score rows in the retained lobby. Network round completion must retain its final delay before this screen; shared local appearance must not expose Return to lobby early. End session retains its existing availability during `NET-05`. Waiting players must not gain result rows before participation.
-
-On a fitting completed result, verify the exact score columns and no details or navigation furniture. On a constrained result, verify access to all cumulative rows and full names and values through existing navigation, with feedback only for the overflowing axes. Verify that returning to the lobby retains its compact scoreboard and clears readiness.
-
-UX owns the coordinated representative coverage, including the [current SS-020 compact final capture](../design/screenshots/README.md#current-ss-020). Earlier visual artifacts do not establish acceptance of the common final-screen appearance.
+Current representative: [SS-020](../design/screenshots/README.md#current-ss-020).

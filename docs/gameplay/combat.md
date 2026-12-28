@@ -1,0 +1,22 @@
+# Combat, weapons, and pickups
+
+- **CMB-001** A shot must consume one ammo unless the player has Infinite ammo.
+- **CMB-002** A player with no ammo and no Infinite ammo must not shoot.
+- **CMB-003** Each accepted shot action must add one to the player's shot count.
+- **CMB-004** Splitfire must fire one shot in each horizontal direction and add two to the shot count.
+- **CMB-005** A direct hit on another vulnerable player must add one to the shooter's hit count.
+- **CMB-006** A shot must apply its weapon-specific direct, splash, movement, or status behavior.
+- **CMB-007** Shot force must move a player even when invulnerability prevents damage.
+- **CMB-008** Fast reload must halve the current weapon's reload interval.
+- **CMB-009** Chargeable weapons must charge while the shoot input is held and fire on release when sufficiently charged.
+- **CMB-010** A dropped weapon must keep its ammo and remaining reload time.
+- **CMB-011** A spawned weapon pickup must contain a random enabled weapon and 10 through 19 ammo.
+- **CMB-012** Picking a weapon must transfer the pickup's weapon, ammo, and remaining reload time to the player.
+- **CMB-013** If the player's current weapon has ammo, a successful pickup must create the replaced weapon at the player's collider position. The weapon must receive twice the player's horizontal and vertical velocity.
+- **CMB-014** If the player's current weapon has no ammo, a successful pickup must remove the selected weapon pickup. The old weapon must remain in the world as a dropped weapon with zero ammo. It must start at the player's collider position and receive twice the player's horizontal and vertical velocity.
+- **CMB-015** The game must show `You picked up gun <name>` after a successful weapon pickup.
+- **CMB-016** The world must make random attempts to add a bonus or weapon pickup during an active round.
+- **CMB-017** A pickup must not spawn in water that has risen to its position.
+- **CMB-018** A pickup must not spawn in terrain, on another pickup, or within the protected area around a player.
+- **CMB-019** A weapon pickup must spawn on a hard surface.
+- **CMB-020** When pickup count reaches the level-dependent limit, the game must remove the oldest pickup of the newly added category.

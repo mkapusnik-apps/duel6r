@@ -1,6 +1,6 @@
 # NET-10 — Mixed session browser
 
-Functional authority: [network-browser](../../screens/network-browser.md), [host-directory](../../network-host-directory.md), especially NET-DIR-013/014/027/032/034–038 and NET-PASS-001–018, and product-owned NET-ADM/NET-SOLO. Presentation retains mixed Hosting, common Password, and bound selection in both hosting modes. Product owns public name disclosure, phase decoding, eligibility, the common encrypted channel, supported clients, waiting admission, and final closure.
+Functional authority: [network-browser](../../screens/network-browser.md), [host-directory](../../networking/host-directory.md), especially NET-DIR-013/014/027/032/034–038 and NET-PASS-001–018, and product-owned NET-ADM/NET-SOLO. Presentation retains mixed Hosting, common Password, and bound selection in both hosting modes. Product owns public name disclosure, phase decoding, eligibility, the common encrypted channel, supported clients, waiting admission, and final closure.
 
 Structural sources: [NET-10 results](../wireframes/NET-10/NET-10.svg), [NET-10-E empty](../wireframes/NET-10/NET-10-E.svg), and [NET-10-U failed refresh](../wireframes/NET-10/NET-10-U.svg).
 
@@ -8,7 +8,7 @@ States retain NET-10-loading, NET-10-results, NET-10-empty, NET-10-stale, NET-10
 
 ## Presentation and allocation
 
-The [unified presentation](../../design.md#unified-network-presentation) applies. Inline empty/error presentation, upper Refresh, and the single-row footer supersede the grey list replacement and lower Refresh/two-row footer. Six columns, selected details, reserved paging, and bound setup remain.
+The [unified presentation](../design-system.md#unified-network-presentation) applies. Inline empty/error presentation, upper Refresh, and the single-row footer supersede the grey list replacement and lower Refresh/two-row footer. Six columns, selected details, reserved paging, and bound setup remain.
 
 The Browse window is the existing raised panel at (24, 24), 802 by 544 logical pixels, not the surrounding 850 by 700 menu canvas. Keep that panel and its title chrome unchanged. Body components must stay at least 8 logical pixels inside its outer left, right, and bottom edges: four more than the former 4-pixel inset. This leaves 6 pixels inside its 2-pixel bevel, or 4 pixels when a 2-pixel outer focus keyline is present. Keep the existing top allocation below the title; add no new panel, decorative space, or text-size change.
 
@@ -137,15 +137,7 @@ Each identifier has one canonical meaning in this file.
 | UX-NET-10-014 representative | UX-NET-10-044 |
 | UX-NET-10-015 phase/admission | UX-NET-10-045 |
 
-## Acceptance
-
-Check both browser traversal directions with keyboard/controller and scaled pointer targets at 850 by 700, 1280 by 720, and 1920 by 1080. Check unchanged Refresh caption/status/focus clearance, the taller list and its last visible row, padded detail containment, equal lowered footer sizes/gaps, conditional paging clearance, and complete inline descriptions. Necessary reasons and long selected values must remain readable; the removed captions must not leave replacement instructions or new input targets.
-
-Check single/multiple pages, refresh-driven pagination changes, hidden input exclusion, blank successful no-selection reasons, failed populated refresh, recovery identity present/absent, and age-stale inspection. Check mixed Password/No password, dedicated Idle/Reserved/Cleanup, full/closed states, long context, and independent Direct. On each approved client, check pointer, keyboard Confirm, and controller Confirm entry to eligible dedicated setup without the retired platform block.
-
-Both selected hosting modes must retain immutable targets and protection-aware Password focus. All joining paths must use the same validated availability, freshness, identity, capability, and admission checks. Stills do not establish those behaviors, security, leases, or lifecycle authority.
-
-### Minimum native capture matrix
+## Representative capture profiles
 
 Use the existing native Linux x86-64 Docker Release GL4/Lua ON profile with shipped font and assets and the full 1280 × 900 client. Use disposable display names in owned sessions. Apply the [catalog capture standard](../screenshots/README.md#capture-standard).
 

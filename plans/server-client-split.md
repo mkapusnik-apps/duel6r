@@ -12,7 +12,7 @@ The client must support two connection modes:
 1. Remote Server: connect to an externally running server by endpoint.
 2. Local Game: automatically start a local server instance and connect to it through the same protocol used for remote servers.
 
-This design preserves the required feature set documented in [`docs/features.md`](../docs/features.md), including local multiplayer setup, round-based combat, multiple rulesets, persistent stats, data-driven resources, console behavior, and Lua profile hooks.
+This design preserves the required feature set documented in [the Local Play and shared gameplay specifications](../docs/OVERVIEW.md#local-play-and-shared-gameplay), including local multiplayer setup, round-based combat, multiple rulesets, persistent stats, data-driven resources, console behavior, and Lua profile hooks.
 
 ## Current state summary
 
@@ -51,7 +51,7 @@ The server is the sole authority for gameplay truth. It should be able to run wi
 Server responsibilities:
 
 - Own lobby/session lifecycle: connect, join, configure, ready, start match, start round, end round, end match, return to lobby, disconnect.
-- Validate roster size and rules required by [`docs/features.md`](../docs/features.md), including 2 to 15 players, game modes, teams, assistance, quick liquid, and round limits.
+- Validate roster size and rules required by [the Local Play and shared gameplay specifications](../docs/OVERVIEW.md#local-play-and-shared-gameplay), including 2 to 15 players, game modes, teams, assistance, quick liquid, and round limits.
 - Own the authoritative simulation currently rooted in [`Game`](../source/Game.h), [`Round`](../source/Round.h), and [`World`](../source/World.h).
 - Own game mode rules, winner determination, scoring, penalties, Elo-relevant results, round progression, and match-over conditions.
 - Own deterministic random seeds for level order, mirrored levels, spawn positions, starting weapons, bonus spawns, dropped weapons, and any future randomized behavior.

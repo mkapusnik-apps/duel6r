@@ -5,12 +5,12 @@
 This state presents the implemented Predator role difference during the standard arena layout.
 Entry occurs when the menu starts a match with `Predator` selected.
 Exit occurs through normal round or game progression.
-The state implements `MOD-PR-001`–`MOD-PR-008` and `UI-008`–`UI-015` from [`docs/features.md`](../features.md).
+The state implements `MOD-PR-001`–`MOD-PR-008` and `UI-008`–`UI-015` from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary sources are `source/gamemodes/Predator.cpp`, `source/gamemodes/PredatorPlayerEventListener.cpp`, and `source/WorldRenderer.cpp`.
 
 ## Layout and hierarchy
 
-- The layout must preserve the undivided shared arena structure in [`mode-predator.md`](wireframes/mode-predator.md).
+- The layout must preserve the undivided shared arena structure in [`mode-predator.md`](../design/wireframes/mode-predator.md).
 - The shared arena must show the predator and all marines.
 - The randomly selected predator must use body alpha `0.1`.
 - The predator's weapon must remain visible.

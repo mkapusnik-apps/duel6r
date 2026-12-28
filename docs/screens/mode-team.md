@@ -5,12 +5,12 @@
 This state presents team identity, team grouping, and friendly-fire mode selection effects.
 Entry occurs when the menu starts one of the 2-team, 3-team, or 4-team Deathmatch variants.
 Exit occurs through normal round or game progression.
-The state implements `SET-020`–`SET-021`, `SCO-005`–`SCO-006`, `SCO-013`–`SCO-017`, `MOD-TM-001`–`MOD-TM-011`, and `UI-008`–`UI-015` from [`docs/features.md`](../features.md).
+The state implements `SET-020`–`SET-021`, `SCO-005`–`SCO-006`, `SCO-013`–`SCO-017`, `MOD-TM-001`–`MOD-TM-011`, and `UI-008`–`UI-015` from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary source is `source/gamemodes/TeamDeathMatch.cpp`.
 
 ## Layout and hierarchy
 
-- The state must use the arena structure in [`mode-team.md`](wireframes/mode-team.md).
+- The state must use the arena structure in [`mode-team.md`](../design/wireframes/mode-team.md).
 - The arena must remain one undivided view for every team count and roster size.
 - The arena must show all players.
 - Player assignment must alternate by roster index across the selected team count.
@@ -25,7 +25,7 @@ Primary source is `source/gamemodes/TeamDeathMatch.cpp`.
 - The menu must provide two, three, and four team counts.
 - Each team count must provide friendly fire on and off variants.
 - Team names must be Alpha, Bravo, Charlie, and Delta in that order.
-- Team colors must use the tokens in `docs/design.md`.
+- Team colors must use the tokens in `docs/design/design-system.md`.
 - A winning team must produce `Team <name> won!` for its players.
 - No surviving player must produce `End of round - no winner`.
 - The ranking must sort teams by points and must sort nested players by points.

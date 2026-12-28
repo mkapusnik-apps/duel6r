@@ -3,15 +3,15 @@
 ## Purpose and traceability
 
 This overlay provides runtime inspection and commands while the menu remains visible.
-The implemented background includes the four equal-width `MENU-01` footer actions with distinct `Network (F2)`. Issue #38 implements and accepts that background at checkpoint `e70a057819c97100b083c3cdaae5dc24566435cd`.
+The implemented background includes the four equal-width `MENU-01` footer actions with distinct `Network (F2)`.
 Entry occurs when backquote is pressed from the menu.
 Exit occurs when backquote is pressed again or a console command closes the console.
-The overlay implements `CFG-001`–`CFG-002` and `CFG-008`–`CFG-020` from [`docs/features.md`](../features.md).
+The overlay implements `CFG-001`–`CFG-002` and `CFG-008`–`CFG-020` from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary sources are `source/Application.cpp:158-185`, `source/Video.cpp:82-90`, and `source/console/ConsoleRenderer.cpp`.
 
 ## Layout and hierarchy
 
-- The overlay must match [`console-menu.md`](wireframes/console-menu.md).
+- The overlay must match [`console-menu.md`](../design/wireframes/console-menu.md).
 - The complete menu must remain rendered behind the console.
 - The visible menu area behind the console must use the approved blurred and scrimmed session background plus the scaled three-panel canvas and keyline.
 - The visible Game Settings area must include the Burnable Trees checkbox from `MENU-01`.
@@ -46,4 +46,4 @@ Primary sources are `source/Application.cpp:158-185`, `source/Video.cpp:82-90`, 
 
 ## Screenshot link
 
-Current representative: [SS-013 — console over the four-action footer](../design/screenshots/README.md#current-ss-013). The [original issue #38 recipe](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/legacy.md#ss-013) is historical.
+Current representative: [SS-013 — console over the four-action footer](../design/screenshots/README.md#current-ss-013).

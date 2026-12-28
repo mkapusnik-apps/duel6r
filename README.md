@@ -3,14 +3,14 @@
 ## Description
 Duel 6 Reloaded is a **cross-platform open-source last-man-standing 2D multiplayer game**. The game currently supports up to **15 players** that can compete in **28 arenas**. The arenas consist of solid blocks, moving platforms, and water sections. Players move through the environment by walking, jumping, and crouching, and use weapons to eliminate their opponents. The implementation contains **17 weapons** with different shot and reload speeds, shot power, and splash damage; the shipped configuration disables four of them by default. In addition, players can pick up various bonuses that alter their capabilities. The number of rounds can be specified, and the game collects player **statistics** during gameplay, such as wins, kills, and accuracy. Suicide and drowning receive negative points to discourage kamikaze attacks. The game features **customizable player profiles** and a **level editor**.
 
-The canonical behavior specification is [`docs/features.md`](docs/features.md). The canonical visual design system, screen inventory, and screenshot manifest are [`docs/design.md`](docs/design.md), [`docs/screens/README.md`](docs/screens/README.md), and [`docs/design/screenshots/README.md`](docs/design/screenshots/README.md).
+Start with the [documentation overview](docs/OVERVIEW.md) for product behavior, supported platforms, and operating procedures. The canonical visual design system, screen inventory, and screenshot manifest are [`design-system.md`](docs/design/design-system.md), [`docs/screens/README.md`](docs/screens/README.md), and [`docs/design/screenshots/README.md`](docs/design/screenshots/README.md).
 
 ## Network package operations (experimental)
 
-Networking remains experimental/prototype work; package availability does not establish accepted playable end-to-end support. See the [package operations guide](docs/network-package-operations.md) for package verification, runtime prerequisites, player-hosted deployment, local-data backup, offline same-release reinstallation, rollback, and outstanding execution-evidence boundaries. The experimental Apple Silicon network extension follows the [macOS contract](docs/macos.md), alongside existing Linux/Windows networking and the separate Raspberry Pi validation scope. Not every historical local-game platform is a network target. The [deployment specification](docs/network-deployments.md) defines acceptance; issue #41 remains the final release-validation gate.
+Networking remains experimental/prototype work; package availability does not establish accepted playable end-to-end support. See the [package operations guide](docs/operations/network-packages.md) for package verification, runtime prerequisites, player-hosted deployment, local-data backup, offline same-release reinstallation, rollback, and outstanding execution-evidence boundaries. The experimental Apple Silicon network extension follows the [macOS contract](docs/platforms/macos.md), alongside existing Linux/Windows networking and the separate Raspberry Pi validation scope. Not every historical local-game platform is a network target. The [deployment specification](docs/distribution/network-packages.md) defines acceptance; issue #41 remains the final release-validation gate.
 
 For the Linux amd64 dedicated game server image and a ready-to-configure Docker
-Compose example, see [dedicated container operations](docs/dedicated-container.md).
+Compose example, see [dedicated container operations](docs/operations/dedicated-container.md).
 This runtime image is separate from the build toolchains and directory backend.
 
 ## History
@@ -79,13 +79,13 @@ The build images are published to GitHub Container Registry by the `Develop - Bu
 The experimental **Apple Silicon macOS 14+** port provides GL1 Local Play and
 the existing Host, direct Join, Browse, password and recovery flows in a
 self-contained, unsigned `.app`, with per-user Application Support saves.
-See the [macOS contract](docs/macos.md) and [build, installation, unsigned-app
+See the [macOS contract](docs/platforms/macos.md) and [build, installation, unsigned-app
 approval and replacement instructions](macos/README.md). Native Mac launch,
 gameplay and visual verification remain deferred until after merge and the next
 nightly; build evidence alone is not verified platform support.
 
 Raspberry Pi 5 64-bit Linux support is under validation. See the
-[platform contract, Docker build and acceptance requirements](docs/raspberry-pi5.md).
+[platform contract, Docker build and acceptance requirements](docs/platforms/raspberry-pi5.md).
 Linux AArch64 defaults to `gl1`; x86-64 keeps `gl4`. Secure networking uses
 hardware AES on both architectures and does not fall back to software AES.
 ARM bundles are separate from the existing x86 nightly release. Raspberry Pi 4

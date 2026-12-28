@@ -49,9 +49,9 @@ Use a service identity for cloud access, not embedded credential files.
 `D6R_DIRECTORY_FIRESTORE_DATABASE` selects a named database; the default is
 `(default)`. The approved cloud services must set their distinct named databases.
 
-The [approved deployment contract](../../docs/network-host-directory.md#directory-deployment)
+The [approved deployment contract](../../docs/networking/host-directory.md#directory-deployment)
 authorizes public HTTPS directory services in `duel-6-reloaded`, `europe-west1`.
-The [deployment runbook](../../docs/directory-cloud-run.md) defines service identities,
+The [deployment runbook](../../docs/operations/directory-cloud-run.md) defines service identities,
 named databases, TTL, immutable image promotion, bootstrap, and evidence boundaries.
 Emulator success does not validate production IAM, HTTPS ingress, query indexes,
 or all Firestore limits and transaction behavior.

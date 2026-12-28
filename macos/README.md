@@ -10,7 +10,7 @@ visual verification are deferred until after merge and the subsequent nightly.
 target architecture and bundled dependency versions. Native automated
 network acceptance is mandatory on each architecture after integration in Develop - Nightly
 before publication, not before review or merge; manual GUI and live cross-OS verification remain
-deferred, not passed, under `docs/macos.md` in the source repository.
+deferred, not passed, under `docs/platforms/macos.md` in the source repository.
 
 ## Install and launch
 

@@ -1,6 +1,6 @@
 # NET-09 — Confirmed dedicated session end
 
-Functional authority: [NET-09](../../screens/network-host-ended.md). Structural wireframe: existing [NET-09](../../screens/wireframes/network-host-ended.md). Use develop's [unified intentional-end presentation](../../design.md#net-09--intentional-host-end-presentation), including the framed Return action and retained context. No layout change is proposed.
+Functional authority: [NET-09](../../screens/network-host-ended.md). Structural wireframe: existing [NET-09](../wireframes/network-host-ended.md). Use develop's [unified intentional-end presentation](../design-system.md#net-09--intentional-host-end-presentation), including the framed Return action and retained context. No layout change is proposed.
 
 State `NET-09-PUBLIC-CONTROLLER-END` consumes HSL-PUB-005 and HSL-PUB-012. It uses the existing fixed host-ended copy for a confirmed intentional controller end, including a received normal-shutdown request. Controller expiry and confirmed maintenance use NET-08. Ambiguous loss uses NET-07.
 
@@ -15,4 +15,4 @@ State `NET-09-PUBLIC-CONTROLLER-END` consumes HSL-PUB-005 and HSL-PUB-012. It us
 
 [SS-023](../screenshots/README.md#current-ss-023) remains the representative: a real accepted intentional end notice over dedicated arena context. Normal shutdown, expiry, and authenticated maintenance require behavioral evidence for their distinct functional mappings. No cloud operation or deployment screen is introduced. Unreachable outcomes must not be fabricated for capture. No new layout is needed.
 
-The [scoped matrix](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#dedicated-extension-scoped-capture-matrix) covers retained dedicated status and confirmed cause. Native Windows dedicated verification remains required and unwaived. A shutdown can use this outcome only when product's approved request is actually accepted; a socket close alone cannot establish intentional end. Preserve current develop's host-end notice boundary and retained-context presentation.
+Native Windows dedicated verification remains required and unwaived. A shutdown can use this outcome only when product's approved request is actually accepted; a socket close alone cannot establish intentional end. Preserve current develop's host-end notice boundary and retained-context presentation.

@@ -5,12 +5,12 @@
 This overlay provides runtime inspection and commands while the active arena remains visible.
 Entry occurs when backquote is pressed during gameplay.
 Exit occurs when backquote is pressed again or a console command closes the console.
-The overlay implements `CFG-001`–`CFG-002` and `CFG-008`–`CFG-020` from [`docs/features.md`](../features.md).
+The overlay implements `CFG-001`–`CFG-002` and `CFG-008`–`CFG-020` from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary sources are `source/Application.cpp:158-185`, `source/Video.cpp:82-90`, and `source/console/ConsoleRenderer.cpp`.
 
 ## Layout and hierarchy
 
-- The overlay must match [`console-gameplay.md`](wireframes/console-gameplay.md).
+- The overlay must match [`console-gameplay.md`](../design/wireframes/console-gameplay.md).
 - The current gameplay frame and overlays must remain rendered behind the console.
 - The gameplay frame must remain one undivided shared arena.
 - The console must span the complete client width at the top of the visible client area.

@@ -5,12 +5,12 @@
 This overlay lets players inspect detailed match ranking during an active round.
 Entry occurs when Tab is pressed before the round has a winner.
 Exit occurs when Tab is pressed again or when a new round starts.
-The overlay implements `SCO-018`, `MOD-TM-010`–`MOD-TM-011`, and `UI-011` from [`docs/features.md`](../features.md).
+The overlay implements `SCO-018`, `MOD-TM-010`–`MOD-TM-011`, and `UI-011` from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary sources are `source/Game.cpp:62-83` and `source/WorldRenderer.cpp:120-164,561-563`.
 
 ## Layout and hierarchy
 
-- The overlay must match [`overlay-score-tab.md`](wireframes/overlay-score-tab.md).
+- The overlay must match [`overlay-score-tab.md`](../design/wireframes/overlay-score-tab.md).
 - The active arena must remain visible behind the centered panel.
 - The active arena must remain one undivided shared view.
 - The panel must contain the heading `---SCORE---`.
@@ -26,7 +26,7 @@ Primary sources are `source/Game.cpp:62-83` and `source/WorldRenderer.cpp:120-16
 - The separator treatment must support two through four teams.
 - Team names, team colors, row colors, headings, values, ranking order, column alignment, and Tab behavior must remain unchanged.
 - Predator and free-for-all modes must preserve their ranking rows.
-- The panel must use the translucent outer and inner surfaces from `docs/design.md`.
+- The panel must use the translucent outer and inner surfaces from `docs/design/design-system.md`.
 
 ## States, controls, and recovery
 

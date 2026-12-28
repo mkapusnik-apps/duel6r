@@ -5,7 +5,7 @@
 This state shows the environmental pressure that ends a prolonged round.
 Entry occurs when the selected game mode reports sudden death.
 Exit occurs when the round gains a winner or the game closes.
-The state implements `ENV-002`–`ENV-007`, `ENV-009`–`ENV-013`, and `UI-008`–`UI-015` from [`docs/features.md`](../features.md).
+The state implements `ENV-002`–`ENV-007`, `ENV-009`–`ENV-013`, and `UI-008`–`UI-015` from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary sources are `source/Round.cpp:146-200`, `source/gamemodes/GameModeBase.cpp:73-75`, and `source/gamemodes/TeamDeathMatch.cpp:173-193`.
 
 ## Prerequisites and triggers
@@ -16,7 +16,7 @@ Primary sources are `source/Round.cpp:146-200`, `source/gamemodes/GameModeBase.c
 
 ## Layout and hierarchy
 
-- The state must preserve the active arena and overlay layout in [`play-sudden-death.md`](wireframes/play-sudden-death.md).
+- The state must preserve the active arena and overlay layout in [`play-sudden-death.md`](../design/wireframes/play-sudden-death.md).
 - The state must keep one undivided arena that shows all remaining players.
 - Water must remain in the world geometry layer.
 - Water must rise in discrete steps after each implemented wait interval.

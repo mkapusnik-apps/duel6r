@@ -1,10 +1,10 @@
 # NET-01 — Network entry
 
-Functional contract: [network-entry](../../screens/network-entry.md), including NET-AC-001–003 and NET-AC-015–019. [NET-DIR-009 and NET-DIR-015](../../network-host-directory.md) own browser entry and directory independence. Structural wireframe: [NET-01](../wireframes/NET-01/NET-01.svg). Current capture: [SS-015](../screenshots/README.md#current-ss-015).
+Functional contract: [network-entry](../../screens/network-entry.md). [NET-DIR-009 and NET-DIR-015](../../networking/host-directory.md) own browser entry and directory independence. Structural wireframe: [NET-01](../wireframes/NET-01/NET-01.svg). Current capture: [SS-015](../screenshots/README.md#current-ss-015).
 
 ## Scope and authority
 
-NET-01 is a modal over MENU-01. It replaces the former full task panel, scope copy, and four-action entry. Product owns Host, browser-entry Join, and Back outcomes. NET-10 and NET-03 retain their layouts. The [shared visual baseline](../../design.md#unified-network-presentation) supplies styling and desktop scaling. This section owns the NET-01-specific structure.
+NET-01 is a modal over MENU-01. It replaces the former full task panel, scope copy, and four-action entry. Product owns Host, browser-entry Join, and Back outcomes. NET-10 and NET-03 retain their layouts. The [shared visual baseline](../design-system.md#unified-network-presentation) supplies styling and desktop scaling. This section owns the NET-01-specific structure.
 
 Stable screen and wireframe IDs remain `NET-01`. The representative is initial inactive entry with Host focused. No new functional state ID or presentation class is introduced.
 
@@ -51,10 +51,4 @@ The functional contract owns outcomes. Present Host as `Host`, the former Browse
 
 Enter, Space, or controller Confirm activates the focused action. Escape or controller Back performs the existing Back outcome. Clicking outside the popup does not activate the underlying menu or add a new dismissal outcome. Closing it restores the unchanged main menu. The popup appears again only on explicit Network activation from that menu, with Host focused. Local Play remains outside the network flow.
 
-## Acceptance and evidence
-
-SS-015 must show the compact popup over the actual retained main menu, with only three framed actions and Host's visible outer focus keyline. The former scope copy must be absent. Banner/version and unobscured main-menu groups must remain in their original positions. The popup must not replace the main menu with a background-only replica. A still does not prove input isolation or destination behavior.
-
-Focused QA must check keyboard, controller, and pointer activation; all three destinations; outside-click isolation; Local Play shortcut isolation; repeated entry; and return transitions. Check containment at 850 by 700 and 1280 by 720 clients. Check scaled pointer alignment at 1920 by 1080. These checks add no permanent representatives unless an approved materially different presentation is needed.
-
-Preserve corrected macOS pointer mapping and full-drawable rendering from PR #110 and PR #119. Native Mac visual conformance remains deferred, not passed, under the [coordinated matrix](https://github.com/mkapusnik-apps/duel6r/blob/dabdc89774962fac3e4951f46a6c5cfc6a18475a/docs/design/screenshots/README.md#macos-deferred-coverage). Automated evidence is not native visual assessment.
+Current representative: [SS-015](../screenshots/README.md#current-ss-015). The modal must retain pointer mapping and the full-drawable viewport on macOS.

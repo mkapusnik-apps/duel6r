@@ -5,21 +5,21 @@
 This overlay reports ranking after a non-final round and provides the transition to the next round.
 Entry occurs when the game mode reports a winner or no winner in a non-final finite match or an unlimited match.
 Exit occurs automatically after the wait or through an accepted advance input.
-The overlay implements `LIF-011`–`LIF-017`, `MOD-DM-001`–`MOD-DM-003`, `MOD-PR-005`–`MOD-PR-008`, `MOD-TM-005`–`MOD-TM-011`, `UI-012`, `UI-RND-001`–`UI-RND-010`, and `AC-052` from [`docs/features.md`](../features.md).
+The overlay implements `LIF-011`–`LIF-017`, `MOD-DM-001`–`MOD-DM-003`, `MOD-PR-005`–`MOD-PR-008`, `MOD-TM-005`–`MOD-TM-011`, `UI-012`, `UI-RND-001`–`UI-RND-010`, from [`OVERVIEW.md`](../OVERVIEW.md#local-play-and-shared-gameplay).
 Primary sources are `source/Round.cpp:146-180`, `source/Game.cpp:51-79,130-169`, and `source/WorldRenderer.cpp:120-178,514-547`.
 
 ## Layout and hierarchy
 
-- The overlay must match [`overlay-round-over.md`](wireframes/overlay-round-over.md).
+- The overlay must match [`overlay-round-over.md`](../design/wireframes/overlay-round-over.md).
 - The arena must remain visible behind an animated dark red curtain.
 - The arena must remain one undivided shared view.
 - The centered score panel must use the same heading and table structure as the score-tab overlay.
 - The score panel must remain horizontally centered and, when it fits, vertically centered in the client. [NET-05-R](../design/screens/NET-05.md#non-final-round-summary-parity) defines clearance from network-only regions.
-- The in-panel round-status strip must follow the [shared strip geometry](../design.md#round-status-strip). Center `Rounds: <played>|<total>` in its left half and `Next in <seconds>s` in its right half. This placement applies to Local Play and network non-final limited-match summaries.
+- The in-panel round-status strip must follow the [shared strip geometry](../design/design-system.md#round-status-strip). Center `Rounds: <played>|<total>` in its left half and `Next in <seconds>s` in its right half. This placement applies to Local Play and network non-final limited-match summaries.
 - The old panel-top-right label and its dedicated 32 px row must be removed, not left empty. The score heading becomes the first panel content row with the existing 32 px top padding.
 - The solid blue heading strip must be 36 px high.
 - The `---SCORE---` text must align to the horizontal center of the heading strip.
-- The content width must equal the larger of the score-table width and 200 px. Widen the panel and both strips only as needed for the labels, within the [strip's width and overflow rules](../design.md#round-status-strip) and without widening the score columns.
+- The content width must equal the larger of the score-table width and 200 px. Widen the panel and both strips only as needed for the labels, within the [strip's width and overflow rules](../design/design-system.md#round-status-strip) and without widening the score columns.
 - The score-table width must equal 16 px times the ranking maximum text length plus 26 characters.
 - The translucent outer panel width must equal the content width plus 32 px.
 - The solid blue heading strip width must equal the content width plus 42 px.
